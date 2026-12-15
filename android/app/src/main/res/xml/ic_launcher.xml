@@ -1,0 +1,3 @@
+<selector id="ic_launcher" format="png" qualifiers="mdpi">
+    <bitmap android:src="@drawable/ic_launcher" android:gravity="center" />
+</selector>

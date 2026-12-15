@@ -1,0 +1,228 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+class FilterBottomSheet extends StatefulWidget {
+  final Map<String, dynamic> initialFilters;
+  final Function(Map<String, dynamic>) onApplyFilters;
+
+  const FilterBottomSheet({
+    super.key,
+    required this.initialFilters,
+    required this.onApplyFilters,
+  });
+
+  @override
+  State<FilterBottomSheet> createState() => _FilterBottomSheetState();
+}
+
+class _FilterBottomSheetState extends State<FilterBottomSheet> {
+  late TextEditingController _residentNameController;
+  late TextEditingController _blockController;
+  late TextEditingController _apartmentController;
+  late TextEditingController _deliveryTypeController;
+  DateTime? _dateFrom;
+  DateTime? _dateTo;
+
+  @override
+  void initState() {
+    super.initState();
+    _residentNameController = TextEditingController(
+      text: widget.initialFilters['residentName'] ?? '',
+    );
+    _blockController = TextEditingController(
+      text: widget.initialFilters['block'] ?? '',
+    );
+    _apartmentController = TextEditingController(
+      text: widget.initialFilters['apartment'] ?? '',
+    );
+    _deliveryTypeController = TextEditingController(
+      text: widget.initialFilters['deliveryType'] ?? '',
+    );
+    _dateFrom = widget.initialFilters['dateFrom'];
+    _dateTo = widget.initialFilters['dateTo'];
+  }
+
+  @override
+  void dispose() {
+    _residentNameController.dispose();
+    _blockController.dispose();
+    _apartmentController.dispose();
+    _deliveryTypeController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _selectDate(BuildContext context, bool isFrom) async {
+    final initialDate = isFrom ? _dateFrom : _dateTo;
+    final firstDate = DateTime(2020);
+    final lastDate = DateTime.now().add(const Duration(days: 365));
+
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initialDate ?? DateTime.now(),
+      firstDate: firstDate,
+      lastDate: lastDate,
+    );
+
+    if (picked != null) {
+      setState(() {
+        if (isFrom) {
+          _dateFrom = picked;
+        } else {
+          _dateTo = picked;
+        }
+      });
+    }
+  }
+
+  void _apply() {
+    final filters = <String, dynamic>{
+      'residentName': _residentNameController.text.trim(),
+      'block': _blockController.text.trim(),
+      'apartment': _apartmentController.text.trim(),
+      'deliveryType': _deliveryTypeController.text.trim(),
+      'dateFrom': _dateFrom,
+      'dateTo': _dateTo,
+    };
+    widget.onApplyFilters(filters);
+    Navigator.of(context).pop();
+  }
+
+  void _clear() {
+    setState(() {
+      _residentNameController.clear();
+      _blockController.clear();
+      _apartmentController.clear();
+      _deliveryTypeController.clear();
+      _dateFrom = null;
+      _dateTo = null;
+    });
+    widget.onApplyFilters({});
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dateFormat = DateFormat('dd/MM/yyyy');
+
+    return Container(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.7,
+      ),
+      padding: EdgeInsets.only(
+        left: 16,
+        right: 16,
+        top: 16,
+        bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(
+                'Filtros',
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
+              const Spacer(),
+              TextButton.icon(
+                onPressed: _clear,
+                icon: const Icon(Icons.clear_all, size: 18),
+                label: const Text('Limpar'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _residentNameController,
+            decoration: const InputDecoration(
+              labelText: 'Nome do Morador',
+              prefixIcon: Icon(Icons.person_search_outlined),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _blockController,
+                  textCapitalization: TextCapitalization.characters,
+                  decoration: const InputDecoration(
+                    labelText: 'Bloco',
+                    prefixIcon: Icon(Icons.apartment_outlined),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: TextField(
+                  controller: _apartmentController,
+                  decoration: const InputDecoration(
+                    labelText: 'Apto',
+                    prefixIcon: Icon(Icons.door_front_door_outlined),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _deliveryTypeController,
+            decoration: const InputDecoration(
+              labelText: 'Tipo de Entrega',
+              prefixIcon: Icon(Icons.local_shipping_outlined),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: InkWell(
+                  onTap: () => _selectDate(context, true),
+                  borderRadius: BorderRadius.circular(12),
+                  child: InputDecorator(
+                    decoration: const InputDecoration(
+                      labelText: 'Data Início',
+                      prefixIcon: Icon(Icons.calendar_today_outlined),
+                    ),
+                    child: Text(
+                      _dateFrom != null
+                          ? dateFormat.format(_dateFrom!)
+                          : 'Selecionar',
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: InkWell(
+                  onTap: () => _selectDate(context, false),
+                  borderRadius: BorderRadius.circular(12),
+                  child: InputDecorator(
+                    decoration: const InputDecoration(
+                      labelText: 'Data Fim',
+                      prefixIcon: Icon(Icons.calendar_today_outlined),
+                    ),
+                    child: Text(
+                      _dateTo != null
+                          ? dateFormat.format(_dateTo!)
+                          : 'Selecionar',
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 24),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              onPressed: _apply,
+              child: const Text('Aplicar Filtros'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

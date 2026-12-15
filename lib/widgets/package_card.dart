@@ -1,0 +1,200 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import '../../models/package.dart';
+import '../../config/app_theme.dart';
+
+class PackageCard extends StatelessWidget {
+  final Package package;
+  final VoidCallback? onTap;
+  final VoidCallback? onNotify;
+  final VoidCallback? onMarkDelivered;
+  final bool showActions;
+
+  const PackageCard({
+    super.key,
+    required this.package,
+    this.onTap,
+    this.onNotify,
+    this.onMarkDelivered,
+    this.showActions = true,
+  });
+
+  Color _getStatusColor() {
+    switch (package.status) {
+      case 'pending':
+        return Colors.orange;
+      case 'notified':
+        return Colors.blue;
+      case 'delivered':
+        return Colors.green;
+      default:
+        return Colors.grey;
+    }
+  }
+
+  String _getStatusLabel(BuildContext context) {
+    switch (package.status) {
+      case 'pending':
+        return 'Aguardando';
+      case 'notified':
+        return 'Notificado';
+      case 'delivered':
+        return 'Entregue';
+      default:
+        return package.status;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dateFormat = DateFormat('dd/MM/yyyy');
+    final timeFormat = DateFormat('HH:mm');
+    final statusColor = _getStatusColor();
+
+    return Card(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: statusColor.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(
+                      package.status == 'delivered'
+                          ? Icons.check_circle
+                          : package.status == 'notified'
+                              ? Icons.message
+                              : Icons.inventory_2,
+                      color: statusColor,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          package.packageCode ?? 'Sem código',
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w600),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          package.deliveryType,
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: statusColor.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      _getStatusLabel(context),
+                      style: TextStyle(
+                        color: statusColor,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (package.resident != null) ...[
+                const SizedBox(height: 12),
+                const Divider(height: 1),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    const Icon(Icons.person_outline, size: 18),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        package.resident!.fullName,
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                    ),
+                    Text(
+                      'Bloco ${package.resident!.block}, Apto ${package.resident!.apartment}',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Icon(Icons.access_time, size: 14,
+                      color: Colors.grey.shade600),
+                  const SizedBox(width: 4),
+                  Text(
+                    'Recebido em ${dateFormat.format(package.receivedAt)} às ${timeFormat.format(package.receivedAt)}',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
+              if (package.trackingCode != null &&
+                  package.trackingCode!.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Icon(Icons.local_shipping_outlined, size: 14,
+                        color: Colors.grey.shade600),
+                    const SizedBox(width: 4),
+                    Text(
+                      'Rastreio: ${package.trackingCode}',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ],
+              if (showActions &&
+                  package.status == 'pending' &&
+                  onNotify != null) ...[
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: onNotify,
+                        icon: const Icon(Icons.message, size: 18),
+                        label: const Text('Notificar WhatsApp'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.whatsappGreen,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: onMarkDelivered,
+                        icon: const Icon(Icons.check, size: 18),
+                        label: const Text('Entregar'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
