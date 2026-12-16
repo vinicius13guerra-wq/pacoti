@@ -52,23 +52,22 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
     try {
       final supabase = SupabaseService();
       final resident = await supabase.createResident(result);
-        setState(() {
-          _residents = [resident, ..._residents];
-        });
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Morador cadastrado com sucesso!'),
-              backgroundColor: Colors.green,
-            ),
-          );
-        }
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Erro ao cadastrar: $e')),
-          );
-        }
+      setState(() {
+        _residents = [resident, ..._residents];
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Morador cadastrado com sucesso!'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erro ao cadastrar: $e')),
+        );
       }
     }
   }

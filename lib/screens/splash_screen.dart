@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import '../config/app_theme.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -57,9 +58,13 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   Future<void> _navigateToNextScreen() async {
-    // Check auth state - simplified for now
+    final user = FirebaseAuth.instance.currentUser;
     if (mounted) {
-      Navigator.of(context).pushReplacementNamed('/auth');
+      if (user != null) {
+        Navigator.of(context).pushReplacementNamed('/home');
+      } else {
+        Navigator.of(context).pushReplacementNamed('/auth');
+      }
     }
   }
 

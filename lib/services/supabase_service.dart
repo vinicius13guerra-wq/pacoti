@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
 import '../config/supabase_config.dart';
 import '../models/resident.dart';
 import '../models/package.dart';
@@ -18,11 +19,11 @@ class SupabaseService {
     _client = Supabase.instance.client;
   }
 
-  // --- Auth ---
-  User? get currentUser => _client.auth.currentUser;
+  // --- Auth (via Firebase) ---
+  firebase_auth.User? get currentUser => firebase_auth.FirebaseAuth.instance.currentUser;
 
-  Stream<AuthState> get authStateChanges =>
-      _client.auth.onAuthStateChange;
+  Stream<firebase_auth.User?> get authStateChanges =>
+      firebase_auth.FirebaseAuth.instance.authStateChanges();
 
   // --- User Profile ---
   Future<UserProfile?> getCurrentUserProfile() async {
@@ -33,14 +34,35 @@ class SupabaseService {
       final response = await _client
           .from(SupabaseConfig.profilesTable)
           .select()
-          .eq('id', user.id)
+          .eq('id', user.uid)
           .maybeSingle();
 
-      if (response == null) return null;
+      if (response == null) {
+        // Auto-create profile for Firebase user
+        return await _createProfileForUser(user.uid, user.email ?? '');
+      }
       return UserProfile.fromJson(response);
     } catch (e) {
       return null;
     }
+  }
+
+  Future<UserProfile> _createProfileForUser(String userId, String email) async {
+    final now = DateTime.now().toIso8601String();
+    final data = {
+      'id': userId,
+      'email': email,
+      'created_at': now,
+      'updated_at': now,
+    };
+
+    final response = await _client
+        .from(SupabaseConfig.profilesTable)
+        .upsert(data)
+        .select()
+        .single();
+
+    return UserProfile.fromJson(response);
   }
 
   Future<UserProfile> createUserProfile(String userId, {String? email}) async {

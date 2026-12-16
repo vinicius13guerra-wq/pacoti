@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import '../services/supabase_service.dart';
 
 class EditProfileScreen extends StatefulWidget {
@@ -50,10 +50,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     setState(() => _isLoading = true);
 
     try {
-      final user = Supabase.instance.client.auth.currentUser;
+      final user = FirebaseAuth.instance.currentUser;
       if (user == null) throw Exception('Usuário não autenticado');
 
-      await SupabaseService().updateUserProfile(user.id, {
+      await SupabaseService().updateUserProfile(user.uid, {
         'full_name': _nameController.text.trim(),
         'phone': _phoneController.text.trim(),
       });
@@ -65,6 +65,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             backgroundColor: Colors.green,
           ),
         );
+        setState(() => _isLoading = false);
         Navigator.of(context).pop();
       }
     } catch (e) {

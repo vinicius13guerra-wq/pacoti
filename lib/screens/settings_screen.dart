@@ -125,7 +125,7 @@ class SettingsScreen extends StatelessWidget {
           ListTile(
             leading: const Icon(Icons.info_outline),
             title: const Text('Sobre'),
-            subtitle: const Text('Pacoti v1.0.0'),
+            subtitle: const Text('Pacoti v1.0.1'),
           ),
           const Divider(),
 
