@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 import '../config/app_theme.dart';
+import '../services/auth_service.dart';
 import '../screens/splash_screen.dart';
 import '../screens/auth_screen.dart';
 import '../screens/home_screen.dart';
@@ -57,6 +57,7 @@ Route<dynamic> generateRoute(RouteSettings settings) {
       return MaterialPageRoute(builder: (_) => const SplashScreen());
 }
 
+}
 class MainScreen extends StatefulWidget {
   final int initialIndex;
 
@@ -216,15 +217,9 @@ class _MainScreenState extends State<MainScreen> {
                 _logout(context);
               },
             ),
-            FutureBuilder<String>(
-              future: _getAppVersion(),
-              builder: (context, snapshot) {
-                final version = snapshot.data ?? '1.0.0';
-                return ListTile(
-                  enabled: false,
-                  title: Text('Versão $version', style: TextStyle(color: Colors.grey.shade500, fontSize: 12)),
-                );
-              },
+            ListTile(
+              enabled: false,
+              title: const Text('Versão 1.0.2+3', style: TextStyle(color: Colors.grey, fontSize: 12)),
             ),
 
           ],
@@ -265,8 +260,5 @@ class _MainScreenState extends State<MainScreen> {
     }
   }
 
-  Future<String> _getAppVersion() async {
-    final info = await PackageInfo.fromPlatform();
-    return '${info.version}+${info.buildNumber}';
-  }
 }
+
