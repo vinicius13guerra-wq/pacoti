@@ -118,13 +118,12 @@ class SupabaseService {
   }
 
   Future<UserProfile> createUserProfile(String userId,
-      {String? nome, String? sobrenome, String? telefone}) async {
+      {String? nome, String? sobrenome}) async {
     final now = DateTime.now().toIso8601String();
     final data = {
       'id': userId,
       'nome': nome ?? '',
       'sobrenome': sobrenome ?? '',
-      'telefone': telefone,
       'created_at': now,
       'updated_at': now,
     };
@@ -165,12 +164,10 @@ class SupabaseService {
       results = results.where((json) {
         final nome = (json['nome'] ?? '').toString().toLowerCase();
         final sobrenome = (json['sobrenome'] ?? '').toString().toLowerCase();
-        final telefone = (json['telefone'] ?? '').toString().toLowerCase();
         final bloco = (json['bloco'] ?? '').toString().toLowerCase();
         final apartamento = (json['apartamento'] ?? '').toString().toLowerCase();
         return nome.contains(lower) ||
             sobrenome.contains(lower) ||
-            telefone.contains(lower) ||
             bloco.contains(lower) ||
             apartamento.contains(lower);
       }).toList();

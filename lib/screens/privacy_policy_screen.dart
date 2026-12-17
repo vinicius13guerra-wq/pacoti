@@ -36,7 +36,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
           _Section(
             title: '2. Dados Coletados',
             content: 'Coletamos os seguintes tipos de dados:\n\n'
-                '• Dados de identificação: nome, sobrenome, telefone\n'
+                '• Dados de identificação: nome, sobrenome\n'
                 '• Dados de localização: bloco e apartamento do morador\n'
                 '• Dados de contato: número de WhatsApp (opcional)\n'
                 '• Dados de autenticação: email e senha (via OAuth 2.0)\n'

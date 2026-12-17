@@ -61,7 +61,6 @@ class AppLocalizations {
       'registerResident': 'Cadastrar Morador',
       'name': 'Nome',
       'surname': 'Sobrenome',
-      'phone': 'Telefone',
       'block': 'Bloco',
       'apartment': 'Apartamento',
       'whatsapp': 'WhatsApp (opcional)',
@@ -119,7 +118,6 @@ class AppLocalizations {
       'app': 'Aplicativo',
       'about': 'Sobre',
       'profileNotFound': 'Perfil não encontrado',
-      'phoneLabel': 'Telefone',
       'emailLabel': 'Email',
       'roleLabel': 'Função',
       'doorman': 'Porteiro',
@@ -152,7 +150,6 @@ class AppLocalizations {
       'selectFromList': 'Selecione o Morador',
       'confirmDelete': 'Confirmar exclusão',
       'errorLoading': 'Erro ao carregar',
-      'invalidPhone': 'Telefone inválido',
     },
   };
 

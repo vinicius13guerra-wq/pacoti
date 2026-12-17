@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import '../config/app_theme.dart';
-import '../../services/barcode_service.dart';
+import '../services/barcode_service.dart';
 
 class BarcodeScannerWidget extends StatelessWidget {
   final Function(String) onCodeScanned;

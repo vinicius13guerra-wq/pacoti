@@ -66,7 +66,6 @@ class _ResidentRegisterPopupState extends State<ResidentRegisterPopup> {
         'sobrenome': _surnameController.text.trim(),
         'bloco': _blockController.text.trim(),
         'apartamento': _apartmentController.text.trim(),
-        'telefone': whatsapp,
         'whatsapp': whatsapp,
       };
 

@@ -2,7 +2,6 @@ class Resident {
   final String id;
   final String name;
   final String surname;
-  final String? phone;
   final String? whatsapp;
   final String block;
   final String apartment;
@@ -13,7 +12,6 @@ class Resident {
     required this.id,
     required this.name,
     required this.surname,
-    this.phone,
     this.whatsapp,
     required this.block,
     required this.apartment,
@@ -30,7 +28,6 @@ class Resident {
       id: json['id'] as String,
       name: json['nome'] as String,
       surname: json['sobrenome'] as String,
-      phone: json['telefone'] as String?,
       whatsapp: json['whatsapp'] as String?,
       block: json['bloco'] as String,
       apartment: json['apartamento'] as String,
@@ -43,7 +40,6 @@ class Resident {
     return {
       'nome': name,
       'sobrenome': surname,
-      if (phone != null && phone!.isNotEmpty) 'telefone': phone,
       if (whatsapp != null && whatsapp!.isNotEmpty) 'whatsapp': whatsapp,
       'bloco': block,
       'apartamento': apartment,
@@ -54,7 +50,6 @@ class Resident {
     String? id,
     String? name,
     String? surname,
-    String? phone,
     String? whatsapp,
     String? block,
     String? apartment,
@@ -65,7 +60,6 @@ class Resident {
       id: id ?? this.id,
       name: name ?? this.name,
       surname: surname ?? this.surname,
-      phone: phone ?? this.phone,
       whatsapp: whatsapp ?? this.whatsapp,
       block: block ?? this.block,
       apartment: apartment ?? this.apartment,

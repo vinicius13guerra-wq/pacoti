@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import '../config/app_theme.dart';
 import '../screens/splash_screen.dart';
 import '../screens/auth_screen.dart';
@@ -41,7 +42,8 @@ Route<dynamic> generateRoute(RouteSettings settings) {
     case AppRoutes.residents:
       return MaterialPageRoute(builder: (_) => const MainScreen(initialIndex: 3));
     case AppRoutes.settings:
-      return MaterialPageRoute(builder: (_) => const MainScreen(initialIndex: 4));
+      return MaterialPageRoute(
+          builder: (_) => const SettingsScreen());
     case AppRoutes.profile:
       return MaterialPageRoute(builder: (_) => const ProfileScreen());
     case AppRoutes.editProfile:
@@ -53,7 +55,6 @@ Route<dynamic> generateRoute(RouteSettings settings) {
           builder: (_) => WhatsAppSettingsScreen());
     default:
       return MaterialPageRoute(builder: (_) => const SplashScreen());
-  }
 }
 
 class MainScreen extends StatefulWidget {
@@ -190,57 +191,82 @@ class _MainScreenState extends State<MainScreen> {
               ),
             ),
             ListTile(
-              leading: Icon(Icons.home_rounded,
-                  color: _currentIndex == 0 ? AppColors.primary : null),
-              title: const Text('Início'),
-              selected: _currentIndex == 0,
-              onTap: () {
-                _navigateToTab(0);
-                Navigator.of(context).pop();
-              },
-            ),
-            ListTile(
-              leading: Icon(Icons.inventory_2_rounded,
-                  color: _currentIndex == 1 ? AppColors.primary : null),
-              title: const Text('Protocolo'),
-              selected: _currentIndex == 1,
-              onTap: () {
-                _navigateToTab(1);
-                Navigator.of(context).pop();
-              },
-            ),
-            ListTile(
-              leading: Icon(Icons.local_shipping_rounded,
-                  color: _currentIndex == 2 ? AppColors.primary : null),
-              title: const Text('Rastreio'),
-              selected: _currentIndex == 2,
-              onTap: () {
-                _navigateToTab(2);
-                Navigator.of(context).pop();
-              },
-            ),
-            ListTile(
-              leading: Icon(Icons.people_rounded,
-                  color: _currentIndex == 3 ? AppColors.primary : null),
-              title: const Text('Moradores'),
-              selected: _currentIndex == 3,
-              onTap: () {
-                _navigateToTab(3);
-                Navigator.of(context).pop();
-              },
-            ),
-            const Divider(),
-            ListTile(
-              leading: Icon(Icons.tune_rounded),
+              leading: const Icon(Icons.tune_rounded),
               title: const Text('Ajustes'),
               onTap: () {
                 Navigator.of(context).pop();
                 Navigator.of(context).pushNamed(AppRoutes.settings);
               },
             ),
+            ListTile(
+              leading: const Icon(Icons.person_rounded),
+              title: const Text('Perfil'),
+              onTap: () {
+                Navigator.of(context).pop();
+                Navigator.of(context).pushNamed(AppRoutes.profile);
+              },
+            ),
+            const Spacer(),
+            const Divider(),
+            ListTile(
+              leading: const Icon(Icons.logout_rounded, color: AppColors.accentRed),
+              title: const Text('Sair da conta', style: TextStyle(color: AppColors.accentRed)),
+              onTap: () {
+                Navigator.of(context).pop();
+                _logout(context);
+              },
+            ),
+            FutureBuilder<String>(
+              future: _getAppVersion(),
+              builder: (context, snapshot) {
+                final version = snapshot.data ?? '1.0.0';
+                return ListTile(
+                  enabled: false,
+                  title: Text('Versão $version', style: TextStyle(color: Colors.grey.shade500, fontSize: 12)),
+                );
+              },
+            ),
+
           ],
         ),
       ),
     );
+  }
+
+  Future<void> _logout(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Sair da conta'),
+        content: const Text('Deseja realmente sair?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.accentRed,
+            ),
+            child: const Text('Sair'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    final authService = AuthService();
+    await authService.signOut();
+
+    if (context.mounted) {
+      Navigator.of(context).pushNamedAndRemoveUntil(AppRoutes.auth, (route) => false);
+    }
+  }
+
+  Future<String> _getAppVersion() async {
+    final info = await PackageInfo.fromPlatform();
+    return '${info.version}+${info.buildNumber}';
   }
 }
