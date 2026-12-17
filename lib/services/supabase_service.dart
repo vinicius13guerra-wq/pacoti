@@ -1,26 +1,77 @@
 import 'dart:typed_data';
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
 import '../config/supabase_config.dart';
 import '../models/resident.dart';
 import '../models/package.dart';
 import '../models/user_profile.dart';
+import '../models/delivery_type.dart';
 
 class SupabaseService {
   static final SupabaseService _instance = SupabaseService._internal();
   factory SupabaseService() => _instance;
   SupabaseService._internal();
 
-  late final SupabaseClient _client;
-
-  SupabaseClient get client => _client;
+  SupabaseClient get client => Supabase.instance.client;
 
   Future<void> initialize() async {
-    _client = Supabase.instance.client;
+    // Supabase is initialized in main.dart
+  }
+
+  // --- Cache de tipos de entrega (nome -> UUID) ---
+  final Map<String, String> _deliveryTypeNameToId = {};
+  final Map<String, String> _deliveryTypeIdToName = {};
+
+  bool get _isReady => true;
+
+  /// Carrega os tipos de entrega do banco e popula o cache
+  Future<void> loadDeliveryTypes() async {
+    if (!_isReady) return;
+    try {
+      final response = await Supabase.instance.client
+          .from(SupabaseConfig.deliveryTypesTable)
+          .select('id, nome')
+          .order('nome');
+
+      _deliveryTypeNameToId.clear();
+      _deliveryTypeIdToName.clear();
+      for (final item in response as List) {
+        final id = item['id'] as String;
+        final nome = item['nome'] as String;
+        _deliveryTypeNameToId[nome] = id;
+        _deliveryTypeIdToName[id] = nome;
+      }
+    } catch (e) {
+      // se falhar, usa os IDs hardcoded como fallback
+      _loadDefaultDeliveryTypes();
+    }
+  }
+
+  void _loadDefaultDeliveryTypes() {
+    _deliveryTypeNameToId.clear();
+    _deliveryTypeIdToName.clear();
+    // Fallback: usamos o nome como ID ate carregar do banco
+    for (final type in DeliveryType.defaults) {
+      _deliveryTypeNameToId[type.name] = type.id;
+      _deliveryTypeIdToName[type.id] = type.name;
+    }
+  }
+
+  /// Resolve o nome do tipo de entrega para UUID
+  String? getDeliveryTypeId(String name) {
+    return _deliveryTypeNameToId[name];
+  }
+
+  /// Resolve UUID para nome do tipo de entrega
+  String? getDeliveryTypeName(String id) {
+    return _deliveryTypeIdToName[id];
   }
 
   // --- Auth (via Firebase) ---
-  firebase_auth.User? get currentUser => firebase_auth.FirebaseAuth.instance.currentUser;
+  firebase_auth.User? get currentUser =>
+      firebase_auth.FirebaseAuth.instance.currentUser;
 
   Stream<firebase_auth.User?> get authStateChanges =>
       firebase_auth.FirebaseAuth.instance.authStateChanges();
@@ -31,7 +82,7 @@ class SupabaseService {
       final user = currentUser;
       if (user == null) return null;
 
-      final response = await _client
+      final response = await Supabase.instance.client
           .from(SupabaseConfig.profilesTable)
           .select()
           .eq('id', user.uid)
@@ -39,7 +90,7 @@ class SupabaseService {
 
       if (response == null) {
         // Auto-create profile for Firebase user
-        return await _createProfileForUser(user.uid, user.email ?? '');
+        return await _createProfileForUser(user.uid);
       }
       return UserProfile.fromJson(response);
     } catch (e) {
@@ -47,16 +98,17 @@ class SupabaseService {
     }
   }
 
-  Future<UserProfile> _createProfileForUser(String userId, String email) async {
+  Future<UserProfile> _createProfileForUser(String userId) async {
     final now = DateTime.now().toIso8601String();
     final data = {
       'id': userId,
-      'email': email,
+      'nome': '',
+      'sobrenome': '',
       'created_at': now,
       'updated_at': now,
     };
 
-    final response = await _client
+    final response = await Supabase.instance.client
         .from(SupabaseConfig.profilesTable)
         .upsert(data)
         .select()
@@ -65,16 +117,19 @@ class SupabaseService {
     return UserProfile.fromJson(response);
   }
 
-  Future<UserProfile> createUserProfile(String userId, {String? email}) async {
+  Future<UserProfile> createUserProfile(String userId,
+      {String? nome, String? sobrenome, String? telefone}) async {
     final now = DateTime.now().toIso8601String();
     final data = {
       'id': userId,
-      'email': email,
+      'nome': nome ?? '',
+      'sobrenome': sobrenome ?? '',
+      'telefone': telefone,
       'created_at': now,
       'updated_at': now,
     };
 
-    final response = await _client
+    final response = await Supabase.instance.client
         .from(SupabaseConfig.profilesTable)
         .upsert(data)
         .select()
@@ -83,10 +138,11 @@ class SupabaseService {
     return UserProfile.fromJson(response);
   }
 
-  Future<UserProfile> updateUserProfile(String userId, Map<String, dynamic> data) async {
+  Future<UserProfile> updateUserProfile(
+      String userId, Map<String, dynamic> data) async {
     data['updated_at'] = DateTime.now().toIso8601String();
 
-    final response = await _client
+    final response = await Supabase.instance.client
         .from(SupabaseConfig.profilesTable)
         .update(data)
         .eq('id', userId)
@@ -96,27 +152,27 @@ class SupabaseService {
     return UserProfile.fromJson(response);
   }
 
-  // --- Residents ---
+  // --- Residents (Moradores) ---
   Future<List<Resident>> getResidents({String? searchQuery}) async {
-    final response = await _client
+    final response = await Supabase.instance.client
         .from(SupabaseConfig.residentsTable)
         .select()
-        .order('name');
+        .order('nome');
 
     List<dynamic> results = response;
     if (searchQuery != null && searchQuery.isNotEmpty) {
       final lower = searchQuery.toLowerCase();
       results = results.where((json) {
-        final name = (json['name'] ?? '').toString().toLowerCase();
-        final surname = (json['surname'] ?? '').toString().toLowerCase();
-        final phone = (json['phone'] ?? '').toString().toLowerCase();
-        final block = (json['block'] ?? '').toString().toLowerCase();
-        final apartment = (json['apartment'] ?? '').toString().toLowerCase();
-        return name.contains(lower) ||
-            surname.contains(lower) ||
-            phone.contains(lower) ||
-            block.contains(lower) ||
-            apartment.contains(lower);
+        final nome = (json['nome'] ?? '').toString().toLowerCase();
+        final sobrenome = (json['sobrenome'] ?? '').toString().toLowerCase();
+        final telefone = (json['telefone'] ?? '').toString().toLowerCase();
+        final bloco = (json['bloco'] ?? '').toString().toLowerCase();
+        final apartamento = (json['apartamento'] ?? '').toString().toLowerCase();
+        return nome.contains(lower) ||
+            sobrenome.contains(lower) ||
+            telefone.contains(lower) ||
+            bloco.contains(lower) ||
+            apartamento.contains(lower);
       }).toList();
     }
 
@@ -128,10 +184,11 @@ class SupabaseService {
   }
 
   Future<Resident> createResident(Map<String, dynamic> data) async {
-    data['created_at'] = DateTime.now().toIso8601String();
-    data['updated_at'] = DateTime.now().toIso8601String();
+    final now = DateTime.now().toIso8601String();
+    data['created_at'] = now;
+    data['updated_at'] = now;
 
-    final response = await _client
+    final response = await Supabase.instance.client
         .from(SupabaseConfig.residentsTable)
         .insert(data)
         .select()
@@ -143,7 +200,7 @@ class SupabaseService {
   Future<Resident> updateResident(String id, Map<String, dynamic> data) async {
     data['updated_at'] = DateTime.now().toIso8601String();
 
-    final response = await _client
+    final response = await Supabase.instance.client
         .from(SupabaseConfig.residentsTable)
         .update(data)
         .eq('id', id)
@@ -154,63 +211,91 @@ class SupabaseService {
   }
 
   Future<void> deleteResident(String id) async {
-    await _client
+    await Supabase.instance.client
         .from(SupabaseConfig.residentsTable)
         .delete()
         .eq('id', id);
   }
 
-  // --- Packages ---
+  // --- Packages (Protocolos) ---
   Future<List<Package>> getPackages({
     String? residentId,
-    String? deliveryType,
+    String? deliveryTypeId,
     String? searchQuery,
+    String? block,
+    String? apartment,
     DateTime? dateFrom,
     DateTime? dateTo,
   }) async {
-    var response = await _client
+    // Join com moradores e tipos_entrega
+    var response = await Supabase.instance.client
         .from(SupabaseConfig.packagesTable)
-        .select('*, resident:residents(*)')
-        .order('received_at', ascending: false);
+        .select('*, morador:moradores(*), tipo_entrega:tipos_entrega(*)')
+        .order('data_recebimento', ascending: false);
 
     List<dynamic> packages = response;
 
     if (residentId != null) {
-      packages = packages.where((p) => p['resident_id'] == residentId).toList();
+      packages =
+          packages.where((p) => p['morador_id'] == residentId).toList();
     }
 
-    if (deliveryType != null) {
-      packages = packages.where((p) => p['delivery_type'] == deliveryType).toList();
+    if (deliveryTypeId != null) {
+      packages =
+          packages.where((p) => p['tipo_entrega_id'] == deliveryTypeId)
+              .toList();
     }
 
     if (dateFrom != null) {
       packages = packages.where((p) {
-        final receivedAt = DateTime.tryParse(p['received_at']?.toString() ?? '') ?? DateTime.now();
-        return receivedAt.isAfter(dateFrom.subtract(const Duration(days: 1)));
+        final dataRecebimento = DateTime.tryParse(
+                p['data_recebimento']?.toString() ?? '') ??
+            DateTime.now();
+        return dataRecebimento.isAfter(
+            dateFrom.subtract(const Duration(days: 1)));
       }).toList();
     }
 
     if (dateTo != null) {
-      final endOfDay = DateTime(dateTo.year, dateTo.month, dateTo.day, 23, 59, 59);
+      final endOfDay =
+          DateTime(dateTo.year, dateTo.month, dateTo.day, 23, 59, 59);
       packages = packages.where((p) {
-        final receivedAt = DateTime.tryParse(p['received_at']?.toString() ?? '') ?? DateTime.now();
-        return receivedAt.isBefore(endOfDay.add(const Duration(days: 1)));
+        final dataRecebimento = DateTime.tryParse(
+                p['data_recebimento']?.toString() ?? '') ??
+            DateTime.now();
+        return dataRecebimento.isBefore(endOfDay.add(const Duration(days: 1)));
       }).toList();
     }
 
-    List<Package> result = packages.map((json) => Package.fromJson(json)).toList();
+    List<Package> result =
+        packages.map((json) => Package.fromJson(json)).toList();
 
     if (searchQuery != null && searchQuery.isNotEmpty) {
       final lowerQuery = searchQuery.toLowerCase();
       result = result.where((pkg) {
         final residentName = pkg.resident?.fullName.toLowerCase() ?? '';
-        final block = pkg.resident?.block.toLowerCase() ?? '';
+        final pkgBlock = pkg.resident?.block.toLowerCase() ?? '';
         final apto = pkg.resident?.apartment.toLowerCase() ?? '';
         final code = pkg.packageCode?.toLowerCase() ?? '';
         return residentName.contains(lowerQuery) ||
-            block.contains(lowerQuery) ||
+            pkgBlock.contains(lowerQuery) ||
             apto.contains(lowerQuery) ||
             code.contains(lowerQuery);
+      }).toList();
+    }
+
+    if (block != null && block.trim().isNotEmpty) {
+      final lowerBlock = block.trim().toLowerCase();
+      result = result.where((pkg) {
+        return (pkg.resident?.block.toLowerCase() ?? '').contains(lowerBlock);
+      }).toList();
+    }
+
+    if (apartment != null && apartment.trim().isNotEmpty) {
+      final lowerApt = apartment.trim().toLowerCase();
+      result = result.where((pkg) {
+        return (pkg.resident?.apartment.toLowerCase() ?? '')
+            .contains(lowerApt);
       }).toList();
     }
 
@@ -222,26 +307,27 @@ class SupabaseService {
   }
 
   Future<List<Package>> getPendingPackages() async {
-    final response = await _client
+    final response = await Supabase.instance.client
         .from(SupabaseConfig.packagesTable)
-        .select('*, resident:residents(*)')
-        .order('received_at', ascending: false);
+        .select('*, morador:moradores(*), tipo_entrega:tipos_entrega(*)')
+        .order('data_recebimento', ascending: false);
 
     List<dynamic> packages = response;
-    packages = packages.where((p) => p['status'] == 'pending').toList();
+    packages = packages.where((p) => p['status'] == 'recebido').toList();
 
     return packages.map((json) => Package.fromJson(json)).toList();
   }
 
   Future<Package> createPackage(Map<String, dynamic> data) async {
-    data['created_at'] = DateTime.now().toIso8601String();
-    data['updated_at'] = DateTime.now().toIso8601String();
-    data['status'] = 'pending';
+    final now = DateTime.now().toIso8601String();
+    data['created_at'] = now;
+    data['updated_at'] = now;
+    data['status'] = 'recebido';
 
-    final response = await _client
+    final response = await Supabase.instance.client
         .from(SupabaseConfig.packagesTable)
         .insert(data)
-        .select('*, resident:residents(*)')
+        .select('*, morador:moradores(*), tipo_entrega:tipos_entrega(*)')
         .single();
 
     return Package.fromJson(response);
@@ -250,18 +336,18 @@ class SupabaseService {
   Future<Package> updatePackage(String id, Map<String, dynamic> data) async {
     data['updated_at'] = DateTime.now().toIso8601String();
 
-    final response = await _client
+    final response = await Supabase.instance.client
         .from(SupabaseConfig.packagesTable)
         .update(data)
         .eq('id', id)
-        .select('*, resident:residents(*)')
+        .select('*, morador:moradores(*), tipo_entrega:tipos_entrega(*)')
         .single();
 
     return Package.fromJson(response);
   }
 
   Future<void> deletePackage(String id) async {
-    await _client
+    await Supabase.instance.client
         .from(SupabaseConfig.packagesTable)
         .delete()
         .eq('id', id);
@@ -269,40 +355,138 @@ class SupabaseService {
 
   Future<Package> markAsDelivered(String id) async {
     return updatePackage(id, {
-      'status': 'delivered',
-      'delivered_at': DateTime.now().toIso8601String(),
+      'status': 'entregue',
+      'data_entrega': DateTime.now().toIso8601String(),
     });
   }
 
-  Future<Package> markAsNotified(String id, String via) async {
+  Future<Package> markAsReceived(String id) async {
     return updatePackage(id, {
-      'notified_via': via,
-      'notified_at': DateTime.now().toIso8601String(),
+      'status': 'recebido',
+      'data_entrega': null,
     });
   }
 
   // --- Delivery Types ---
   Future<List<Map<String, dynamic>>> getDeliveryTypes() async {
-    final response = await _client
+    final response = await Supabase.instance.client
         .from(SupabaseConfig.deliveryTypesTable)
         .select()
-        .order('name');
+        .order('nome');
 
     return (response as List).cast<Map<String, dynamic>>();
+  }
+
+  /// Garante que um tipo de entrega existe no banco e retorna seu UUID.
+  /// Se ja existe, retorna o UUID. Se nao existe, tenta criar ou usa 'Outro'.
+  Future<String> ensureDeliveryType(String name, {Color? color}) async {
+    final normalizedName = name == 'Outros' ? 'Outro' : name;
+
+    // Tentar buscar no cache primeiro
+    final cachedId = _deliveryTypeNameToId[normalizedName] ??
+        _deliveryTypeNameToId[name];
+    if (cachedId != null) return cachedId;
+
+    // Tentar buscar no banco
+    await loadDeliveryTypes();
+    final fromCache = _deliveryTypeNameToId[normalizedName] ??
+        _deliveryTypeNameToId[name];
+    if (fromCache != null) return fromCache;
+
+    // Tentar criar novo tipo de entrega (sem coluna 'cor', conforme schema)
+    try {
+      final response = await Supabase.instance.client
+          .from(SupabaseConfig.deliveryTypesTable)
+          .insert({
+            'nome': normalizedName,
+          })
+          .select()
+          .single();
+
+      final newId = response['id'] as String;
+      _deliveryTypeNameToId[normalizedName] = newId;
+      _deliveryTypeIdToName[newId] = normalizedName;
+      return newId;
+    } catch (_) {
+      // Fallback para 'Outro' se RLS impedir insert em tipos_entrega
+      final outroId = _deliveryTypeNameToId['Outro'];
+      if (outroId != null) return outroId;
+      rethrow;
+    }
+  }
+
+  /// Registra uma notificacao no historico e atualiza last_notified_at do pacote
+  Future<void> recordNotification({
+    required String packageId,
+    required String residentId,
+    String tipo = 'whatsapp',
+    bool sucesso = true,
+    String? mensagem,
+  }) async {
+    final now = DateTime.now().toIso8601String();
+    await Supabase.instance.client
+        .from(SupabaseConfig.notificationsTable)
+        .insert({
+      'protocolo_id': packageId,
+      'morador_id': residentId,
+      'tipo': tipo,
+      'sucesso': sucesso,
+      'mensagem': mensagem,
+    });
+
+    // Update last_notified_at on the package
+    try {
+      await Supabase.instance.client
+          .from(SupabaseConfig.packagesTable)
+          .update({'last_notified_at': now})
+          .eq('id', packageId);
+    } catch (_) {
+      // If column doesn't exist yet, silently ignore
+    }
+  }
+
+  // --- WhatsApp Config ---
+  Future<Map<String, String?>> getWhatsAppSettings() async {
+    try {
+      final response = await Supabase.instance.client
+          .from('configuracoes')
+          .select('chave, valor')
+          .inFilter('chave', ['whatsapp_portaria', 'whatsapp_mensagem']);
+      final Map<String, String?> settings = {};
+      for (final item in response as List) {
+        settings[item['chave'] as String] = item['valor'] as String?;
+      }
+      return settings;
+    } catch (e) {
+      return {};
+    }
+  }
+
+  Future<void> saveWhatsAppSettings({
+    required String phone,
+    required String message,
+  }) async {
+    await Supabase.instance.client
+        .from('configuracoes')
+        .upsert([
+          {'chave': 'whatsapp_portaria', 'valor': phone},
+          {'chave': 'whatsapp_mensagem', 'valor': message},
+        ], onConflict: 'chave');
   }
 
   // --- Storage ---
   Future<String?> uploadAvatar(String filePath, String fileName) async {
     try {
       final bytes = await _getFileBytes(filePath);
-      final path = '${SupabaseConfig.avatarBucket}/$fileName';
+      final path = '${SupabaseConfig.packagePhotosBucket}/$fileName';
 
-      await _client.storage
-          .from(SupabaseConfig.avatarBucket)
-          .uploadBinary(path, Uint8List.fromList(bytes), fileOptions: const FileOptions(upsert: true));
+      await Supabase.instance.client.storage
+          .from(SupabaseConfig.packagePhotosBucket)
+          .uploadBinary(path, Uint8List.fromList(bytes),
+              fileOptions: const FileOptions(upsert: true));
 
-      final publicUrl = _client.storage
-          .from(SupabaseConfig.avatarBucket)
+      final publicUrl = Supabase.instance.client.storage
+          .from(SupabaseConfig.packagePhotosBucket)
           .getPublicUrl(path);
 
       return publicUrl;
@@ -313,10 +497,10 @@ class SupabaseService {
 
   Future<void> deleteAvatar(String url) async {
     try {
-      final path = _extractPathFromUrl(url, SupabaseConfig.avatarBucket);
+      final path = _extractPathFromUrl(url, SupabaseConfig.packagePhotosBucket);
       if (path != null) {
-        await _client.storage
-            .from(SupabaseConfig.avatarBucket)
+        await Supabase.instance.client.storage
+            .from(SupabaseConfig.packagePhotosBucket)
             .remove([path]);
       }
     } catch (e) {
@@ -324,17 +508,20 @@ class SupabaseService {
     }
   }
 
-  Future<String?> uploadPackagePhoto(String filePath, String packageId) async {
+  Future<String?> uploadPackagePhoto(
+      String filePath, String packageId) async {
     try {
       final bytes = await _getFileBytes(filePath);
-      final path = 'packages/$packageId/${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final path =
+          'packages/$packageId/${DateTime.now().millisecondsSinceEpoch}.jpg';
 
-      await _client.storage
-          .from('package-photos')
-          .uploadBinary(path, Uint8List.fromList(bytes), fileOptions: const FileOptions(upsert: true));
+      await Supabase.instance.client.storage
+          .from(SupabaseConfig.packagePhotosBucket)
+          .uploadBinary(path, Uint8List.fromList(bytes),
+              fileOptions: const FileOptions(upsert: true));
 
-      final publicUrl = _client.storage
-          .from('package-photos')
+      final publicUrl = Supabase.instance.client.storage
+          .from(SupabaseConfig.packagePhotosBucket)
           .getPublicUrl(path);
 
       return publicUrl;
@@ -344,11 +531,11 @@ class SupabaseService {
   }
 
   Future<List<int>> _getFileBytes(String filePath) async {
-    throw UnimplementedError('File reading must be implemented using dart:io');
+    return XFile(filePath).readAsBytes();
   }
 
   String? _extractPathFromUrl(String url, String bucket) {
-    final prefix = _client.storage.from(bucket).getPublicUrl('');
+    final prefix = Supabase.instance.client.storage.from(bucket).getPublicUrl('');
     if (url.startsWith(prefix)) {
       return url.substring(prefix.length);
     }

@@ -1,13 +1,19 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../config/app_theme.dart';
+import '../config/supabase_config.dart';
 import '../models/resident.dart';
+import '../models/delivery_type.dart';
 import '../services/supabase_service.dart';
 import '../widgets/package_type_selector.dart';
 import '../widgets/resident_register_popup.dart';
 import '../widgets/barcode_scanner.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class ProtocolScreen extends StatefulWidget {
-  const ProtocolScreen({super.key});
+  final VoidCallback? onPackageCreated;
+
+  const ProtocolScreen({super.key, this.onPackageCreated});
 
   @override
   State<ProtocolScreen> createState() => _ProtocolScreenState();
@@ -16,36 +22,34 @@ class ProtocolScreen extends StatefulWidget {
 class _ProtocolScreenState extends State<ProtocolScreen> {
   final _formKey = GlobalKey<FormState>();
   final _codeController = TextEditingController();
-  final _trackingController = TextEditingController();
+  final _customDeliveryTypeController = TextEditingController();
 
   Resident? _selectedResident;
-  String _selectedDeliveryType = '';
-  String _customDeliveryType = '';
+  String _selectedDeliveryTypeId = '';
+  String _selectedDeliveryTypeName = '';
+  String _customDeliveryTypeName = '';
   List<Resident> _searchResults = [];
   bool _showCustomInput = false;
   bool _isLoading = false;
+  bool _isSearching = false;
+  Timer? _searchDebounce;
   String? _errorMessage;
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _codeController.dispose();
-    _trackingController.dispose();
+    _customDeliveryTypeController.dispose();
     super.dispose();
   }
 
   Future<void> _scanBarcode() async {
     final code = await BarcodeScannerWidget.showPicker(context);
-    if (code != null) {
+    if (code != null && code.isNotEmpty) {
       setState(() {
         _codeController.text = code;
       });
     }
-  }
-
-  void _onResidentSelected(Resident resident) {
-    setState(() {
-      _selectedResident = resident;
-    });
   }
 
   void _showRegisterResident() async {
@@ -81,14 +85,14 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
       setState(() => _errorMessage = 'Selecione um morador');
       return;
     }
-    if (_selectedDeliveryType.isEmpty) {
+    if (_selectedDeliveryTypeId.isEmpty) {
       setState(() => _errorMessage = 'Selecione o tipo de entrega');
       return;
     }
 
-    final deliveryType = _showCustomInput && _customDeliveryType.isNotEmpty
-        ? _customDeliveryType
-        : _selectedDeliveryType;
+    final customTypeName = _showCustomInput && _customDeliveryTypeName.isNotEmpty
+        ? _customDeliveryTypeName
+        : null;
 
     setState(() {
       _isLoading = true;
@@ -97,17 +101,107 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
 
     try {
       final supabase = SupabaseService();
-      await supabase.createPackage({
-        'resident_id': _selectedResident!.id,
-        'package_code': _codeController.text.trim().isNotEmpty
-            ? _codeController.text.trim()
-            : null,
-        'delivery_type': deliveryType,
-        'tracking_code': _trackingController.text.trim().isNotEmpty
-            ? _trackingController.text.trim()
-            : null,
-        'received_at': DateTime.now().toIso8601String(),
-      });
+
+      // Garantir que os tipos de entrega estao carregados
+      await supabase.loadDeliveryTypes();
+
+      // Resolver UUID do tipo de entrega
+      String tipoEntregaId;
+      String tipoEntregaOutro = '';
+
+      if (_selectedDeliveryTypeId == 'outros' ||
+          _selectedDeliveryTypeId == 'custom') {
+        tipoEntregaId = await supabase.ensureDeliveryType('Outro');
+        tipoEntregaOutro = customTypeName ?? _selectedDeliveryTypeName;
+      } else {
+        final typeName = DeliveryType.defaults
+            .firstWhere(
+              (t) => t.id == _selectedDeliveryTypeId,
+              orElse: () => DeliveryType(
+                id: _selectedDeliveryTypeId,
+                name: _selectedDeliveryTypeId,
+                iconEmoji: '📦',
+                color: Colors.grey,
+              ),
+            )
+            .name;
+        tipoEntregaId = await supabase.ensureDeliveryType(typeName);
+      }
+
+      final rawCode = _codeController.text.trim();
+      final packageCode = rawCode.isNotEmpty
+          ? rawCode
+          : 'PAC-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}';
+
+      // Check for duplicate package code for the same resident
+      final existing = await Supabase.instance.client
+          .from(SupabaseConfig.packagesTable)
+          .select('id')
+          .eq('morador_id', _selectedResident!.id)
+          .eq('codigo_encomenda', packageCode)
+          .maybeSingle();
+
+      if (existing != null) {
+        if (mounted) {
+          showDialog(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              title: const Text('Encomenda já registrada'),
+              content: Text(
+                  'A encomenda "$packageCode" já foi registrada para ${_selectedResident!.fullName}.'),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  child: const Text('OK'),
+                ),
+              ],
+            ),
+          );
+        }
+        setState(() => _isLoading = false);
+        return;
+      }
+
+      // Also check if the code exists for a different resident
+      final existingOtherResident = await Supabase.instance.client
+          .from(SupabaseConfig.packagesTable)
+          .select('id, morador:moradores!inner(nome)')
+          .eq('codigo_encomenda', packageCode)
+          .neq('morador_id', _selectedResident!.id)
+          .maybeSingle();
+
+      if (existingOtherResident != null) {
+        final otherName = existingOtherResident['morador']['nome'] ?? 'outro morador';
+        if (mounted) {
+          showDialog(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              title: const Text('Código já registrado'),
+              content: Text(
+                  'O código "$packageCode" já foi registrado para $otherName. Deseja registrar novamente para ${_selectedResident!.fullName}?'),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  child: const Text('Cancelar'),
+                ),
+                FilledButton(
+                  onPressed: () {
+                    Navigator.of(ctx).pop();
+                    _confirmCreatePackage(
+                        tipoEntregaId, tipoEntregaOutro, packageCode);
+                  },
+                  child: const Text('Registrar mesmo assim'),
+                ),
+              ],
+            ),
+          );
+        }
+        setState(() => _isLoading = false);
+        return;
+      }
+
+      await _confirmCreatePackage(
+          tipoEntregaId, tipoEntregaOutro, packageCode);
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -117,6 +211,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
           ),
         );
         _resetForm();
+        widget.onPackageCreated?.call();
       }
     } catch (e) {
       setState(() {
@@ -126,14 +221,37 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
     }
   }
 
+  Future<void> _confirmCreatePackage(
+      String tipoEntregaId, String? tipoEntregaOutro, String packageCode) async {
+    final supabase = SupabaseService();
+    await supabase.createPackage({
+      'morador_id': _selectedResident!.id,
+      'codigo_encomenda': packageCode,
+      'tipo_entrega_id': tipoEntregaId,
+      'tipo_entrega_outro':
+          (tipoEntregaOutro ?? '').isNotEmpty ? tipoEntregaOutro : null,
+      'foto_url': null,
+    });
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Encomenda registrada com sucesso!'),
+        backgroundColor: Colors.green,
+      ),
+    );
+    _resetForm();
+    widget.onPackageCreated?.call();
+  }
+
   void _resetForm() {
     _codeController.clear();
-    _trackingController.clear();
+    _customDeliveryTypeController.clear();
     setState(() {
       _selectedResident = null;
-      _selectedDeliveryType = '';
+      _selectedDeliveryTypeId = '';
+      _selectedDeliveryTypeName = '';
       _showCustomInput = false;
-      _customDeliveryType = '';
+      _customDeliveryTypeName = '';
       _isLoading = false;
       _errorMessage = null;
     });
@@ -193,11 +311,27 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: PackageTypeSelector(
-                  selectedType: _selectedDeliveryType,
-                  onTypeSelected: (type) {
+                  selectedType: _selectedDeliveryTypeId,
+                  onTypeSelected: (typeId) {
                     setState(() {
-                      _selectedDeliveryType = type;
-                      _showCustomInput = type == 'outros';
+                      _selectedDeliveryTypeId = typeId;
+                      _showCustomInput = typeId == 'outros';
+                      // Buscar nome do tipo
+                      if (typeId == 'outros') {
+                        _selectedDeliveryTypeName = '';
+                      } else {
+                        _selectedDeliveryTypeName = DeliveryType.defaults
+                            .firstWhere(
+                              (t) => t.id == typeId,
+                              orElse: () => DeliveryType(
+                                id: typeId,
+                                name: typeId,
+                                iconEmoji: '📦',
+                                color: Colors.grey,
+                              ),
+                            )
+                            .name;
+                      }
                     });
                   },
                   showCustomInput: _showCustomInput,
@@ -207,30 +341,16 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
             if (_showCustomInput) ...[
               const SizedBox(height: 8),
               TextFormField(
+                controller: _customDeliveryTypeController,
                 decoration: const InputDecoration(
                   hintText: 'Nome da transportadora',
                   prefixIcon: Icon(Icons.edit_outlined),
                 ),
                 onChanged: (value) {
-                  _customDeliveryType = value;
+                  _customDeliveryTypeName = value;
                 },
               ),
             ],
-            const SizedBox(height: 16),
-
-            // Tracking code (optional)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: TextFormField(
-                  controller: _trackingController,
-                  decoration: const InputDecoration(
-                    hintText: 'Código de rastreamento (opcional)',
-                    prefixIcon: Icon(Icons.local_shipping_outlined),
-                  ),
-                ),
-              ),
-            ),
             const SizedBox(height: 16),
 
             // Resident search
@@ -249,7 +369,8 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                         ? Container(
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: AppColors.primaryContainer.withOpacity(0.3),
+                              color: AppColors.primaryContainer
+                                  .withValues(alpha: 0.3),
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Row(
@@ -258,7 +379,10 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                                   radius: 20,
                                   backgroundColor: AppColors.primary,
                                   child: Text(
-                                    _selectedResident!.name[0].toUpperCase(),
+                                    _selectedResident!.name.isNotEmpty
+                                        ? _selectedResident!.name[0]
+                                            .toUpperCase()
+                                        : '?',
                                     style: const TextStyle(
                                       color: Colors.white,
                                       fontWeight: FontWeight.bold,
@@ -295,24 +419,46 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                         : Column(
                             children: [
                               TextField(
-                                decoration: const InputDecoration(
-                                  hintText: 'Buscar morador...',
-                                  prefixIcon: Icon(Icons.search),
+                                decoration: InputDecoration(
+                                  hintText: 'Buscar morador por nome, bloco ou apto...',
+                                  prefixIcon: const Icon(Icons.search_rounded),
+                                  suffixIcon: _isSearching
+                                      ? const Padding(
+                                          padding: EdgeInsets.all(12),
+                                          child: SizedBox(
+                                            width: 18,
+                                            height: 18,
+                                            child: CircularProgressIndicator(
+                                                strokeWidth: 2),
+                                          ),
+                                        )
+                                      : null,
                                 ),
                                 onChanged: (query) {
-                                  if (query.isNotEmpty) {
-                                    _performSearch(query);
-                                  } else {
-                                    setState(() => _searchResults = []);
+                                  _searchDebounce?.cancel();
+                                  if (query.trim().isEmpty) {
+                                    setState(() {
+                                      _searchResults = [];
+                                      _isSearching = false;
+                                    });
+                                    return;
                                   }
+                                  _searchDebounce = Timer(
+                                    const Duration(milliseconds: 300),
+                                    () => _performSearch(query.trim()),
+                                  );
                                 },
                               ),
                               if (_searchResults.isNotEmpty)
                                 Container(
-                                  constraints: const BoxConstraints(maxHeight: 200),
+                                  margin: const EdgeInsets.only(top: 8),
+                                  constraints:
+                                      const BoxConstraints(maxHeight: 200),
                                   decoration: BoxDecoration(
-                                    color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                                    borderRadius: BorderRadius.circular(8),
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .surfaceContainerHighest,
+                                    borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: ListView.builder(
                                     shrinkWrap: true,
@@ -323,10 +469,13 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                                         dense: true,
                                         leading: CircleAvatar(
                                           radius: 16,
-                                          backgroundColor: AppColors.primaryContainer,
+                                          backgroundColor:
+                                              AppColors.primaryContainer,
                                           child: Text(
-                                            resident.name[0].toUpperCase(),
-                                            style: TextStyle(
+                                            resident.name.isNotEmpty
+                                                ? resident.name[0].toUpperCase()
+                                                : '?',
+                                            style: const TextStyle(
                                               color: AppColors.primary,
                                               fontSize: 14,
                                               fontWeight: FontWeight.bold,
@@ -376,10 +525,10 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: AppColors.accentRed.withOpacity(0.1),
+                  color: AppColors.accentRed.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: AppColors.accentRed.withOpacity(0.3),
+                    color: AppColors.accentRed.withValues(alpha: 0.3),
                   ),
                 ),
                 child: Row(
@@ -423,61 +572,28 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
   }
 
   Future<void> _performSearch(String query) async {
-    setState(() => _isLoading = true);
+    setState(() {
+      _isSearching = true;
+      _errorMessage = null;
+    });
     try {
       final supabase = SupabaseService();
       final residents = await supabase.searchResidents(query);
 
       if (!mounted) return;
-
-      if (residents.isEmpty) {
-        setState(() => _errorMessage = 'Nenhum morador encontrado');
-      } else if (residents.length == 1) {
-        _onResidentSelected(residents.first);
-      } else {
-        // Show selection dialog
-        _showResidentSelection(residents);
-      }
+      setState(() {
+        _searchResults = residents;
+        _isSearching = false;
+        if (residents.isEmpty) {
+          _errorMessage = 'Nenhum morador encontrado';
+        }
+      });
     } catch (e) {
-      setState(() => _errorMessage = 'Erro na busca');
-    } finally {
-      setState(() => _isLoading = false);
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = 'Erro na busca';
+        _isSearching = false;
+      });
     }
-  }
-
-  void _showResidentSelection(List<Resident> residents) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Selecione o Morador'),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: ListView.builder(
-            shrinkWrap: true,
-            itemCount: residents.length,
-            itemBuilder: (context, index) {
-              final resident = residents[index];
-              return ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: AppColors.primaryContainer,
-                  child: Text(
-                    resident.name[0].toUpperCase(),
-                    style: TextStyle(color: AppColors.primary),
-                  ),
-                ),
-                title: Text(resident.fullName),
-                subtitle: Text(
-                  'Bloco ${resident.block}, Apto ${resident.apartment}',
-                ),
-                onTap: () {
-                  _onResidentSelected(resident);
-                  Navigator.of(context).pop();
-                },
-              );
-            },
-          ),
-        ),
-      ),
-    );
   }
 }

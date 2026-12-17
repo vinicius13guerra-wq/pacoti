@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import '../../models/resident.dart';
-import '../../config/app_theme.dart';
+import '../models/resident.dart';
+import '../config/app_theme.dart';
 
 class ResidentCard extends StatelessWidget {
   final Resident resident;
@@ -26,15 +26,30 @@ class ResidentCard extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           child: Row(
             children: [
-              CircleAvatar(
-                radius: 28,
-                backgroundColor: AppColors.primaryContainer,
-                child: Text(
-                  resident.name[0].toUpperCase(),
-                  style: TextStyle(
-                    color: AppColors.primary,
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
+              Container(
+                width: 54,
+                height: 54,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      AppColors.primary.withValues(alpha: 0.2),
+                      AppColors.primaryContainer.withValues(alpha: 0.6),
+                    ],
+                  ),
+                  shape: BoxShape.circle,
+                ),
+                child: Center(
+                  child: Text(
+                    resident.name.isNotEmpty
+                        ? resident.name[0].toUpperCase()
+                        : '?',
+                    style: const TextStyle(
+                      color: AppColors.primary,
+                      fontSize: 22,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
               ),
@@ -64,13 +79,14 @@ class ResidentCard extends StatelessWidget {
                     const SizedBox(height: 4),
                     Row(
                       children: [
-                        Icon(Icons.phone_outlined, size: 14,
+                        Icon(Icons.chat_outlined, size: 14,
                             color: Colors.grey.shade600),
                         const SizedBox(width: 4),
-                        Text(
-                          resident.phone,
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
+                        if (resident.whatsapp != null && resident.whatsapp!.isNotEmpty)
+                          Text(
+                            resident.whatsapp!,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
                       ],
                     ),
                   ],

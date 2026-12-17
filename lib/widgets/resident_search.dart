@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import '../../models/resident.dart';
-import '../../config/app_theme.dart';
+import '../models/resident.dart';
+import '../config/app_theme.dart';
 
 class ResidentSearch extends StatefulWidget {
   final Function(Resident) onResidentSelected;
@@ -121,7 +121,7 @@ class _ResidentSearchState extends State<ResidentSearch> {
         borderRadius: BorderRadius.circular(12),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.1),
+            color: Colors.black.withValues(alpha: 0.1),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),

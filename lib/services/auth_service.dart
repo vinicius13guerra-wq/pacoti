@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
 class AuthService {
   static final AuthService _instance = AuthService._internal();
@@ -9,6 +10,7 @@ class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final GoogleSignIn _googleSignIn = GoogleSignIn(
     scopes: ['email', 'profile'],
+    serverClientId: '745199516582-h40bpr3e381f65bmgscp53ue2klfds8k.apps.googleusercontent.com',
   );
 
   bool _isLoading = false;
@@ -20,7 +22,8 @@ class AuthService {
 
   bool get isAuthenticated => _auth.currentUser != null;
 
-  Future<void> signInWithOAuth() async {
+  // Google Sign-In
+  Future<void> signInWithGoogle() async {
     _setLoading(true);
     try {
       final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
@@ -39,7 +42,6 @@ class AuthService {
 
       await _auth.signInWithCredential(credential);
     } on FirebaseAuthException catch (e) {
-      _setLoading(false);
       switch (e.code) {
         case 'account-exists-with-different-credential':
           throw Exception('Este email ja esta cadastrado com outro metodo');
@@ -48,14 +50,61 @@ class AuthService {
         case 'web-context-canceled':
           throw Exception('Login cancelado');
         default:
-          throw Exception('Erro no login Google: ${e.message}');
+          throw Exception('Erro no login Google: ${e.code} - ${e.message}');
       }
     } catch (e) {
+      throw Exception('Erro na autenticacao com Google: ${e.toString()}');
+    } finally {
       _setLoading(false);
-      throw Exception('Erro na autenticacao com Google');
     }
   }
 
+  // Apple Sign-In
+  Future<void> signInWithApple() async {
+    _setLoading(true);
+    try {
+      // Check if Apple Sign-In is available on this platform
+      final isAvailable = await SignInWithApple.isAvailable();
+      if (!isAvailable) {
+        _setLoading(false);
+        throw Exception('Sign in with Apple nao esta disponivel neste dispositivo');
+      }
+
+      final credential = await SignInWithApple.getAppleIDCredential(
+        scopes: [
+          AppleIDAuthorizationScopes.email,
+          AppleIDAuthorizationScopes.fullName,
+        ],
+      );
+
+      final oauthCredential = OAuthProvider('apple.com').credential(
+        idToken: credential.identityToken,
+        accessToken: credential.authorizationCode,
+      );
+
+      await _auth.signInWithCredential(oauthCredential);
+    } on FirebaseAuthException catch (e) {
+      switch (e.code) {
+        case 'account-exists-with-different-credential':
+          throw Exception('Este email ja esta cadastrado com outro metodo');
+        case 'invalid-credential':
+          throw Exception('Credencial invalida. Tente novamente');
+        case 'web-context-canceled':
+          throw Exception('Login cancelado');
+        default:
+          throw Exception('Erro no login Apple: ${e.message}');
+      }
+    } catch (e) {
+      if (e is Exception) {
+        rethrow;
+      }
+      throw Exception('Erro na autenticacao com Apple');
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  // Email Sign-In
   Future<void> signInWithEmail(String email, String password) async {
     _setLoading(true);
     try {
@@ -64,7 +113,6 @@ class AuthService {
         password: password,
       );
     } on FirebaseAuthException catch (e) {
-      _setLoading(false);
       switch (e.code) {
         case 'user-not-found':
           throw Exception('Usuario nao encontrado');
@@ -78,11 +126,13 @@ class AuthService {
           throw Exception('Erro ao entrar: ${e.message}');
       }
     } catch (e) {
-      _setLoading(false);
       throw Exception('Erro inesperado ao entrar');
+    } finally {
+      _setLoading(false);
     }
   }
 
+  // Email Sign-Up
   Future<void> signUpWithEmail(String email, String password) async {
     _setLoading(true);
     try {
@@ -91,7 +141,6 @@ class AuthService {
         password: password,
       );
     } on FirebaseAuthException catch (e) {
-      _setLoading(false);
       switch (e.code) {
         case 'email-already-in-use':
           throw Exception('Este email ja esta cadastrado');
@@ -103,11 +152,13 @@ class AuthService {
           throw Exception('Erro ao criar conta: ${e.message}');
       }
     } catch (e) {
-      _setLoading(false);
       throw Exception('Erro inesperado ao criar conta');
+    } finally {
+      _setLoading(false);
     }
   }
 
+  // Sign Out
   Future<void> signOut() async {
     try {
       await _googleSignIn.signOut();

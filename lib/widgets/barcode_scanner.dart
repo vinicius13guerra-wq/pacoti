@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import '../config/app_theme.dart';
 import '../../services/barcode_service.dart';
 
 class BarcodeScannerWidget extends StatelessWidget {
@@ -15,7 +17,7 @@ class BarcodeScannerWidget extends StatelessWidget {
     return showModalBottomSheet<String>(
       context: context,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => _BarcodePickerSheet(),
+      builder: (ctx) => const _BarcodePickerSheet(),
     );
   }
 
@@ -34,10 +36,46 @@ class BarcodeScannerWidget extends StatelessWidget {
   }
 }
 
-class _BarcodePickerSheet extends StatelessWidget {
-  final BarcodeService _service = BarcodeService();
+class _BarcodePickerSheet extends StatefulWidget {
+  const _BarcodePickerSheet();
 
-  _BarcodePickerSheet();
+  @override
+  State<_BarcodePickerSheet> createState() => _BarcodePickerSheetState();
+}
+
+class _BarcodePickerSheetState extends State<_BarcodePickerSheet> {
+  final BarcodeService _service = BarcodeService();
+  bool _isScanning = false;
+
+  Future<void> _runScan(Future<String?> Function() scanner) async {
+    if (kIsWeb) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+                'Escaneamento por câmera disponível no app Android/iOS. Digite o código manualmente.'),
+          ),
+        );
+        Navigator.of(context).pop();
+      }
+      return;
+    }
+
+    setState(() => _isScanning = true);
+    final result = await scanner();
+    if (!mounted) return;
+    setState(() => _isScanning = false);
+
+    if (result != null && result.isNotEmpty) {
+      Navigator.of(context).pop(result);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Nenhum código de barras identificado na imagem.'),
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -63,48 +101,66 @@ class _BarcodePickerSheet extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: Text(
                 'Escanear Código',
-                style: Theme.of(context).textTheme.titleLarge,
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
               ),
             ),
-            ListTile(
-              leading: const Icon(Icons.qr_code_scanner, size: 28),
-              title: const Text('Escanear com Câmera'),
-              subtitle: const Text('QR Code ou código de barras'),
-              onTap: () async {
-                Navigator.of(context).pop();
-                final result = await _service.scanFromCamera();
-                if (result != null && context.mounted) {
-                  // Return the result via a callback mechanism
-                }
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_library_outlined, size: 28),
-              title: const Text('Escolher da Galeria'),
-              subtitle: const Text('Selecionar imagem com código'),
-              onTap: () async {
-                Navigator.of(context).pop();
-                final result = await _service.scanFromGallery();
-                if (result != null && context.mounted) {
-                  // Return the result via a callback mechanism
-                }
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.camera_alt_outlined, size: 28),
-              title: const Text('Tirar Foto'),
-              subtitle: const Text('Foto do pacote'),
-              onTap: () {
-                Navigator.of(context).pop();
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.keyboard_outlined, size: 28),
-              title: const Text('Digitar Código'),
-              onTap: () {
-                Navigator.of(context).pop();
-              },
-            ),
+            if (_isScanning)
+              const Padding(
+                padding: EdgeInsets.all(24),
+                child: Column(
+                  children: [
+                    CircularProgressIndicator(),
+                    SizedBox(height: 12),
+                    Text('Processando imagem...'),
+                  ],
+                ),
+              )
+            else ...[
+              ListTile(
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.qr_code_scanner_rounded,
+                      color: AppColors.primary),
+                ),
+                title: const Text('Escanear com Câmera'),
+                subtitle: const Text('QR Code ou código de barras'),
+                onTap: () => _runScan(_service.scanFromCamera),
+              ),
+              ListTile(
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: AppColors.accentBlue.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.photo_library_rounded,
+                      color: AppColors.accentBlue),
+                ),
+                title: const Text('Escolher da Galeria'),
+                subtitle: const Text('Selecionar imagem com código'),
+                onTap: () => _runScan(_service.scanFromGallery),
+              ),
+              ListTile(
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: AppColors.accentOrange.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.keyboard_rounded,
+                      color: AppColors.accentOrange),
+                ),
+                title: const Text('Digitar Código'),
+                subtitle: const Text('Inserir manualmente'),
+                onTap: () => Navigator.of(context).pop(),
+              ),
+            ],
             const SizedBox(height: 8),
           ],
         ),

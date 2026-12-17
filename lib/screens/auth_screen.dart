@@ -63,7 +63,7 @@ class _AuthScreenState extends State<AuthScreen>
                     borderRadius: BorderRadius.circular(20),
                     boxShadow: [
                       BoxShadow(
-                        color: AppColors.primary.withOpacity(0.3),
+                        color: AppColors.primary.withValues(alpha: 0.3),
                         blurRadius: 24,
                         offset: const Offset(0, 8),
                       ),
@@ -130,10 +130,10 @@ class _AuthScreenState extends State<AuthScreen>
                     padding: const EdgeInsets.all(12),
                     margin: const EdgeInsets.only(bottom: 16),
                     decoration: BoxDecoration(
-                      color: AppColors.accentRed.withOpacity(0.1),
+                      color: AppColors.accentRed.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: AppColors.accentRed.withOpacity(0.3),
+                        color: AppColors.accentRed.withValues(alpha: 0.3),
                       ),
                     ),
                     child: Row(
@@ -158,7 +158,7 @@ class _AuthScreenState extends State<AuthScreen>
                 Container(
                   decoration: BoxDecoration(
                     color: isDark
-                        ? Colors.white.withOpacity(0.1)
+                        ? Colors.white.withValues(alpha: 0.1)
                         : Colors.grey.shade200,
                     borderRadius: BorderRadius.circular(12),
                   ),
@@ -222,6 +222,23 @@ class _AuthScreenState extends State<AuthScreen>
                     side: BorderSide(color: Colors.grey.shade300),
                   ),
                 ),
+
+                // Apple Sign-In button
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                    onPressed: _isLoading ? null : _signInWithApple,
+                    icon: const Icon(
+                      Icons.apple,
+                      size: 28,
+                    ),
+                    label: Text(
+                      _isLoading ? 'Entrando...' : 'Entrar com Apple',
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(double.infinity, 52),
+                      side: BorderSide(color: Colors.grey.shade300),
+                    ),
+                  ),
                 const SizedBox(height: 24),
 
                 // Privacy policy
@@ -359,7 +376,33 @@ class _AuthScreenState extends State<AuthScreen>
 
     try {
       final authService = AuthService();
-      await authService.signInWithOAuth();
+      await authService.signInWithGoogle();
+
+      if (mounted) {
+        Navigator.of(context).pushReplacementNamed('/home');
+      }
+    } on Exception catch (e) {
+      final message = e.toString().replaceAll('Exception: ', '');
+      if (!message.toLowerCase().contains('cancel') &&
+          !message.toLowerCase().contains('cancelado')) {
+        _showError(message);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
+  Future<void> _signInWithApple() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final authService = AuthService();
+      await authService.signInWithApple();
 
       if (mounted) {
         Navigator.of(context).pushReplacementNamed('/home');

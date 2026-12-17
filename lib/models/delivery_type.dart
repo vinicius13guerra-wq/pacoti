@@ -19,37 +19,37 @@ class DeliveryType {
     DeliveryType(
       id: 'correios',
       name: 'Correios',
-      iconEmoji: '📮',
+      iconEmoji: '\u{1F4EE}',
       color: Color(0xFFE53935),
     ),
     DeliveryType(
       id: 'mercado_livre',
       name: 'Mercado Livre',
-      iconEmoji: '🟡',
+      iconEmoji: '\u{1F7E1}',
       color: Color(0xFFFFEB3B),
     ),
     DeliveryType(
       id: 'shopee',
       name: 'Shopee',
-      iconEmoji: '🛍️',
+      iconEmoji: '\u{1F6CD}\u{FE0F}',
       color: Color(0xFFEE4D2D),
     ),
     DeliveryType(
       id: 'amazon',
       name: 'Amazon',
-      iconEmoji: '📦',
+      iconEmoji: '\u{1F4E6}',
       color: Color(0xFFFF9900),
     ),
     DeliveryType(
       id: 'shein',
       name: 'Shein',
-      iconEmoji: '👗',
+      iconEmoji: '\u{1F457}',
       color: Color(0xFF000000),
     ),
     DeliveryType(
       id: 'outros',
       name: 'Outros',
-      iconEmoji: '📬',
+      iconEmoji: '\u{1F4EC}',
       color: Color(0xFF757575),
       isCustom: true,
     ),
@@ -58,7 +58,7 @@ class DeliveryType {
   static const DeliveryType custom = DeliveryType(
     id: 'custom',
     name: 'Personalizado',
-    iconEmoji: '✏️',
+    iconEmoji: '\u{270F}\u{FE0F}',
     color: Color(0xFF757575),
     isCustom: true,
   );

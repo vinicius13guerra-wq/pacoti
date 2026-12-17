@@ -1,22 +1,36 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:provider/provider.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'config/app_theme.dart';
 import 'config/routes.dart';
+import 'config/supabase_config.dart';
+import 'firebase_options.dart';
 import 'l10n/app_localizations.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // Initialize Firebase
-  await Firebase.initializeApp();
+  await Firebase.initializeApp(
+    options: kIsWeb ? defaultFirebaseOptions : null,
+  );
 
-  // Request permissions early
-  await Permission.camera.request();
-  await Permission.notification.request();
+  // Initialize Supabase
+  await Supabase.initialize(
+    url: SupabaseConfig.supabaseUrl,
+    publishableKey: SupabaseConfig.supabaseAnonKey,
+  );
+
+  // Request permissions only on mobile/desktop (not web)
+  if (!kIsWeb) {
+    await Permission.camera.request();
+    await Permission.notification.request();
+  }
 
   runApp(const PacotiApp());
 }

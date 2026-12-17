@@ -2,83 +2,85 @@ import 'resident.dart';
 
 class Package {
   final String id;
-  final String residentId;
-  final String? packageCode;
-  final String deliveryType;
-  final String? trackingCode;
-  final DateTime receivedAt;
-  final String? photoUrl;
-  final String status;
-  final String? notifiedVia;
-  final DateTime? notifiedAt;
-  final DateTime? deliveredAt;
-  final String? notes;
+  final String residentId;           // morador_id
+  final String? packageCode;         // codigo_encomenda
+  final String deliveryTypeId;       // tipo_entrega_id (UUID)
+  final String deliveryTypeName;     // nome do tipo (desnormalizado para exibicao)
+  final String? customDeliveryType;  // tipo_entrega_outro
+  final String? photoUrl;            // foto_url
+  final String status;               // recebido | entregue | cancelado
+  final DateTime receivedAt;         // data_recebimento
+  final DateTime? deliveredAt;       // data_entrega
+  final String? notes;               // observacoes
   final DateTime createdAt;
   final DateTime updatedAt;
 
   // Joined data
   final Resident? resident;
+  final DateTime? lastNotifiedAt;    // ultima notificacao enviada
 
   Package({
     required this.id,
     required this.residentId,
     this.packageCode,
-    required this.deliveryType,
-    this.trackingCode,
-    required this.receivedAt,
+    required this.deliveryTypeId,
+    required this.deliveryTypeName,
+    this.customDeliveryType,
     this.photoUrl,
     required this.status,
-    this.notifiedVia,
-    this.notifiedAt,
+    required this.receivedAt,
     this.deliveredAt,
     this.notes,
     required this.createdAt,
     required this.updatedAt,
     this.resident,
+    this.lastNotifiedAt,
   });
 
   factory Package.fromJson(Map<String, dynamic> json) {
+    // Handle joined delivery type name
+    String typeName = '';
+    if (json['tipo_entrega'] != null) {
+      typeName = json['tipo_entrega']['nome'] as String? ?? '';
+    }
+
     return Package(
       id: json['id'] as String,
-      residentId: json['resident_id'] as String,
-      packageCode: json['package_code'] as String?,
-      deliveryType: json['delivery_type'] as String,
-      trackingCode: json['tracking_code'] as String?,
-      receivedAt: DateTime.parse(json['received_at'] as String),
-      photoUrl: json['photo_url'] as String?,
+      residentId: json['morador_id'] as String,
+      packageCode: json['codigo_encomenda'] as String?,
+      deliveryTypeId: json['tipo_entrega_id'] as String,
+      deliveryTypeName: typeName,
+      customDeliveryType: json['tipo_entrega_outro'] as String?,
+      photoUrl: json['foto_url'] as String?,
       status: json['status'] as String,
-      notifiedVia: json['notified_via'] as String?,
-      notifiedAt: json['notified_at'] != null
-          ? DateTime.parse(json['notified_at'] as String)
+      receivedAt: DateTime.parse(json['data_recebimento'] as String),
+      deliveredAt: json['data_entrega'] != null
+          ? DateTime.parse(json['data_entrega'] as String)
           : null,
-      deliveredAt: json['delivered_at'] != null
-          ? DateTime.parse(json['delivered_at'] as String)
-          : null,
-      notes: json['notes'] as String?,
+      notes: json['observacoes'] as String?,
       createdAt: DateTime.parse(json['created_at'] as String),
       updatedAt: DateTime.parse(json['updated_at'] as String),
-      resident: json['resident'] != null
-          ? Resident.fromJson(json['resident'])
+      resident: json['morador'] != null
+          ? Resident.fromJson(json['morador'])
+          : null,
+      lastNotifiedAt: json['last_notified_at'] != null
+          ? DateTime.parse(json['last_notified_at'] as String)
           : null,
     );
   }
 
   Map<String, dynamic> toJson() {
     return {
-      'id': id,
-      'resident_id': residentId,
-      'package_code': packageCode,
-      'delivery_type': deliveryType,
-      'tracking_code': trackingCode,
-      'received_at': receivedAt.toIso8601String(),
-      'photo_url': photoUrl,
+      'morador_id': residentId,
+      'codigo_encomenda': packageCode,
+      'tipo_entrega_id': deliveryTypeId,
+      'tipo_entrega_outro': customDeliveryType,
+      'foto_url': photoUrl,
       'status': status,
-      'notified_via': notifiedVia,
-      'notified_at': notifiedAt?.toIso8601String(),
-      'delivered_at': deliveredAt?.toIso8601String(),
-      'notes': notes,
-      'created_at': createdAt.toIso8601String(),
-      'updated_at': updatedAt.toIso8601String(),
+      'data_recebimento': receivedAt.toIso8601String(),
+      'data_entrega': deliveredAt?.toIso8601String(),
+      'observacoes': notes,
+      'last_notified_at': lastNotifiedAt?.toIso8601String(),
     };
   }
 
@@ -86,35 +88,35 @@ class Package {
     String? id,
     String? residentId,
     String? packageCode,
-    String? deliveryType,
-    String? trackingCode,
-    DateTime? receivedAt,
+    String? deliveryTypeId,
+    String? deliveryTypeName,
+    String? customDeliveryType,
     String? photoUrl,
     String? status,
-    String? notifiedVia,
-    DateTime? notifiedAt,
+    DateTime? receivedAt,
     DateTime? deliveredAt,
     String? notes,
     DateTime? createdAt,
     DateTime? updatedAt,
     Resident? resident,
+    DateTime? lastNotifiedAt,
   }) {
     return Package(
       id: id ?? this.id,
       residentId: residentId ?? this.residentId,
       packageCode: packageCode ?? this.packageCode,
-      deliveryType: deliveryType ?? this.deliveryType,
-      trackingCode: trackingCode ?? this.trackingCode,
-      receivedAt: receivedAt ?? this.receivedAt,
+      deliveryTypeId: deliveryTypeId ?? this.deliveryTypeId,
+      deliveryTypeName: deliveryTypeName ?? this.deliveryTypeName,
+      customDeliveryType: customDeliveryType ?? this.customDeliveryType,
       photoUrl: photoUrl ?? this.photoUrl,
       status: status ?? this.status,
-      notifiedVia: notifiedVia ?? this.notifiedVia,
-      notifiedAt: notifiedAt ?? this.notifiedAt,
+      receivedAt: receivedAt ?? this.receivedAt,
       deliveredAt: deliveredAt ?? this.deliveredAt,
       notes: notes ?? this.notes,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       resident: resident ?? this.resident,
+      lastNotifiedAt: lastNotifiedAt ?? this.lastNotifiedAt,
     );
   }
 }

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import '../../models/package.dart';
-import '../../config/app_theme.dart';
+import '../models/package.dart';
 
 class PackageCard extends StatelessWidget {
   final Package package;
@@ -21,12 +20,12 @@ class PackageCard extends StatelessWidget {
 
   Color _getStatusColor() {
     switch (package.status) {
-      case 'pending':
+      case 'recebido':
         return Colors.orange;
-      case 'notified':
-        return Colors.blue;
-      case 'delivered':
+      case 'entregue':
         return Colors.green;
+      case 'cancelado':
+        return Colors.red;
       default:
         return Colors.grey;
     }
@@ -34,12 +33,12 @@ class PackageCard extends StatelessWidget {
 
   String _getStatusLabel(BuildContext context) {
     switch (package.status) {
-      case 'pending':
-        return 'Aguardando';
-      case 'notified':
-        return 'Notificado';
-      case 'delivered':
+      case 'recebido':
+        return 'Recebido';
+      case 'entregue':
         return 'Entregue';
+      case 'cancelado':
+        return 'Cancelado';
       default:
         return package.status;
     }
@@ -70,10 +69,10 @@ class PackageCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Icon(
-                      package.status == 'delivered'
+                      package.status == 'entregue'
                           ? Icons.check_circle
-                          : package.status == 'notified'
-                              ? Icons.message
+                          : package.status == 'cancelado'
+                              ? Icons.cancel
                               : Icons.inventory_2,
                       color: statusColor,
                     ),
@@ -90,7 +89,7 @@ class PackageCard extends StatelessWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          package.deliveryType,
+                          package.deliveryTypeName,
                           style: Theme.of(context).textTheme.bodyMedium,
                         ),
                       ],
@@ -149,45 +148,66 @@ class PackageCard extends StatelessWidget {
                   ),
                 ],
               ),
-              if (package.trackingCode != null &&
-                  package.trackingCode!.isNotEmpty) ...[
+              if (package.lastNotifiedAt != null) ...[
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Icon(Icons.chat_rounded, size: 14,
+                        color: const Color(0xFF25D366)),
+                    const SizedBox(width: 4),
+                    Text(
+                      'Notificado em ${dateFormat.format(package.lastNotifiedAt!)} às ${timeFormat.format(package.lastNotifiedAt!)}',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: const Color(0xFF25D366),
+                          ),
+                    ),
+                  ],
+                ),
+              ],
+              if (package.customDeliveryType != null &&
+                  package.customDeliveryType!.isNotEmpty) ...[
                 const SizedBox(height: 6),
                 Row(
                   children: [
-                    Icon(Icons.local_shipping_outlined, size: 14,
+                    Icon(Icons.edit_outlined, size: 14,
                         color: Colors.grey.shade600),
                     const SizedBox(width: 4),
                     Text(
-                      'Rastreio: ${package.trackingCode}',
+                      'Transportadora: ${package.customDeliveryType}',
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],
                 ),
               ],
               if (showActions &&
-                  package.status == 'pending' &&
-                  onNotify != null) ...[
+                  package.status == 'recebido' &&
+                  (onMarkDelivered != null || onNotify != null)) ...[
                 const SizedBox(height: 12),
                 Row(
                   children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: onNotify,
-                        icon: const Icon(Icons.message, size: 18),
-                        label: const Text('Notificar WhatsApp'),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: AppColors.whatsappGreen,
+                    if (onNotify != null) ...[
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: onNotify,
+                          icon: const Icon(Icons.notifications_active_rounded,
+                              size: 18),
+                          label: const Text('Notificar'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: const Color(0xFF25D366),
+                            side: const BorderSide(color: Color(0xFF25D366)),
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: FilledButton.icon(
-                        onPressed: onMarkDelivered,
-                        icon: const Icon(Icons.check, size: 18),
-                        label: const Text('Entregar'),
+                      if (onMarkDelivered != null) const SizedBox(width: 10),
+                    ],
+                    if (onMarkDelivered != null)
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: onMarkDelivered,
+                          icon: const Icon(Icons.check_rounded, size: 18),
+                          label: const Text('Entregar'),
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ],

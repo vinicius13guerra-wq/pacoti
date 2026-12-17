@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../models/resident.dart';
-import '../../config/app_theme.dart';
+import '../models/resident.dart';
+import '../config/app_theme.dart';
 
 class ResidentRegisterPopup extends StatefulWidget {
   final Function(Resident)? onResidentCreated;
@@ -32,7 +32,6 @@ class _ResidentRegisterPopupState extends State<ResidentRegisterPopup> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _surnameController = TextEditingController();
-  final _phoneController = TextEditingController();
   final _blockController = TextEditingController();
   final _apartmentController = TextEditingController();
   final _whatsappController = TextEditingController();
@@ -42,7 +41,6 @@ class _ResidentRegisterPopupState extends State<ResidentRegisterPopup> {
   void dispose() {
     _nameController.dispose();
     _surnameController.dispose();
-    _phoneController.dispose();
     _blockController.dispose();
     _apartmentController.dispose();
     _whatsappController.dispose();
@@ -56,17 +54,6 @@ class _ResidentRegisterPopupState extends State<ResidentRegisterPopup> {
     return null;
   }
 
-  String? _validatePhone(String? value) {
-    if (value == null || value.trim().isEmpty) {
-      return 'Campo obrigatório';
-    }
-    final cleaned = value.replaceAll(RegExp(r'[^\d]'), '');
-    if (cleaned.length < 10) {
-      return 'Telefone inválido';
-    }
-    return null;
-  }
-
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -75,11 +62,11 @@ class _ResidentRegisterPopupState extends State<ResidentRegisterPopup> {
     try {
       final whatsapp = _whatsappController.text.trim();
       final residentData = {
-        'name': _nameController.text.trim(),
-        'surname': _surnameController.text.trim(),
-        'phone': _phoneController.text.trim(),
-        'block': _blockController.text.trim(),
-        'apartment': _apartmentController.text.trim(),
+        'nome': _nameController.text.trim(),
+        'sobrenome': _surnameController.text.trim(),
+        'bloco': _blockController.text.trim(),
+        'apartamento': _apartmentController.text.trim(),
+        'telefone': whatsapp,
         'whatsapp': whatsapp,
       };
 
@@ -165,36 +152,6 @@ class _ResidentRegisterPopupState extends State<ResidentRegisterPopup> {
                       ),
                     ),
                   ],
-                ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: _phoneController,
-                  keyboardType: TextInputType.phone,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.digitsOnly,
-                    LengthLimitingTextInputFormatter(15),
-                  ],
-                  decoration: const InputDecoration(
-                    labelText: 'Telefone *',
-                    hintText: '(00) 00000-0000',
-                    prefixIcon: Icon(Icons.phone_outlined),
-                  ),
-                  validator: _validatePhone,
-                  onChanged: (value) {
-                    final digits = value.replaceAll(RegExp(r'[^\d]'), '');
-                    String formatted;
-                    if (digits.length <= 2) {
-                      formatted = '($digits';
-                    } else if (digits.length <= 7) {
-                      formatted = '(${digits.substring(0, 2)}) ${digits.substring(2)}';
-                    } else {
-                      formatted = '(${digits.substring(0, 2)}) ${digits.substring(2, 7)}-${digits.substring(7)}';
-                    }
-                    _phoneController.value = TextEditingValue(
-                      text: formatted,
-                      selection: TextSelection.collapsed(offset: formatted.length),
-                    );
-                  },
                 ),
                 const SizedBox(height: 16),
                 Row(

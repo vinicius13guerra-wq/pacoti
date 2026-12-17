@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../config/app_theme.dart';
 import '../models/resident.dart';
@@ -6,7 +7,9 @@ import '../widgets/resident_card.dart';
 import '../widgets/resident_register_popup.dart';
 
 class ResidentsScreen extends StatefulWidget {
-  const ResidentsScreen({super.key});
+  final ValueListenable<int>? refreshNotifier;
+
+  const ResidentsScreen({super.key, this.refreshNotifier});
 
   @override
   State<ResidentsScreen> createState() => _ResidentsScreenState();
@@ -20,13 +23,18 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
   @override
   void initState() {
     super.initState();
+    widget.refreshNotifier?.addListener(_onRefreshRequested);
     _loadResidents();
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _loadResidents();
+  void dispose() {
+    widget.refreshNotifier?.removeListener(_onRefreshRequested);
+    super.dispose();
+  }
+
+  void _onRefreshRequested() {
+    if (mounted) _loadResidents();
   }
 
   Future<void> _loadResidents() async {
@@ -248,7 +256,6 @@ class _EditResidentDialogState extends State<_EditResidentDialog> {
   final _formKey = GlobalKey<FormState>();
   late TextEditingController _nameController;
   late TextEditingController _surnameController;
-  late TextEditingController _phoneController;
   late TextEditingController _blockController;
   late TextEditingController _apartmentController;
   late TextEditingController _whatsappController;
@@ -259,7 +266,6 @@ class _EditResidentDialogState extends State<_EditResidentDialog> {
     super.initState();
     _nameController = TextEditingController(text: widget.resident.name);
     _surnameController = TextEditingController(text: widget.resident.surname);
-    _phoneController = TextEditingController(text: widget.resident.phone);
     _blockController = TextEditingController(text: widget.resident.block);
     _apartmentController = TextEditingController(
         text: widget.resident.apartment);
@@ -271,7 +277,6 @@ class _EditResidentDialogState extends State<_EditResidentDialog> {
   void dispose() {
     _nameController.dispose();
     _surnameController.dispose();
-    _phoneController.dispose();
     _blockController.dispose();
     _apartmentController.dispose();
     _whatsappController.dispose();
@@ -286,11 +291,10 @@ class _EditResidentDialogState extends State<_EditResidentDialog> {
     try {
       final supabase = SupabaseService();
       final updated = await supabase.updateResident(widget.resident.id, {
-        'name': _nameController.text.trim(),
-        'surname': _surnameController.text.trim(),
-        'phone': _phoneController.text.trim(),
-        'block': _blockController.text.trim(),
-        'apartment': _apartmentController.text.trim(),
+        'nome': _nameController.text.trim(),
+        'sobrenome': _surnameController.text.trim(),
+        'bloco': _blockController.text.trim(),
+        'apartamento': _apartmentController.text.trim(),
         'whatsapp': _whatsappController.text.trim(),
       });
 
@@ -333,12 +337,6 @@ class _EditResidentDialogState extends State<_EditResidentDialog> {
                       ),
                     ),
                   ],
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _phoneController,
-                  decoration: const InputDecoration(labelText: 'Telefone'),
-                  validator: (v) => (v == null || v.isEmpty) ? 'Obrigatório' : null,
                 ),
                 const SizedBox(height: 12),
                 Row(

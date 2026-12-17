@@ -2,11 +2,10 @@ class Resident {
   final String id;
   final String name;
   final String surname;
-  final String phone;
+  final String? phone;
+  final String? whatsapp;
   final String block;
   final String apartment;
-  final String? whatsapp;
-  final String? avatarUrl;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -14,11 +13,10 @@ class Resident {
     required this.id,
     required this.name,
     required this.surname,
-    required this.phone,
+    this.phone,
+    this.whatsapp,
     required this.block,
     required this.apartment,
-    this.whatsapp,
-    this.avatarUrl,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -30,13 +28,12 @@ class Resident {
   factory Resident.fromJson(Map<String, dynamic> json) {
     return Resident(
       id: json['id'] as String,
-      name: json['name'] as String,
-      surname: json['surname'] as String,
-      phone: json['phone'] as String,
-      block: json['block'] as String,
-      apartment: json['apartment'] as String,
+      name: json['nome'] as String,
+      surname: json['sobrenome'] as String,
+      phone: json['telefone'] as String?,
       whatsapp: json['whatsapp'] as String?,
-      avatarUrl: json['avatar_url'] as String?,
+      block: json['bloco'] as String,
+      apartment: json['apartamento'] as String,
       createdAt: DateTime.parse(json['created_at'] as String),
       updatedAt: DateTime.parse(json['updated_at'] as String),
     );
@@ -44,16 +41,12 @@ class Resident {
 
   Map<String, dynamic> toJson() {
     return {
-      'id': id,
-      'name': name,
-      'surname': surname,
-      'phone': phone,
-      'block': block,
-      'apartment': apartment,
-      'whatsapp': whatsapp,
-      'avatar_url': avatarUrl,
-      'created_at': createdAt.toIso8601String(),
-      'updated_at': updatedAt.toIso8601String(),
+      'nome': name,
+      'sobrenome': surname,
+      if (phone != null && phone!.isNotEmpty) 'telefone': phone,
+      if (whatsapp != null && whatsapp!.isNotEmpty) 'whatsapp': whatsapp,
+      'bloco': block,
+      'apartamento': apartment,
     };
   }
 
@@ -62,10 +55,9 @@ class Resident {
     String? name,
     String? surname,
     String? phone,
+    String? whatsapp,
     String? block,
     String? apartment,
-    String? whatsapp,
-    String? avatarUrl,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -74,10 +66,9 @@ class Resident {
       name: name ?? this.name,
       surname: surname ?? this.surname,
       phone: phone ?? this.phone,
+      whatsapp: whatsapp ?? this.whatsapp,
       block: block ?? this.block,
       apartment: apartment ?? this.apartment,
-      whatsapp: whatsapp ?? this.whatsapp,
-      avatarUrl: avatarUrl ?? this.avatarUrl,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );

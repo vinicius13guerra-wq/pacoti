@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../models/delivery_type.dart';
+import '../models/delivery_type.dart';
 
 class PackageTypeSelector extends StatelessWidget {
   final String selectedType;
@@ -36,7 +36,7 @@ class PackageTypeSelector extends StatelessWidget {
               onSelected: (selected) {
                 onTypeSelected(selected ? type.id : '');
               },
-              selectedColor: type.color.withOpacity(0.2),
+              selectedColor: type.color.withValues(alpha: 0.2),
               checkmarkColor: type.color,
             );
           }).toList(),

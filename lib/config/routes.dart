@@ -9,6 +9,7 @@ import '../screens/settings_screen.dart';
 import '../screens/profile_screen.dart';
 import '../screens/edit_profile_screen.dart';
 import '../screens/privacy_policy_screen.dart';
+import '../screens/whatsapp_settings_screen.dart';
 
 class AppRoutes {
   static const String splash = '/';
@@ -21,6 +22,7 @@ class AppRoutes {
   static const String profile = '/profile';
   static const String editProfile = '/edit-profile';
   static const String privacyPolicy = '/privacy-policy';
+  static const String whatsappSettings = '/whatsapp-settings';
 }
 
 Route<dynamic> generateRoute(RouteSettings settings) {
@@ -45,6 +47,9 @@ Route<dynamic> generateRoute(RouteSettings settings) {
       return MaterialPageRoute(builder: (_) => const EditProfileScreen());
     case AppRoutes.privacyPolicy:
       return MaterialPageRoute(builder: (_) => const PrivacyPolicyScreen());
+    case AppRoutes.whatsappSettings:
+      return MaterialPageRoute(
+          builder: (_) => WhatsAppSettingsScreen());
     default:
       return MaterialPageRoute(builder: (_) => const SplashScreen());
   }
@@ -64,62 +69,93 @@ class MainScreen extends StatefulWidget {
 
 class _MainScreenState extends State<MainScreen> {
   late int _currentIndex;
-  late final List<Widget> _screens;
+  final ValueNotifier<int> _tabRefreshNotifier = ValueNotifier<int>(0);
 
   @override
   void initState() {
     super.initState();
     _currentIndex = widget.initialIndex;
-    _screens = const [
-      HomeScreen(),
-      ProtocolScreen(),
-      TrackingScreen(),
-      ResidentsScreen(),
-      SettingsScreen(),
-    ];
+  }
+
+  @override
+  void dispose() {
+    _tabRefreshNotifier.dispose();
+    super.dispose();
+  }
+
+  void _navigateToTab(int index) {
+    setState(() {
+      _currentIndex = index;
+    });
+    _tabRefreshNotifier.value++;
   }
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Scaffold(
       body: IndexedStack(
         index: _currentIndex,
-        children: _screens,
-      ),
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _currentIndex,
-        onTap: (index) {
-          setState(() {
-            _currentIndex = index;
-          });
-        },
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.home_outlined),
-            activeIcon: Icon(Icons.home),
-            label: 'Início',
+        children: [
+          HomeScreen(
+            onNavigateToTab: _navigateToTab,
+            refreshNotifier: _tabRefreshNotifier,
           ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.inventory_2_outlined),
-            activeIcon: Icon(Icons.inventory_2),
-            label: 'Protocolo',
+          ProtocolScreen(
+            onPackageCreated: () => _navigateToTab(2),
           ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.search_outlined),
-            activeIcon: Icon(Icons.search),
-            label: 'Rastreio',
+          TrackingScreen(
+            refreshNotifier: _tabRefreshNotifier,
           ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.people_outline),
-            activeIcon: Icon(Icons.people),
-            label: 'Moradores',
+          ResidentsScreen(
+            refreshNotifier: _tabRefreshNotifier,
           ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.settings_outlined),
-            activeIcon: Icon(Icons.settings),
-            label: 'Ajustes',
-          ),
+          const SettingsScreen(),
         ],
+      ),
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.06),
+              blurRadius: 16,
+              offset: const Offset(0, -4),
+            ),
+          ],
+        ),
+        child: NavigationBar(
+          selectedIndex: _currentIndex,
+          onDestinationSelected: _navigateToTab,
+          height: 68,
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.home_outlined),
+              selectedIcon: Icon(Icons.home_rounded),
+              label: 'Início',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.inventory_2_outlined),
+              selectedIcon: Icon(Icons.inventory_2_rounded),
+              label: 'Protocolo',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.local_shipping_outlined),
+              selectedIcon: Icon(Icons.local_shipping_rounded),
+              label: 'Rastreio',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.people_outline_rounded),
+              selectedIcon: Icon(Icons.people_rounded),
+              label: 'Moradores',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.tune_outlined),
+              selectedIcon: Icon(Icons.tune_rounded),
+              label: 'Ajustes',
+            ),
+          ],
+        ),
       ),
     );
   }

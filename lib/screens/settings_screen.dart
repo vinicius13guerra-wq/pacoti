@@ -115,6 +115,16 @@ class SettingsScreen extends StatelessWidget {
             ),
           ),
           ListTile(
+            leading: const Icon(Icons.support_agent),
+            title: const Text('WhatsApp da Portaria'),
+            subtitle: const Text('Configurar número e mensagem'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              Navigator.of(context)
+                  .pushNamed(AppRoutes.whatsappSettings);
+            },
+          ),
+          ListTile(
             leading: const Icon(Icons.privacy_tip_outlined),
             title: const Text('Política de Privacidade'),
             trailing: const Icon(Icons.chevron_right),

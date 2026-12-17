@@ -11,22 +11,22 @@ class EditProfileScreen extends StatefulWidget {
 
 class _EditProfileScreenState extends State<EditProfileScreen> {
   final _formKey = GlobalKey<FormState>();
-  late TextEditingController _nameController;
-  late TextEditingController _phoneController;
+  late TextEditingController _nomeController;
+  late TextEditingController _sobrenomeController;
   bool _isLoading = false;
 
   @override
   void initState() {
     super.initState();
-    _nameController = TextEditingController();
-    _phoneController = TextEditingController();
+    _nomeController = TextEditingController();
+    _sobrenomeController = TextEditingController();
     _loadProfile();
   }
 
   @override
   void dispose() {
-    _nameController.dispose();
-    _phoneController.dispose();
+    _nomeController.dispose();
+    _sobrenomeController.dispose();
     super.dispose();
   }
 
@@ -35,8 +35,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       final profile = await SupabaseService().getCurrentUserProfile();
       if (profile != null && mounted) {
         setState(() {
-          _nameController.text = profile.fullName ?? '';
-          _phoneController.text = profile.phone ?? '';
+          _nomeController.text = profile.nome;
+          _sobrenomeController.text = profile.sobrenome;
         });
       }
     } catch (e) {
@@ -54,8 +54,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       if (user == null) throw Exception('Usuário não autenticado');
 
       await SupabaseService().updateUserProfile(user.uid, {
-        'full_name': _nameController.text.trim(),
-        'phone': _phoneController.text.trim(),
+        'nome': _nomeController.text.trim(),
+        'sobrenome': _sobrenomeController.text.trim(),
       });
 
       if (mounted) {
@@ -90,10 +90,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           padding: const EdgeInsets.all(16),
           children: [
             TextFormField(
-              controller: _nameController,
+              controller: _nomeController,
               textCapitalization: TextCapitalization.words,
               decoration: const InputDecoration(
-                labelText: 'Nome completo',
+                labelText: 'Nome',
                 prefixIcon: Icon(Icons.person_outline),
               ),
               validator: (v) => (v == null || v.isEmpty) ? 'Obrigatório' : null,
@@ -101,16 +101,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             ),
             const SizedBox(height: 16),
             TextFormField(
-              controller: _phoneController,
-              keyboardType: TextInputType.phone,
+              controller: _sobrenomeController,
+              textCapitalization: TextCapitalization.words,
               decoration: const InputDecoration(
-                labelText: 'Telefone',
-                prefixIcon: Icon(Icons.phone_outlined),
+                labelText: 'Sobrenome',
+                prefixIcon: Icon(Icons.person_outline),
               ),
-              textInputAction: TextInputAction.done,
-              onFieldSubmitted: (_) => _save(),
+              validator: (v) => (v == null || v.isEmpty) ? 'Obrigatório' : null,
+              textInputAction: TextInputAction.next,
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 16),
             FilledButton(
               onPressed: _isLoading ? null : _save,
               style: FilledButton.styleFrom(

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import '../services/supabase_service.dart';
 import '../models/user_profile.dart';
 import '../config/app_theme.dart';
@@ -45,6 +46,10 @@ class ProfileScreen extends StatelessWidget {
             );
           }
 
+          // Email vem do Firebase Auth, nao do Supabase
+          final firebaseUser = FirebaseAuth.instance.currentUser;
+          final email = firebaseUser?.email;
+
           return SingleChildScrollView(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -57,7 +62,7 @@ class ProfileScreen extends StatelessWidget {
                     shape: BoxShape.circle,
                     color: AppColors.primaryContainer,
                     border: Border.all(
-                      color: AppColors.primary.withOpacity(0.3),
+                      color: AppColors.primary.withValues(alpha: 0.3),
                       width: 4,
                     ),
                   ),
@@ -95,45 +100,19 @@ class ProfileScreen extends StatelessWidget {
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 4),
-                if (profile.email != null)
+                if (email != null)
                   Text(
-                    profile.email!,
+                    email,
                     style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                const SizedBox(height: 4),
-                if (profile.role != null)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.primaryContainer,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      profile.role == 'doorman' ? 'Porteiro' : profile.role!,
-                      style: TextStyle(
-                        color: AppColors.primary,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
                   ),
                 const SizedBox(height: 24),
 
-                // Details
-                _ProfileDetailTile(
-                  icon: Icons.phone_outlined,
-                  label: 'Telefone',
-                  value: profile.phone ?? 'Não cadastrado',
-                ),
-                const SizedBox(height: 8),
-                _ProfileDetailTile(
-                  icon: Icons.email_outlined,
-                  label: 'Email',
-                  value: profile.email ?? 'Não cadastrado',
-                ),
+                if (email != null)
+                  _ProfileDetailTile(
+                    icon: Icons.email_outlined,
+                    label: 'Email',
+                    value: email,
+                  ),
                 const SizedBox(height: 32),
 
                 FilledButton.icon(

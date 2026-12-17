@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../config/app_theme.dart';
 
@@ -15,6 +17,7 @@ class _SplashScreenState extends State<SplashScreen>
   late Animation<double> _scaleAnimation;
   late Animation<double> _fadeAnimation;
   late Animation<double> _bounceAnimation;
+  Timer? _navTimer;
 
   @override
   void initState() {
@@ -50,7 +53,7 @@ class _SplashScreenState extends State<SplashScreen>
 
     _controller.forward();
 
-    Future.delayed(const Duration(milliseconds: 2500), () {
+    _navTimer = Timer(const Duration(milliseconds: 2500), () {
       if (mounted) {
         _navigateToNextScreen();
       }
@@ -58,7 +61,10 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   Future<void> _navigateToNextScreen() async {
-    final user = FirebaseAuth.instance.currentUser;
+    User? user;
+    if (Firebase.apps.isNotEmpty) {
+      user = FirebaseAuth.instance.currentUser;
+    }
     if (mounted) {
       if (user != null) {
         Navigator.of(context).pushReplacementNamed('/home');
@@ -70,6 +76,7 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   void dispose() {
+    _navTimer?.cancel();
     _controller.dispose();
     super.dispose();
   }
@@ -110,7 +117,7 @@ class _SplashScreenState extends State<SplashScreen>
                             borderRadius: BorderRadius.circular(32),
                             boxShadow: [
                               BoxShadow(
-                                color: AppColors.primary.withOpacity(0.4),
+                                color: AppColors.primary.withValues(alpha: 0.4),
                                 blurRadius: 30,
                                 offset: const Offset(0, 12),
                               ),

@@ -1,21 +1,18 @@
 class SupabaseConfig {
-  // Replace with your actual Supabase project credentials
-  // These should be set via environment variables or a secure config
-  static const String supabaseUrl = 'YOUR_SUPABASE_URL';
-  static const String supabaseAnonKey = 'YOUR_SUPABASE_ANON_KEY';
+  // Configure com as credenciais do seu projeto Supabase
+  static const String supabaseUrl = 'https://nobrbxoegvvbhxtmwpyj.supabase.co';
+  static const String supabaseAnonKey = 'sb_publishable_a7BCdZQtzqYFe7vrfNM0pA_3frF5Wqh';
 
-  // OAuth 2.0 / PKCE configuration
-  static const String oauthIssuer = 'YOUR_SUPABASE_URL';
-  static const String oauthClientId = 'YOUR_OAUTH_CLIENT_ID';
-  static const String oauthRedirectUrl = 'YOUR_REDIRECT_URL';
-  static const List<String> oauthScopes = ['openid', 'profile', 'email'];
+  // Tables (nomes em português, conforme o schema SQL)
+  static const String profilesTable = 'profiles';
+  static const String residentsTable = 'moradores';
+  static const String packagesTable = 'protocolos';
+  static const String deliveryTypesTable = 'tipos_entrega';
+  static const String notificationsTable = 'notificacoes';
 
   // Storage buckets
-  static const String avatarBucket = 'avatars';
+  static const String packagePhotosBucket = 'fotos-encomendas';
 
-  // Tables
-  static const String profilesTable = 'profiles';
-  static const String residentsTable = 'residents';
-  static const String packagesTable = 'packages';
-  static const String deliveryTypesTable = 'delivery_types';
+  // OAuth redirect
+  static const String oauthRedirectUrl = 'com.pacoti.pacoti://login-callback';
 }
