@@ -150,10 +150,93 @@ class _MainScreenState extends State<MainScreen> {
               selectedIcon: Icon(Icons.people_rounded),
               label: 'Moradores',
             ),
-            NavigationDestination(
-              icon: Icon(Icons.tune_outlined),
-              selectedIcon: Icon(Icons.tune_rounded),
-              label: 'Ajustes',
+          ],
+        ),
+      ),
+      drawer: Drawer(
+        child: ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            DrawerHeader(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [AppColors.primary, Color(0xFF00BFA5)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.inventory_2_rounded,
+                      color: Colors.white, size: 40),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Pacoti',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  Text(
+                    'Gerenciamento de Encomendas',
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.8),
+                      fontSize: 13,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            ListTile(
+              leading: Icon(Icons.home_rounded,
+                  color: _currentIndex == 0 ? AppColors.primary : null),
+              title: const Text('Início'),
+              selected: _currentIndex == 0,
+              onTap: () {
+                _navigateToTab(0);
+                Navigator.of(context).pop();
+              },
+            ),
+            ListTile(
+              leading: Icon(Icons.inventory_2_rounded,
+                  color: _currentIndex == 1 ? AppColors.primary : null),
+              title: const Text('Protocolo'),
+              selected: _currentIndex == 1,
+              onTap: () {
+                _navigateToTab(1);
+                Navigator.of(context).pop();
+              },
+            ),
+            ListTile(
+              leading: Icon(Icons.local_shipping_rounded,
+                  color: _currentIndex == 2 ? AppColors.primary : null),
+              title: const Text('Rastreio'),
+              selected: _currentIndex == 2,
+              onTap: () {
+                _navigateToTab(2);
+                Navigator.of(context).pop();
+              },
+            ),
+            ListTile(
+              leading: Icon(Icons.people_rounded,
+                  color: _currentIndex == 3 ? AppColors.primary : null),
+              title: const Text('Moradores'),
+              selected: _currentIndex == 3,
+              onTap: () {
+                _navigateToTab(3);
+                Navigator.of(context).pop();
+              },
+            ),
+            const Divider(),
+            ListTile(
+              leading: Icon(Icons.tune_rounded),
+              title: const Text('Ajustes'),
+              onTap: () {
+                Navigator.of(context).pop();
+                Navigator.of(context).pushNamed(AppRoutes.settings);
+              },
             ),
           ],
         ),

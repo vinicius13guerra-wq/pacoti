@@ -151,13 +151,6 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Moradores'),
-        actions: [
-          IconButton(
-            onPressed: _showRegisterResident,
-            icon: const Icon(Icons.add),
-            tooltip: 'Cadastrar morador',
-          ),
-        ],
       ),
       body: Column(
         children: [

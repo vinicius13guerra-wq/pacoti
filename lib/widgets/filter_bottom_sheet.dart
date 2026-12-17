@@ -108,6 +108,12 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.7,
       ),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(24),
+        ),
+      ),
       padding: EdgeInsets.only(
         left: 16,
         right: 16,

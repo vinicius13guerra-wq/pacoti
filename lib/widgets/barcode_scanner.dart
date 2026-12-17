@@ -146,20 +146,6 @@ class _BarcodePickerSheetState extends State<_BarcodePickerSheet> {
                 subtitle: const Text('Selecionar imagem com código'),
                 onTap: () => _runScan(_service.scanFromGallery),
               ),
-              ListTile(
-                leading: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: AppColors.accentOrange.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(Icons.keyboard_rounded,
-                      color: AppColors.accentOrange),
-                ),
-                title: const Text('Digitar Código'),
-                subtitle: const Text('Inserir manualmente'),
-                onTap: () => Navigator.of(context).pop(),
-              ),
             ],
             const SizedBox(height: 8),
           ],
