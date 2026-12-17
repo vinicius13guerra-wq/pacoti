@@ -219,7 +219,7 @@ class _MainScreenState extends State<MainScreen> {
             ),
             ListTile(
               enabled: false,
-              title: const Text('Versão 1.0.2+3', style: TextStyle(color: Colors.grey, fontSize: 12)),
+              title: const Text('Versão 1.0.3+4', style: TextStyle(color: Colors.grey, fontSize: 12)),
             ),
 
           ],
