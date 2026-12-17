@@ -8,11 +8,13 @@ import '../config/app_theme.dart';
 class HomeScreen extends StatefulWidget {
   final ValueChanged<int>? onNavigateToTab;
   final ValueListenable<int>? refreshNotifier;
+  final VoidCallback? onOpenDrawer;
 
   const HomeScreen({
     super.key,
     this.onNavigateToTab,
     this.refreshNotifier,
+    this.onOpenDrawer,
   });
 
   @override
@@ -83,6 +85,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.menu_rounded),
+          onPressed: widget.onOpenDrawer,
+          tooltip: 'Menu',
+        ),
         title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [

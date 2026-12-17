@@ -9,8 +9,9 @@ import '../widgets/filter_bottom_sheet.dart';
 
 class TrackingScreen extends StatefulWidget {
   final ValueListenable<int>? refreshNotifier;
+  final VoidCallback? onOpenDrawer;
 
-  const TrackingScreen({super.key, this.refreshNotifier});
+  const TrackingScreen({super.key, this.refreshNotifier, this.onOpenDrawer});
 
   @override
   State<TrackingScreen> createState() => _TrackingScreenState();
@@ -236,6 +237,11 @@ class _TrackingScreenState extends State<TrackingScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.menu_rounded),
+          onPressed: widget.onOpenDrawer,
+          tooltip: "Menu",
+        ),
         title: const Text('Rastreio de Encomendas'),
         actions: [
           IconButton(

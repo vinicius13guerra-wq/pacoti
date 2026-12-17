@@ -12,8 +12,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 class ProtocolScreen extends StatefulWidget {
   final VoidCallback? onPackageCreated;
+  final VoidCallback? onOpenDrawer;
 
-  const ProtocolScreen({super.key, this.onPackageCreated});
+  const ProtocolScreen({super.key, this.onPackageCreated, this.onOpenDrawer});
 
   @override
   State<ProtocolScreen> createState() => _ProtocolScreenState();
@@ -261,6 +262,11 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.menu_rounded),
+          onPressed: widget.onOpenDrawer,
+          tooltip: 'Menu',
+        ),
         title: const Text('Registrar Protocolo'),
       ),
       body: Form(

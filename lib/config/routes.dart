@@ -73,6 +73,7 @@ class MainScreen extends StatefulWidget {
 class _MainScreenState extends State<MainScreen> {
   late int _currentIndex;
   final ValueNotifier<int> _tabRefreshNotifier = ValueNotifier<int>(0);
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
   @override
   void initState() {
@@ -98,21 +99,26 @@ class _MainScreenState extends State<MainScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
+      key: _scaffoldKey,
       body: IndexedStack(
         index: _currentIndex,
         children: [
           HomeScreen(
             onNavigateToTab: _navigateToTab,
             refreshNotifier: _tabRefreshNotifier,
+            onOpenDrawer: () => _scaffoldKey.currentState?.openDrawer(),
           ),
           ProtocolScreen(
             onPackageCreated: () => _navigateToTab(2),
+            onOpenDrawer: () => _scaffoldKey.currentState?.openDrawer(),
           ),
           TrackingScreen(
             refreshNotifier: _tabRefreshNotifier,
+            onOpenDrawer: () => _scaffoldKey.currentState?.openDrawer(),
           ),
           ResidentsScreen(
             refreshNotifier: _tabRefreshNotifier,
+            onOpenDrawer: () => _scaffoldKey.currentState?.openDrawer(),
           ),
           const SettingsScreen(),
         ],

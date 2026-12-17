@@ -8,8 +8,9 @@ import '../widgets/resident_register_popup.dart';
 
 class ResidentsScreen extends StatefulWidget {
   final ValueListenable<int>? refreshNotifier;
+  final VoidCallback? onOpenDrawer;
 
-  const ResidentsScreen({super.key, this.refreshNotifier});
+  const ResidentsScreen({super.key, this.refreshNotifier, this.onOpenDrawer});
 
   @override
   State<ResidentsScreen> createState() => _ResidentsScreenState();
@@ -150,6 +151,11 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.menu_rounded),
+          onPressed: widget.onOpenDrawer,
+          tooltip: "Menu",
+        ),
         title: const Text('Moradores'),
       ),
       body: Column(
