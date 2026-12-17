@@ -322,6 +322,7 @@ class SupabaseService {
     final now = DateTime.now().toIso8601String();
     data['created_at'] = now;
     data['updated_at'] = now;
+    data['data_recebimento'] = now;
     data['status'] = 'recebido';
 
     final response = await Supabase.instance.client

@@ -180,11 +180,11 @@ class _HomeScreenState extends State<HomeScreen> {
                       children: [
                         Expanded(
                           child: _QuickActionCard(
-                            icon: Icons.qr_code_scanner_rounded,
-                            label: 'Novo Protocolo',
-                            subtitle: 'Registrar pacote',
-                            color: AppColors.primary,
-                            onTap: () => widget.onNavigateToTab?.call(1),
+                            icon: Icons.visibility_rounded,
+                            label: 'Pendentes',
+                            subtitle: 'Aguardando retirada',
+                            color: AppColors.accentOrange,
+                            onTap: () => widget.onNavigateToTab?.call(2),
                           ),
                         ),
                         const SizedBox(width: 12),

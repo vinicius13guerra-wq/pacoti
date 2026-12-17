@@ -269,8 +269,15 @@ class _EditResidentDialogState extends State<_EditResidentDialog> {
     _blockController = TextEditingController(text: widget.resident.block);
     _apartmentController = TextEditingController(
         text: widget.resident.apartment);
-    _whatsappController = TextEditingController(
-        text: widget.resident.whatsapp ?? '');
+    // Normalize WhatsApp to always have +55 prefix for Brazil
+    final raw = widget.resident.whatsapp ?? '';
+    final cleaned = raw.replaceAll(RegExp(r'[^\d]'), '');
+    final normalized = cleaned.isEmpty
+        ? ''
+        : cleaned.startsWith('55')
+            ? '+$cleaned'
+            : '+55$cleaned';
+    _whatsappController = TextEditingController(text: normalized);
   }
 
   @override

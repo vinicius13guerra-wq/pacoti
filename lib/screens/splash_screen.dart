@@ -17,13 +17,16 @@ class _SplashScreenState extends State<SplashScreen>
   late Animation<double> _scaleAnimation;
   late Animation<double> _fadeAnimation;
   late Animation<double> _bounceAnimation;
+  late Animation<double> _rotationAnimation;
+  late AnimationController _pulseController;
+  late Animation<double> _pulseAnimation;
   Timer? _navTimer;
 
   @override
   void initState() {
     super.initState();
     _controller = AnimationController(
-      duration: const Duration(milliseconds: 2000),
+      duration: const Duration(milliseconds: 2500),
       vsync: this,
     );
 
@@ -51,9 +54,26 @@ class _SplashScreenState extends State<SplashScreen>
       curve: const Interval(0.6, 1.0, curve: Curves.easeInOut),
     ));
 
+    _rotationAnimation = Tween<double>(
+      begin: 0.0,
+      end: 2 * 3.14159265359,
+    ).animate(CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0.0, 1.0, curve: Curves.easeInOut),
+    ));
+
     _controller.forward();
 
-    _navTimer = Timer(const Duration(milliseconds: 2500), () {
+    _pulseController = AnimationController(
+      duration: const Duration(milliseconds: 1200),
+      vsync: this,
+    )..repeat(reverse: true);
+
+    _pulseAnimation = Tween<double>(begin: 0.6, end: 1.0).animate(
+      CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
+    );
+
+    _navTimer = Timer(const Duration(milliseconds: 3500), () {
       if (mounted) {
         _navigateToNextScreen();
       }
@@ -77,6 +97,7 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   void dispose() {
     _navTimer?.cancel();
+    _pulseController.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -107,29 +128,38 @@ class _SplashScreenState extends State<SplashScreen>
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      // Logo with bounce effect
+                      // Logo with bounce effect, rotation, and pulsing shadow
                       Transform.translate(
                         offset: Offset(0, -30 * (1 - _bounceAnimation.value)),
-                        child: Container(
-                          width: 140,
-                          height: 140,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(32),
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppColors.primary.withValues(alpha: 0.4),
-                                blurRadius: 30,
-                                offset: const Offset(0, 12),
+                        child: AnimatedBuilder(
+                          animation: _pulseAnimation,
+                          builder: (context, child) {
+                            return Container(
+                              width: 160,
+                              height: 160,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(36),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: AppColors.primary
+                                        .withValues(alpha: 0.4 * _pulseAnimation.value),
+                                    blurRadius: 30 + 10 * _pulseAnimation.value,
+                                    offset: const Offset(0, 12),
+                                  ),
+                                ],
                               ),
-                            ],
-                          ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(32),
-                            child: Image.asset(
-                              'assets/images/logo.png',
-                              fit: BoxFit.contain,
-                            ),
-                          ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(36),
+                                child: Transform.rotate(
+                                  angle: _rotationAnimation.value,
+                                  child: Image.asset(
+                                    'assets/images/logo.png',
+                                    fit: BoxFit.contain,
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
                         ),
                       ),
                       const SizedBox(height: 40),
@@ -161,17 +191,20 @@ class _SplashScreenState extends State<SplashScreen>
                         ),
                       ),
                       const SizedBox(height: 60),
-                      // Loading indicator with animation
+                      // Loading indicator with rotation animation
                       AnimatedBuilder(
-                        animation: _controller,
+                        animation: _pulseController,
                         builder: (context, child) {
-                          return SizedBox(
-                            width: 28,
-                            height: 28,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.5,
-                              valueColor: AlwaysStoppedAnimation<Color>(
-                                AppColors.primary,
+                          return Transform.rotate(
+                            angle: _pulseController.value * 2 * 3.14159265359,
+                            child: const SizedBox(
+                              width: 28,
+                              height: 28,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.5,
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  AppColors.primary,
+                                ),
                               ),
                             ),
                           );

@@ -176,7 +176,14 @@ class _TrackingScreenState extends State<TrackingScreen> {
           .replaceAll('{codigo}', pkg.packageCode ?? pkg.deliveryTypeName)
           .replaceAll('{tipo}', pkg.deliveryTypeName);
 
-      final residentPhone = resident.whatsapp?.trim() ?? '';
+      final rawPhone = resident.whatsapp?.trim() ?? '';
+      // Normalize: strip non-digits, ensure +55 prefix for Brazil
+      final digits = rawPhone.replaceAll(RegExp(r'[^\d]'), '');
+      final residentPhone = digits.isEmpty
+          ? ''
+          : digits.startsWith('55')
+              ? '+$digits'
+              : '+55$digits';
       if (residentPhone.isEmpty) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
