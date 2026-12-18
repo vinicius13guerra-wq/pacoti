@@ -35,16 +35,19 @@ Route<dynamic> generateRoute(RouteSettings settings) {
     case AppRoutes.auth:
       return MaterialPageRoute(builder: (_) => const AuthScreen());
     case AppRoutes.home:
-      return MaterialPageRoute(builder: (_) => const MainScreen(initialIndex: 0));
-    case AppRoutes.protocol:
-      return MaterialPageRoute(builder: (_) => const MainScreen(initialIndex: 1));
-    case AppRoutes.tracking:
-      return MaterialPageRoute(builder: (_) => const MainScreen(initialIndex: 2));
-    case AppRoutes.residents:
-      return MaterialPageRoute(builder: (_) => const MainScreen(initialIndex: 3));
-    case AppRoutes.settings:
       return MaterialPageRoute(
-          builder: (_) => const SettingsScreen());
+          builder: (_) => const MainScreen(initialIndex: 0));
+    case AppRoutes.protocol:
+      return MaterialPageRoute(
+          builder: (_) => const MainScreen(initialIndex: 1));
+    case AppRoutes.tracking:
+      return MaterialPageRoute(
+          builder: (_) => const MainScreen(initialIndex: 2));
+    case AppRoutes.residents:
+      return MaterialPageRoute(
+          builder: (_) => const MainScreen(initialIndex: 3));
+    case AppRoutes.settings:
+      return MaterialPageRoute(builder: (_) => const SettingsScreen());
     case AppRoutes.profile:
       return MaterialPageRoute(builder: (_) => const ProfileScreen());
     case AppRoutes.editProfile:
@@ -52,13 +55,12 @@ Route<dynamic> generateRoute(RouteSettings settings) {
     case AppRoutes.privacyPolicy:
       return MaterialPageRoute(builder: (_) => const PrivacyPolicyScreen());
     case AppRoutes.whatsappSettings:
-      return MaterialPageRoute(
-          builder: (_) => WhatsAppSettingsScreen());
+      return MaterialPageRoute(builder: (_) => WhatsAppSettingsScreen());
     default:
       return MaterialPageRoute(builder: (_) => const SplashScreen());
+  }
 }
 
-}
 class MainScreen extends StatefulWidget {
   final int initialIndex;
 
@@ -217,8 +219,10 @@ class _MainScreenState extends State<MainScreen> {
             const Spacer(),
             const Divider(),
             ListTile(
-              leading: const Icon(Icons.logout_rounded, color: AppColors.accentRed),
-              title: const Text('Sair da conta', style: TextStyle(color: AppColors.accentRed)),
+              leading:
+                  const Icon(Icons.logout_rounded, color: AppColors.accentRed),
+              title: const Text('Sair da conta',
+                  style: TextStyle(color: AppColors.accentRed)),
               onTap: () {
                 Navigator.of(context).pop();
                 _logout(context);
@@ -226,9 +230,9 @@ class _MainScreenState extends State<MainScreen> {
             ),
             ListTile(
               enabled: false,
-              title: Text('Versão $appVersion', style: const TextStyle(color: Colors.grey, fontSize: 12)),
+              title: Text('Versão $appVersion',
+                  style: const TextStyle(color: Colors.grey, fontSize: 12)),
             ),
-
           ],
         ),
       ),
@@ -263,9 +267,8 @@ class _MainScreenState extends State<MainScreen> {
     await authService.signOut();
 
     if (context.mounted) {
-      Navigator.of(context).pushNamedAndRemoveUntil(AppRoutes.auth, (route) => false);
+      Navigator.of(context)
+          .pushNamedAndRemoveUntil(AppRoutes.auth, (route) => false);
     }
   }
-
 }
-

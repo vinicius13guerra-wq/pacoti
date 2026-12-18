@@ -3,9 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../config/app_theme.dart';
 import '../services/supabase_service.dart';
+import '../services/delivery_service.dart';
 import '../models/package.dart';
 import '../widgets/package_card.dart';
 import '../widgets/filter_bottom_sheet.dart';
+import '../widgets/package_details_sheet.dart';
+import '../widgets/delivery_sheet.dart';
 
 class TrackingScreen extends StatefulWidget {
   final ValueListenable<int>? refreshNotifier;
@@ -107,44 +110,15 @@ class _TrackingScreenState extends State<TrackingScreen> {
   }
 
   Future<void> _markDelivered(Package pkg) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Confirmar Entrega'),
-        content: Text(
-          'Confirmar entrega para ${pkg.resident?.fullName ?? 'morador'}?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Confirmar'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed != true) return;
-
-    try {
-      final supabase = SupabaseService();
-      await supabase.markAsDelivered(pkg.id);
-      if (!mounted) return;
+    final ok = await DeliverySheet.show(context, pkg);
+    if (ok == true && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Encomenda marcada como entregue'),
+          content: Text('Entrega registrada com comprovante'),
           backgroundColor: Colors.green,
         ),
       );
       _loadPackages();
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Erro: $e')),
-      );
     }
   }
 
@@ -154,11 +128,12 @@ class _TrackingScreenState extends State<TrackingScreen> {
 
     try {
       final supabase = SupabaseService();
+      // Garante um código de retirada de uso único para este pacote.
+      final pickupCode = await DeliveryService().ensurePickupCode(pkg.id);
       final settings = await supabase.getWhatsAppSettings();
       final portariaPhone = settings['whatsapp_portaria'] ?? '';
-      final messageTemplate =
-          settings['whatsapp_mensagem'] ??
-              'Olá {nome}, sua encomenda ({codigo}) chegou na portaria!';
+      final messageTemplate = settings['whatsapp_mensagem'] ??
+          'Olá {nome}, sua encomenda ({codigo}) chegou na portaria!';
 
       if (portariaPhone.isEmpty) {
         if (!mounted) return;
@@ -175,7 +150,8 @@ class _TrackingScreenState extends State<TrackingScreen> {
       final message = messageTemplate
           .replaceAll('{nome}', resident.name)
           .replaceAll('{codigo}', pkg.packageCode ?? pkg.deliveryTypeName)
-          .replaceAll('{tipo}', pkg.deliveryTypeName);
+          .replaceAll('{tipo}', pkg.deliveryTypeName)
+          .replaceAll('{codigo_retirada}', pickupCode);
 
       final rawPhone = resident.whatsapp?.trim() ?? '';
       // Normalize: strip non-digits, ensure +55 prefix for Brazil
@@ -189,8 +165,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text(
-                'Morador não possui WhatsApp cadastrado.'),
+            content: Text('Morador não possui WhatsApp cadastrado.'),
             backgroundColor: Colors.orange,
           ),
         );
@@ -199,8 +174,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
 
       // Open WhatsApp with the message
       final encodedMessage = Uri.encodeComponent(message);
-      final whatsappUrl =
-          'https://wa.me/$residentPhone?text=$encodedMessage';
+      final whatsappUrl = 'https://wa.me/$residentPhone?text=$encodedMessage';
 
       // Record notification in DB
       await supabase.recordNotification(
@@ -212,8 +186,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-              'Notificação preparada para ${resident.fullName}!'),
+          content: Text('Notificação preparada para ${resident.fullName}!'),
           backgroundColor: AppColors.whatsappGreen,
         ),
       );
@@ -342,6 +315,11 @@ class _TrackingScreenState extends State<TrackingScreen> {
                             return PackageCard(
                               package: pkg,
                               showActions: pkg.status == 'recebido',
+                              onTap: () => PackageDetailsSheet.show(
+                                context,
+                                pkg,
+                                onChanged: _loadPackages,
+                              ),
                               onNotify: () => _notifyResident(pkg),
                               onMarkDelivered: () => _markDelivered(pkg),
                             );

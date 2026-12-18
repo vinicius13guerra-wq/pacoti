@@ -10,7 +10,8 @@ class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final GoogleSignIn _googleSignIn = GoogleSignIn(
     scopes: ['email', 'profile'],
-    serverClientId: '745199516582-h40bpr3e381f65bmgscp53ue2klfds8k.apps.googleusercontent.com',
+    serverClientId:
+        '745199516582-h40bpr3e381f65bmgscp53ue2klfds8k.apps.googleusercontent.com',
   );
 
   bool _isLoading = false;
@@ -67,7 +68,8 @@ class AuthService {
       final isAvailable = await SignInWithApple.isAvailable();
       if (!isAvailable) {
         _setLoading(false);
-        throw Exception('Sign in with Apple nao esta disponivel neste dispositivo');
+        throw Exception(
+            'Sign in with Apple nao esta disponivel neste dispositivo');
       }
 
       final credential = await SignInWithApple.getAppleIDCredential(

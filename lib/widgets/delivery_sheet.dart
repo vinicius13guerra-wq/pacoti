@@ -1,0 +1,611 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
+
+import '../config/app_theme.dart';
+import '../models/delivery_proof.dart';
+import '../models/package.dart';
+import '../services/delivery_service.dart';
+import '../widgets/signature_pad.dart';
+
+/// Folha de registro da entrega: quem retirou, como foi validado e os
+/// comprovantes (código/PIN, assinatura e foto).
+class DeliverySheet extends StatefulWidget {
+  final Package package;
+
+  const DeliverySheet({super.key, required this.package});
+
+  static Future<bool?> show(BuildContext context, Package pkg) {
+    return showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => DeliverySheet(package: pkg),
+    );
+  }
+
+  @override
+  State<DeliverySheet> createState() => _DeliverySheetState();
+}
+
+class _DeliverySheetState extends State<DeliverySheet> {
+  final _formKey = GlobalKey<FormState>();
+  final _service = DeliveryService();
+
+  // Quem retirou
+  String _retiranteTipo =
+      'morador'; // morador | autorizado | outro | funcionario
+  final _nomeCtrl = TextEditingController();
+  final _docCtrl = TextEditingController();
+  final _autorizadoPorCtrl = TextEditingController();
+  List<AuthorizedPerson> _autorizados = [];
+  AuthorizedPerson? _autorizadoSelecionado;
+
+  // Validação
+  final _codigoCtrl = TextEditingController();
+  final _pinCtrl = TextEditingController();
+  final _obsCtrl = TextEditingController();
+  bool _usarCodigo = false;
+  bool _usarPin = false;
+  bool _usarAssinatura = true;
+  bool _excepcional = false;
+
+  final _signature = SignaturePadController();
+  Uint8List? _fotoBytes;
+  bool _isLoading = false;
+  bool _carregando = true;
+  String? _erro;
+
+  @override
+  void initState() {
+    super.initState();
+    _carregarDados();
+  }
+
+  @override
+  void dispose() {
+    _nomeCtrl.dispose();
+    _docCtrl.dispose();
+    _autorizadoPorCtrl.dispose();
+    _codigoCtrl.dispose();
+    _pinCtrl.dispose();
+    _obsCtrl.dispose();
+    _signature.dispose();
+    super.dispose();
+  }
+
+  Future<void> _carregarDados() async {
+    final residentId = widget.package.residentId;
+    if (residentId != null) {
+      _autorizados = await _service.getAuthorizedPeople(residentId);
+      final temPin = await _service.hasPin(residentId);
+      // Sugere o PIN se o morador tem PIN cadastrado e o retirante é o morador.
+      _usarPin = temPin;
+    }
+    // O código de retirada já existe para o pacote se foi notificado.
+    final codigo = widget.package.codigoRetirada;
+    if (codigo != null && codigo.isNotEmpty) {
+      _usarCodigo = false;
+    }
+    if (!mounted) return;
+    setState(() => _carregando = false);
+  }
+
+  String _metodoSelecionado() {
+    if (_excepcional) return 'excepcional';
+    final partes = <String>[];
+    if (_usarPin) partes.add('pin');
+    if (_usarCodigo) partes.add('codigo_retirada');
+    if (_usarAssinatura) partes.add('assinatura');
+    if (_fotoBytes != null) partes.add('foto');
+    if (_usarPin && _usarAssinatura && partes.length == 2)
+      return 'pin_assinatura';
+    if (_usarCodigo && _usarAssinatura && partes.length == 2) {
+      return 'codigo_assinatura';
+    }
+    if (_usarCodigo && _usarAssinatura && _fotoBytes != null) {
+      return 'codigo_foto_assinatura';
+    }
+    if (_usarPin) return 'pin';
+    if (_usarCodigo) return 'codigo_retirada';
+    return 'assinatura';
+  }
+
+  Future<void> _pegarFoto() async {
+    final picker = ImagePicker();
+    final x = await picker.pickImage(
+      source: ImageSource.camera,
+      imageQuality: 70,
+      maxWidth: 1280,
+    );
+    if (x == null) return;
+    final bytes = await x.readAsBytes();
+    if (!mounted) return;
+    setState(() => _fotoBytes = bytes);
+  }
+
+  Future<void> _confirmar() async {
+    setState(() {
+      _isLoading = true;
+      _erro = null;
+    });
+    try {
+      final metodo = _metodoSelecionado();
+      final assinatura = _usarAssinatura ? await _signature.toPngBytes() : null;
+      if (_usarAssinatura && assinatura == null) {
+        throw ArgumentError('Peça a assinatura de quem está retirando.');
+      }
+
+      final pkg = widget.package;
+      final nomeRetirante = _retiranteTipo == 'morador'
+          ? (pkg.resident?.fullName ?? 'Morador')
+          : (_retiranteTipo == 'autorizado'
+              ? (_autorizadoSelecionado?.nome ?? _nomeCtrl.text)
+              : _nomeCtrl.text);
+
+      await _service.confirmDelivery(
+        pkg: pkg,
+        metodo: metodo,
+        pin: _usarPin ? _pinCtrl.text.trim() : null,
+        codigoRetirada: _usarCodigo ? _codigoCtrl.text.trim() : null,
+        retiranteNome: nomeRetirante.trim(),
+        retiranteDocumento:
+            _docCtrl.text.trim().isEmpty ? null : _docCtrl.text.trim(),
+        retiranteTipo: _retiranteTipo,
+        retiranteAutorizadoPor: _autorizadoPorCtrl.text.trim().isEmpty
+            ? null
+            : _autorizadoPorCtrl.text.trim(),
+        observacao: _excepcional ? _obsCtrl.text.trim() : null,
+        assinaturaBytes: assinatura,
+        fotoBytes: _fotoBytes,
+      );
+      if (!mounted) return;
+      Navigator.of(context).pop(true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _erro = e.toString().replaceFirst('Invalid argument(s): ', '');
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pkg = widget.package;
+    return Container(
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(context).viewInsets.bottom,
+          ),
+          child: _carregando
+              ? const SizedBox(
+                  height: 200,
+                  child: Center(child: CircularProgressIndicator()))
+              : SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Center(
+                          child: Container(
+                            width: 40,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: Colors.grey.shade400,
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          'Registrar entrega',
+                          style:
+                              Theme.of(context).textTheme.titleLarge?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${pkg.packageCode ?? 'Sem código'} • ${pkg.resident?.fullName ?? 'Sem morador'}',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        if (pkg.destinatario != null &&
+                            pkg.destinatario!.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            'Destinatário no rótulo: ${pkg.destinatario}',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                        const SizedBox(height: 16),
+
+                        // Quem retirou
+                        Text('Quem está retirando?',
+                            style: Theme.of(context).textTheme.titleSmall),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            _ChoiceChip(
+                              label: 'Próprio morador',
+                              icon: Icons.person_rounded,
+                              selected: _retiranteTipo == 'morador',
+                              onTap: () =>
+                                  setState(() => _retiranteTipo = 'morador'),
+                            ),
+                            _ChoiceChip(
+                              label: 'Autorizado',
+                              icon: Icons.badge_outlined,
+                              selected: _retiranteTipo == 'autorizado',
+                              onTap: () =>
+                                  setState(() => _retiranteTipo = 'autorizado'),
+                            ),
+                            _ChoiceChip(
+                              label: 'Outra pessoa',
+                              icon: Icons.people_outline,
+                              selected: _retiranteTipo == 'outro',
+                              onTap: () =>
+                                  setState(() => _retiranteTipo = 'outro'),
+                            ),
+                            _ChoiceChip(
+                              label: 'Portaria',
+                              icon: Icons.support_agent_rounded,
+                              selected: _retiranteTipo == 'funcionario',
+                              onTap: () => setState(
+                                  () => _retiranteTipo = 'funcionario'),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+
+                        if (_retiranteTipo == 'autorizado') ...[
+                          if (_autorizados.isNotEmpty)
+                            DropdownButtonFormField<AuthorizedPerson>(
+                              value: _autorizadoSelecionado,
+                              items: _autorizados
+                                  .map((a) => DropdownMenuItem(
+                                        value: a,
+                                        child: Text(
+                                            '${a.nome}${a.parentesco != null ? ' (${a.parentesco})' : ''}'),
+                                      ))
+                                  .toList(),
+                              onChanged: (v) =>
+                                  setState(() => _autorizadoSelecionado = v),
+                              decoration: const InputDecoration(
+                                labelText: 'Morador autorizado',
+                                prefixIcon: Icon(Icons.verified_user_outlined),
+                              ),
+                            ),
+                          const SizedBox(height: 12),
+                          TextFormField(
+                            controller: _nomeCtrl,
+                            decoration: const InputDecoration(
+                              labelText:
+                                  'Nome de quem retira (se não for um autorizado cadastrado)',
+                              prefixIcon: Icon(Icons.person_outline),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                        ] else if (_retiranteTipo == 'outro') ...[
+                          TextFormField(
+                            controller: _nomeCtrl,
+                            decoration: const InputDecoration(
+                              labelText: 'Nome de quem está retirando *',
+                              prefixIcon: Icon(Icons.person_outline),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                        ],
+                        if (_retiranteTipo != 'morador' &&
+                            _retiranteTipo != 'funcionario') ...[
+                          TextFormField(
+                            controller: _docCtrl,
+                            decoration: const InputDecoration(
+                              labelText: 'Documento (CPF/RG) de quem retira',
+                              prefixIcon: Icon(Icons.badge_outlined),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                        ],
+                        if (_retiranteTipo == 'morador')
+                          TextFormField(
+                            controller: _nomeCtrl,
+                            decoration: InputDecoration(
+                              labelText: 'Nome de quem retira',
+                              hintText: pkg.resident?.fullName ?? 'Morador',
+                              prefixIcon: const Icon(Icons.person_outline),
+                            ),
+                          ),
+                        if (_retiranteTipo == 'outro' ||
+                            _retiranteTipo == 'autorizado') ...[
+                          const SizedBox(height: 12),
+                          TextFormField(
+                            controller: _autorizadoPorCtrl,
+                            decoration: const InputDecoration(
+                              labelText: 'Autorizado por (nome do morador)',
+                              prefixIcon: Icon(Icons.phone_in_talk_outlined),
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 16),
+
+                        // Validação
+                        Text('Como a entrega foi validada?',
+                            style: Theme.of(context).textTheme.titleSmall),
+                        const SizedBox(height: 8),
+                        _CheckTile(
+                          value: _usarCodigo,
+                          icon: Icons.pin_outlined,
+                          title: 'Código de retirada (uso único)',
+                          subtitle:
+                              'O morador recebe o código pelo WhatsApp e repassa a quem for retirar.',
+                          onChanged: (v) => setState(() => _usarCodigo = v),
+                        ),
+                        if (_usarCodigo)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: TextFormField(
+                              controller: _codigoCtrl,
+                              keyboardType: TextInputType.number,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                                LengthLimitingTextInputFormatter(6),
+                              ],
+                              decoration: const InputDecoration(
+                                labelText: 'Código de 6 dígitos',
+                                prefixIcon: Icon(Icons.key_outlined),
+                              ),
+                            ),
+                          ),
+                        if (widget.package.codigoRetirada != null &&
+                            widget.package.codigoRetirada!.isNotEmpty &&
+                            !_usarCodigo)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: Text(
+                              'Código do pacote: ${widget.package.codigoRetirada} (confira com o morador se necessário)',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ),
+                        _CheckTile(
+                          value: _usarPin,
+                          icon: Icons.lock_outline_rounded,
+                          title: 'PIN do morador',
+                          subtitle:
+                              'PIN de 4 dígitos cadastrado pelo morador no app.',
+                          onChanged: (v) => setState(() => _usarPin = v),
+                        ),
+                        if (_usarPin)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: TextFormField(
+                              controller: _pinCtrl,
+                              keyboardType: TextInputType.number,
+                              obscureText: true,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                                LengthLimitingTextInputFormatter(4),
+                              ],
+                              decoration: const InputDecoration(
+                                labelText: 'PIN (4 dígitos)',
+                                prefixIcon: Icon(Icons.password_rounded),
+                              ),
+                            ),
+                          ),
+                        _CheckTile(
+                          value: _usarAssinatura,
+                          icon: Icons.draw_outlined,
+                          title: 'Assinatura de quem retira',
+                          subtitle:
+                              'Assine abaixo com o dedo (obrigatório para retirante).',
+                          onChanged: (v) => setState(() => _usarAssinatura = v),
+                        ),
+                        if (_usarAssinatura) ...[
+                          const SizedBox(height: 8),
+                          SignaturePad(controller: _signature),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton.icon(
+                              onPressed: () => _signature.clear(),
+                              icon: const Icon(Icons.refresh_rounded, size: 18),
+                              label: const Text('Limpar'),
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: _pegarFoto,
+                                icon: const Icon(Icons.photo_camera_outlined),
+                                label: Text(_fotoBytes == null
+                                    ? 'Foto do pacote/pessoa (opcional)'
+                                    : 'Foto capturada'),
+                              ),
+                            ),
+                            if (_fotoBytes != null)
+                              IconButton(
+                                onPressed: () =>
+                                    setState(() => _fotoBytes = null),
+                                icon: const Icon(Icons.close),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+
+                        // Retirada excepcional
+                        _CheckTile(
+                          value: _excepcional,
+                          icon: Icons.report_gmailerrorred_outlined,
+                          title: 'Retirada excepcional',
+                          subtitle:
+                              'Quando o código/PIN não pôde ser usado. Fica marcada em amarelo na auditoria.',
+                          onChanged: (v) => setState(() => _excepcional = v),
+                        ),
+                        if (_excepcional)
+                          TextFormField(
+                            controller: _obsCtrl,
+                            maxLines: 2,
+                            decoration: const InputDecoration(
+                              labelText: 'Justificativa *',
+                              hintText:
+                                  'Ex.: interfone/morador não atendeu; código expirou...',
+                              prefixIcon: Icon(Icons.notes_outlined),
+                            ),
+                          ),
+
+                        const SizedBox(height: 12),
+                        // LGPD
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context)
+                                .colorScheme
+                                .surfaceContainerHighest
+                                .withValues(alpha: 0.5),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Icon(Icons.privacy_tip_outlined,
+                                  size: 16, color: AppColors.primary),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Coleta realizada conforme a LGPD (Lei 13.709/2018). '
+                                  'Os dados de retirada (nome, documento, assinatura e foto) '
+                                  'são usados apenas para registro, controle e segurança da operação, '
+                                  'com acesso restrito à portaria/administração.',
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+
+                        if (_erro != null) ...[
+                          const SizedBox(height: 12),
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: AppColors.error.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.error_outline,
+                                    color: AppColors.error, size: 20),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    _erro!,
+                                    style:
+                                        const TextStyle(color: AppColors.error),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+
+                        const SizedBox(height: 16),
+                        FilledButton.icon(
+                          onPressed: _isLoading ? null : _confirmar,
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(double.infinity, 52),
+                          ),
+                          icon: _isLoading
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                      strokeWidth: 2, color: Colors.white),
+                                )
+                              : const Icon(Icons.check_circle_outline),
+                          label: Text(_isLoading
+                              ? 'Registrando...'
+                              : 'Confirmar entrega'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ChoiceChip extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _ChoiceChip({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ChoiceChip(
+      avatar: Icon(
+        icon,
+        size: 16,
+        color: selected ? Colors.white : AppColors.primary,
+      ),
+      label: Text(label),
+      selected: selected,
+      onSelected: (_) => onTap(),
+      selectedColor: AppColors.primary,
+      labelStyle: TextStyle(
+        color: selected ? Colors.white : null,
+        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+      ),
+    );
+  }
+}
+
+class _CheckTile extends StatelessWidget {
+  final bool value;
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final ValueChanged<bool> onChanged;
+
+  const _CheckTile({
+    required this.value,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return CheckboxListTile(
+      value: value,
+      onChanged: (v) => onChanged(v ?? false),
+      contentPadding: EdgeInsets.zero,
+      controlAffinity: ListTileControlAffinity.leading,
+      secondary: Icon(icon, color: AppColors.primary),
+      title: Text(title, style: Theme.of(context).textTheme.bodyMedium),
+      subtitle: Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+    );
+  }
+}

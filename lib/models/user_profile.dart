@@ -24,7 +24,6 @@ class UserProfile {
       id: json['id'] as String,
       nome: json['nome'] as String,
       sobrenome: json['sobrenome'] as String,
-
       avatarUrl: json['avatar_url'] as String?,
       createdAt: DateTime.parse(json['created_at'] as String),
       updatedAt: DateTime.parse(json['updated_at'] as String),

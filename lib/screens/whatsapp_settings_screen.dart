@@ -107,7 +107,7 @@ class _WhatsAppSettingsScreenState extends State<WhatsAppSettingsScreen> {
                   controller: _messageController,
                   decoration: const InputDecoration(
                     labelText: 'Mensagem de Notificação',
-                    hintText: 'Use {nome} e {codigo} como variáveis',
+                    hintText: 'Use {nome}, {codigo} e {codigo_retirada}',
                     prefixIcon: Icon(Icons.message_outlined),
                     border: OutlineInputBorder(),
                   ),
@@ -115,7 +115,7 @@ class _WhatsAppSettingsScreenState extends State<WhatsAppSettingsScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Variáveis disponíveis: {nome} (nome do morador), {codigo} (código da encomenda), {tipo} (tipo de entrega)',
+                  'Variáveis disponíveis: {nome} (nome do morador), {codigo} (código da encomenda), {tipo} (tipo de entrega), {codigo_retirada} (código de retirada de uso único para terceiros)',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: Colors.grey,
                       ),
@@ -188,6 +188,7 @@ class _WhatsAppSettingsScreenState extends State<WhatsAppSettingsScreen> {
     return msg
         .replaceAll('{nome}', 'lucas guerra')
         .replaceAll('{codigo}', 'BR12345')
-        .replaceAll('{tipo}', 'Correios');
+        .replaceAll('{tipo}', 'Correios')
+        .replaceAll('{codigo_retirada}', '482913');
   }
 }

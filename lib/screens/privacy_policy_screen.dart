@@ -25,7 +25,6 @@ class PrivacyPolicyScreen extends StatelessWidget {
                 ),
           ),
           const SizedBox(height: 24),
-
           _Section(
             title: '1. Introdução',
             content: 'O Pacoti ("nós", "nosso" ou "aplicativo") é comprometido '
@@ -38,7 +37,6 @@ class PrivacyPolicyScreen extends StatelessWidget {
             content: 'Coletamos os seguintes tipos de dados:\n\n'
                 '• Dados de identificação: nome, sobrenome\n'
                 '• Dados de localização: bloco e apartamento do morador\n'
-
                 '• Dados de autenticação: email e senha (via OAuth 2.0)\n'
                 '• Dados de operação: códigos de encomendas, tipos de entrega, '
                 'datas de recebimento e entrega\n'

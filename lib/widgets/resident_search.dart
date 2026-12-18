@@ -107,8 +107,7 @@ class _ResidentSearchState extends State<ResidentSearch> {
                 : null,
           ),
         ),
-        if (_showResults)
-          _buildResultsList(),
+        if (_showResults) _buildResultsList(),
       ],
     );
   }

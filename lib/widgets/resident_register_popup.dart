@@ -110,7 +110,9 @@ class _ResidentRegisterPopupState extends State<ResidentRegisterPopup> {
                     Expanded(
                       child: Text(
                         'Cadastrar Morador',
-                        style: Theme.of(context).textTheme.headlineSmall
+                        style: Theme.of(context)
+                            .textTheme
+                            .headlineSmall
                             ?.copyWith(fontWeight: FontWeight.bold),
                       ),
                     ),
@@ -203,13 +205,16 @@ class _ResidentRegisterPopupState extends State<ResidentRegisterPopup> {
                     if (digits.length <= 2) {
                       formatted = '($digits';
                     } else if (digits.length <= 7) {
-                      formatted = '(${digits.substring(0, 2)}) ${digits.substring(2)}';
+                      formatted =
+                          '(${digits.substring(0, 2)}) ${digits.substring(2)}';
                     } else {
-                      formatted = '(${digits.substring(0, 2)}) ${digits.substring(2, 7)}-${digits.substring(7)}';
+                      formatted =
+                          '(${digits.substring(0, 2)}) ${digits.substring(2, 7)}-${digits.substring(7)}';
                     }
                     _whatsappController.value = TextEditingValue(
                       text: formatted,
-                      selection: TextSelection.collapsed(offset: formatted.length),
+                      selection:
+                          TextSelection.collapsed(offset: formatted.length),
                     );
                   },
                 ),

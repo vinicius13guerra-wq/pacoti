@@ -84,7 +84,9 @@ class PackageCard extends StatelessWidget {
                       children: [
                         Text(
                           package.packageCode ?? 'Sem código',
-                          style: Theme.of(context).textTheme.titleMedium
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleMedium
                               ?.copyWith(fontWeight: FontWeight.w600),
                         ),
                         const SizedBox(height: 2),
@@ -139,8 +141,8 @@ class PackageCard extends StatelessWidget {
               const SizedBox(height: 8),
               Row(
                 children: [
-                  Icon(Icons.access_time, size: 14,
-                      color: Colors.grey.shade600),
+                  Icon(Icons.access_time,
+                      size: 14, color: Colors.grey.shade600),
                   const SizedBox(width: 4),
                   Text(
                     'Recebido em ${dateFormat.format(package.receivedAt)} às ${timeFormat.format(package.receivedAt)}',
@@ -152,8 +154,8 @@ class PackageCard extends StatelessWidget {
                 const SizedBox(height: 4),
                 Row(
                   children: [
-                    Icon(Icons.chat_rounded, size: 14,
-                        color: const Color(0xFF25D366)),
+                    Icon(Icons.chat_rounded,
+                        size: 14, color: const Color(0xFF25D366)),
                     const SizedBox(width: 4),
                     Text(
                       'Notificado em ${dateFormat.format(package.lastNotifiedAt!)} às ${timeFormat.format(package.lastNotifiedAt!)}',
@@ -169,8 +171,8 @@ class PackageCard extends StatelessWidget {
                 const SizedBox(height: 6),
                 Row(
                   children: [
-                    Icon(Icons.edit_outlined, size: 14,
-                        color: Colors.grey.shade600),
+                    Icon(Icons.edit_outlined,
+                        size: 14, color: Colors.grey.shade600),
                     const SizedBox(width: 4),
                     Text(
                       'Transportadora: ${package.customDeliveryType}',

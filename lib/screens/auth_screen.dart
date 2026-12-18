@@ -213,7 +213,8 @@ class _AuthScreenState extends State<AuthScreen>
                 // Google Sign-In button
                 OutlinedButton.icon(
                   onPressed: _isLoading ? null : _signInWithGoogle,
-                  icon: const Icon(Icons.g_mobiledata, size: 28, color: Color(0xFF4285F4)),
+                  icon: const Icon(Icons.g_mobiledata,
+                      size: 28, color: Color(0xFF4285F4)),
                   label: Text(
                     _isLoading ? 'Entrando...' : 'Entrar com Google',
                   ),
@@ -226,26 +227,25 @@ class _AuthScreenState extends State<AuthScreen>
                 // Apple Sign-In button
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
-                    onPressed: _isLoading ? null : _signInWithApple,
-                    icon: const Icon(
-                      Icons.apple,
-                      size: 28,
-                    ),
-                    label: Text(
-                      _isLoading ? 'Entrando...' : 'Entrar com Apple',
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(double.infinity, 52),
-                      side: BorderSide(color: Colors.grey.shade300),
-                    ),
+                  onPressed: _isLoading ? null : _signInWithApple,
+                  icon: const Icon(
+                    Icons.apple,
+                    size: 28,
                   ),
+                  label: Text(
+                    _isLoading ? 'Entrando...' : 'Entrar com Apple',
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(double.infinity, 52),
+                    side: BorderSide(color: Colors.grey.shade300),
+                  ),
+                ),
                 const SizedBox(height: 24),
 
                 // Privacy policy
                 TextButton.icon(
                   onPressed: () {
-                    Navigator.of(context)
-                        .pushNamed(AppRoutes.privacyPolicy);
+                    Navigator.of(context).pushNamed(AppRoutes.privacyPolicy);
                   },
                   icon: const Icon(Icons.privacy_tip_outlined, size: 18),
                   label: const Text('Politica de Privacidade'),
@@ -284,7 +284,9 @@ class _AuthScreenState extends State<AuthScreen>
         ),
         const SizedBox(height: 20),
         FilledButton(
-          onPressed: _isLoading ? null : (isSignUp ? _signUpWithEmail : _signInWithEmail),
+          onPressed: _isLoading
+              ? null
+              : (isSignUp ? _signUpWithEmail : _signInWithEmail),
           style: FilledButton.styleFrom(
             minimumSize: const Size(double.infinity, 48),
           ),

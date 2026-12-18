@@ -1,0 +1,644 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:printing/printing.dart';
+
+import '../config/app_theme.dart';
+import '../models/package.dart';
+import '../services/delivery_service.dart';
+import '../services/receipt_pdf.dart';
+
+/// Modal de detalhes da encomenda: aparece ao tocar no card no Rastreio.
+/// Mostra todos os dados (inclusive os que já aparecem no card), a entrega,
+/// quem recebeu, como foi validada, comprovantes e ações.
+class PackageDetailsSheet extends StatefulWidget {
+  final Package package;
+  final VoidCallback? onChanged;
+
+  const PackageDetailsSheet({
+    super.key,
+    required this.package,
+    this.onChanged,
+  });
+
+  static Future<void> show(
+    BuildContext context,
+    Package pkg, {
+    VoidCallback? onChanged,
+  }) {
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => PackageDetailsSheet(package: pkg, onChanged: onChanged),
+    );
+  }
+
+  @override
+  State<PackageDetailsSheet> createState() => _PackageDetailsSheetState();
+}
+
+class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
+  Package get pkg => widget.package;
+
+  String _fmt(DateTime? d) =>
+      d == null ? '—' : DateFormat('dd/MM/yyyy • HH:mm').format(d.toLocal());
+
+  String statusLabel() {
+    switch (pkg.status) {
+      case 'recebido':
+        return 'Recebido';
+      case 'entregue':
+        return 'Entregue';
+      case 'cancelado':
+        return 'Cancelado';
+      default:
+        return pkg.status;
+    }
+  }
+
+  Color statusColor() {
+    switch (pkg.status) {
+      case 'recebido':
+        return Colors.orange;
+      case 'entregue':
+        return Colors.green;
+      case 'cancelado':
+        return Colors.red;
+      default:
+        return Colors.grey;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final proof = pkg.deliveryProof;
+    final isEntregue = pkg.status == 'entregue';
+
+    return DraggableScrollableSheet(
+      initialChildSize: 0.85,
+      minChildSize: 0.5,
+      maxChildSize: 0.95,
+      expand: false,
+      builder: (context, scrollController) {
+        return Container(
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surface,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: Column(
+            children: [
+              // Handle
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade400,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              // Header fixo
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            pkg.packageCode ?? 'Sem código',
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleLarge
+                                ?.copyWith(fontWeight: FontWeight.bold),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            pkg.deliveryTypeName.isEmpty
+                                ? 'Tipo não informado'
+                                : pkg.deliveryTypeName,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: statusColor().withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        statusLabel(),
+                        style: TextStyle(
+                          color: statusColor(),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1),
+              Expanded(
+                child: ListView(
+                  controller: scrollController,
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+                  children: [
+                    // Morador / destinatário
+                    _SectionTitle(
+                        icon: Icons.person_outline,
+                        title: 'Morador responsável'),
+                    if (pkg.resident != null) ...[
+                      _InfoRow(label: 'Nome', value: pkg.resident!.fullName),
+                      _InfoRow(
+                        label: 'Endereço',
+                        value:
+                            'Bloco ${pkg.resident!.block}, Apto ${pkg.resident!.apartment}',
+                      ),
+                      if (pkg.resident!.whatsapp != null &&
+                          pkg.resident!.whatsapp!.isNotEmpty)
+                        _InfoRow(
+                            label: 'WhatsApp', value: pkg.resident!.whatsapp!),
+                    ] else
+                      const _InfoRow(
+                          label: 'Morador', value: 'Sem morador vinculado'),
+                    if (pkg.destinatario != null &&
+                        pkg.destinatario!.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      _HighlightBox(
+                        icon: Icons.local_shipping_outlined,
+                        color: Colors.blue,
+                        text: 'Destinatário no rótulo: ${pkg.destinatario}',
+                      ),
+                    ],
+
+                    const SizedBox(height: 16),
+                    // Logística
+                    _SectionTitle(
+                        icon: Icons.inventory_2_outlined, title: 'Encomenda'),
+                    _InfoRow(label: 'Código', value: pkg.packageCode ?? '—'),
+                    _InfoRow(
+                      label: 'Transportadora',
+                      value: pkg.deliveryTypeName.isEmpty
+                          ? '—'
+                          : pkg.deliveryTypeName,
+                    ),
+                    if (pkg.customDeliveryType != null &&
+                        pkg.customDeliveryType!.isNotEmpty)
+                      _InfoRow(
+                          label: 'Outra transportadora',
+                          value: pkg.customDeliveryType!),
+                    _InfoRow(
+                      label: 'Recebido na portaria',
+                      value: _fmt(pkg.receivedAt),
+                    ),
+                    if (pkg.lastNotifiedAt != null)
+                      _InfoRow(
+                        label: 'Última notificação (WhatsApp)',
+                        value: _fmt(pkg.lastNotifiedAt),
+                      ),
+                    if (pkg.codigoRetirada != null &&
+                        pkg.codigoRetirada!.isNotEmpty)
+                      _InfoRow(
+                        label: 'Código de retirada',
+                        value: pkg.codigoRetiradaUsadoEm != null
+                            ? '${pkg.codigoRetirada} (usado em ${_fmt(pkg.codigoRetiradaUsadoEm)})'
+                            : pkg.codigoRetirada!,
+                      ),
+
+                    if (isEntregue) ...[
+                      const SizedBox(height: 16),
+                      _SectionTitle(
+                          icon: Icons.check_circle_outline, title: 'Entrega'),
+                      _InfoRow(
+                        label: 'Entregue em',
+                        value: _fmt(pkg.deliveredAt),
+                      ),
+                      _InfoRow(
+                        label: 'Quem recebeu',
+                        value:
+                            pkg.retiranteNome ?? pkg.resident?.fullName ?? '—',
+                      ),
+                      if (pkg.retiranteDocumento != null &&
+                          pkg.retiranteDocumento!.isNotEmpty)
+                        _InfoRow(
+                            label: 'Documento', value: pkg.retiranteDocumento!),
+                      _InfoRow(
+                        label: 'Vínculo',
+                        value: _retiranteTipoLabel(pkg.retiranteTipo),
+                      ),
+                      if (pkg.retiranteAutorizadoPor != null &&
+                          pkg.retiranteAutorizadoPor!.isNotEmpty)
+                        _InfoRow(
+                            label: 'Autorizado por',
+                            value: pkg.retiranteAutorizadoPor!),
+                      if (pkg.entreguePor != null &&
+                          pkg.entreguePor!.isNotEmpty)
+                        _InfoRow(
+                            label: 'Porteiro que entregou',
+                            value: pkg.entreguePor!),
+                      _InfoRow(
+                        label: 'Validação',
+                        value: proof.metodoLabel,
+                      ),
+                      _InfoRow(
+                        label: 'Status de confirmação',
+                        value: proof.statusLabel,
+                      ),
+                      if (pkg.contestadaEm != null)
+                        _HighlightBox(
+                          icon: Icons.report_problem_outlined,
+                          color: AppColors.error,
+                          text: 'Contestada em ${_fmt(pkg.contestadaEm)}'
+                              '${(pkg.contestacaoMotivo ?? '').isNotEmpty ? ' — ${pkg.contestacaoMotivo}' : ''}',
+                        ),
+                      if (pkg.observacaoEntrega != null &&
+                          pkg.observacaoEntrega!.isNotEmpty)
+                        _InfoRow(
+                            label: 'Observação', value: pkg.observacaoEntrega!),
+
+                      // Comprovantes (links/URLs)
+                      if (pkg.assinaturaUrl != null ||
+                          pkg.fotoEntregaUrl != null) ...[
+                        const SizedBox(height: 12),
+                        Text(
+                          'Comprovantes',
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            if (pkg.assinaturaUrl != null)
+                              Expanded(
+                                child: _ProofThumb(
+                                  url: pkg.assinaturaUrl!,
+                                  label: 'Assinatura',
+                                  icon: Icons.draw_outlined,
+                                ),
+                              ),
+                            if (pkg.assinaturaUrl != null &&
+                                pkg.fotoEntregaUrl != null)
+                              const SizedBox(width: 8),
+                            if (pkg.fotoEntregaUrl != null)
+                              Expanded(
+                                child: _ProofThumb(
+                                  url: pkg.fotoEntregaUrl!,
+                                  label: 'Foto',
+                                  icon: Icons.photo_camera_outlined,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+
+                      // Ações de confirmação
+                      if (pkg.confirmacaoPendente &&
+                          pkg.contestadaEm == null) ...[
+                        const SizedBox(height: 16),
+                        _HighlightBox(
+                          icon: Icons.hourglass_bottom_rounded,
+                          color: Colors.orange,
+                          text:
+                              'Aguardando confirmação do morador (janela de 24h). '
+                              'Avise no WhatsApp se o morador disser que não recebeu.',
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: () => _confirmarRecebimento(context),
+                                icon: const Icon(
+                                    Icons.check_circle_outline_rounded),
+                                label: const Text('Morador confirmou'),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: () => _contestar(context),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: AppColors.error,
+                                  side:
+                                      const BorderSide(color: AppColors.error),
+                                ),
+                                icon: const Icon(Icons.report_problem_outlined),
+                                label: const Text('Contestar'),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ] else ...[
+                      const SizedBox(height: 16),
+                      _HighlightBox(
+                        icon: Icons.info_outline,
+                        color: Colors.orange,
+                        text:
+                            'Encomenda ainda na portaria. Para registrar a entrega, use o botão "Entregar" no card.',
+                      ),
+                    ],
+
+                    const SizedBox(height: 16),
+
+                    // Recibo em PDF (compartilhável)
+                    if (pkg.status == 'entregue')
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 16),
+                        child: OutlinedButton.icon(
+                          onPressed: _shareReceipt,
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(double.infinity, 46),
+                          ),
+                          icon: const Icon(Icons.picture_as_pdf_outlined),
+                          label: const Text('Compartilhar recibo em PDF'),
+                        ),
+                      ),
+
+                    // LGPD
+                    _LgpdBox(),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _shareReceipt() async {
+    try {
+      final bytes = await ReceiptPdf.build(pkg);
+      await Printing.sharePdf(
+        bytes: bytes,
+        filename: 'pacoti-recibo-${pkg.packageCode ?? pkg.id}.pdf',
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Erro ao gerar PDF: $e')),
+      );
+    }
+  }
+
+  String _retiranteTipoLabel(String? tipo) {
+    switch (tipo) {
+      case 'morador':
+        return 'Próprio morador';
+      case 'autorizado':
+        return 'Pessoa autorizada';
+      case 'outro':
+        return 'Outra pessoa';
+      case 'funcionario':
+        return 'Funcionário da portaria';
+      default:
+        return '—';
+    }
+  }
+
+  Future<void> _confirmarRecebimento(BuildContext context) async {
+    try {
+      await DeliveryService().confirmReceipt(pkg.id);
+      if (!context.mounted) return;
+      Navigator.of(context).pop();
+      widget.onChanged?.call();
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Erro: $e')),
+      );
+    }
+  }
+
+  Future<void> _contestar(BuildContext context) async {
+    final ctrl = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Morador contestou'),
+        content: TextField(
+          controller: ctrl,
+          maxLines: 3,
+          decoration: const InputDecoration(
+            labelText: 'Motivo (ex.: não recebi, nome errado...)',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+            child: const Text('Registrar contestação'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await DeliveryService().contestDelivery(pkg.id, ctrl.text.trim());
+      if (!context.mounted) return;
+      Navigator.of(context).pop();
+      widget.onChanged?.call();
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Erro: $e')),
+      );
+    }
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  const _SectionTitle({required this.icon, required this.title});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: AppColors.primary),
+          const SizedBox(width: 6),
+          Text(
+            title,
+            style: Theme.of(context)
+                .textTheme
+                .titleSmall
+                ?.copyWith(fontWeight: FontWeight.bold),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _InfoRow extends StatelessWidget {
+  final String label;
+  final String value;
+  const _InfoRow({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 130,
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Colors.grey.shade600,
+                  ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HighlightBox extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String text;
+  const _HighlightBox({
+    required this.icon,
+    required this.color,
+    required this.text,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 16, color: color),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ProofThumb extends StatelessWidget {
+  final String url;
+  final String label;
+  final IconData icon;
+  const _ProofThumb({
+    required this.url,
+    required this.label,
+    required this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: () => _openFull(context),
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        height: 90,
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: Theme.of(context).dividerColor),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 28, color: AppColors.primary),
+            const SizedBox(height: 4),
+            Text(label, style: Theme.of(context).textTheme.bodySmall),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _openFull(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (_) => Dialog(
+        child: InteractiveViewer(
+          child: Image.network(
+            url,
+            errorBuilder: (_, __, ___) => const Padding(
+              padding: EdgeInsets.all(24),
+              child: Text('Imagem não disponível'),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LgpdBox extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Theme.of(context)
+            .colorScheme
+            .surfaceContainerHighest
+            .withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.privacy_tip_outlined,
+              size: 16, color: AppColors.primary),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Registro tratado conforme a LGPD (Lei 13.709/2018). '
+              'Os dados de entrega (nome, documento, assinatura e foto) são '
+              'mantidos com segurança e acessados apenas para fins de registro, '
+              'controle e segurança da operação.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

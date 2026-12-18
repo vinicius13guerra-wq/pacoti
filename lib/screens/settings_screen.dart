@@ -120,8 +120,7 @@ class SettingsScreen extends StatelessWidget {
             subtitle: const Text('Configurar número e mensagem'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () {
-              Navigator.of(context)
-                  .pushNamed(AppRoutes.whatsappSettings);
+              Navigator.of(context).pushNamed(AppRoutes.whatsappSettings);
             },
           ),
           ListTile(

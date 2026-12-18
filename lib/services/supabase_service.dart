@@ -165,7 +165,8 @@ class SupabaseService {
         final nome = (json['nome'] ?? '').toString().toLowerCase();
         final sobrenome = (json['sobrenome'] ?? '').toString().toLowerCase();
         final bloco = (json['bloco'] ?? '').toString().toLowerCase();
-        final apartamento = (json['apartamento'] ?? '').toString().toLowerCase();
+        final apartamento =
+            (json['apartamento'] ?? '').toString().toLowerCase();
         return nome.contains(lower) ||
             sobrenome.contains(lower) ||
             bloco.contains(lower) ||
@@ -233,23 +234,22 @@ class SupabaseService {
     List<dynamic> packages = response;
 
     if (residentId != null) {
-      packages =
-          packages.where((p) => p['morador_id'] == residentId).toList();
+      packages = packages.where((p) => p['morador_id'] == residentId).toList();
     }
 
     if (deliveryTypeId != null) {
-      packages =
-          packages.where((p) => p['tipo_entrega_id'] == deliveryTypeId)
-              .toList();
+      packages = packages
+          .where((p) => p['tipo_entrega_id'] == deliveryTypeId)
+          .toList();
     }
 
     if (dateFrom != null) {
       packages = packages.where((p) {
-        final dataRecebimento = DateTime.tryParse(
-                p['data_recebimento']?.toString() ?? '') ??
-            DateTime.now();
-        return dataRecebimento.isAfter(
-            dateFrom.subtract(const Duration(days: 1)));
+        final dataRecebimento =
+            DateTime.tryParse(p['data_recebimento']?.toString() ?? '') ??
+                DateTime.now();
+        return dataRecebimento
+            .isAfter(dateFrom.subtract(const Duration(days: 1)));
       }).toList();
     }
 
@@ -257,9 +257,9 @@ class SupabaseService {
       final endOfDay =
           DateTime(dateTo.year, dateTo.month, dateTo.day, 23, 59, 59);
       packages = packages.where((p) {
-        final dataRecebimento = DateTime.tryParse(
-                p['data_recebimento']?.toString() ?? '') ??
-            DateTime.now();
+        final dataRecebimento =
+            DateTime.tryParse(p['data_recebimento']?.toString() ?? '') ??
+                DateTime.now();
         return dataRecebimento.isBefore(endOfDay.add(const Duration(days: 1)));
       }).toList();
     }
@@ -291,8 +291,7 @@ class SupabaseService {
     if (apartment != null && apartment.trim().isNotEmpty) {
       final lowerApt = apartment.trim().toLowerCase();
       result = result.where((pkg) {
-        return (pkg.resident?.apartment.toLowerCase() ?? '')
-            .contains(lowerApt);
+        return (pkg.resident?.apartment.toLowerCase() ?? '').contains(lowerApt);
       }).toList();
     }
 
@@ -381,14 +380,14 @@ class SupabaseService {
     final normalizedName = name == 'Outros' ? 'Outro' : name;
 
     // Tentar buscar no cache primeiro
-    final cachedId = _deliveryTypeNameToId[normalizedName] ??
-        _deliveryTypeNameToId[name];
+    final cachedId =
+        _deliveryTypeNameToId[normalizedName] ?? _deliveryTypeNameToId[name];
     if (cachedId != null) return cachedId;
 
     // Tentar buscar no banco
     await loadDeliveryTypes();
-    final fromCache = _deliveryTypeNameToId[normalizedName] ??
-        _deliveryTypeNameToId[name];
+    final fromCache =
+        _deliveryTypeNameToId[normalizedName] ?? _deliveryTypeNameToId[name];
     if (fromCache != null) return fromCache;
 
     // Tentar criar novo tipo de entrega (sem coluna 'cor', conforme schema)
@@ -436,8 +435,7 @@ class SupabaseService {
     try {
       await Supabase.instance.client
           .from(SupabaseConfig.packagesTable)
-          .update({'last_notified_at': now})
-          .eq('id', packageId);
+          .update({'last_notified_at': now}).eq('id', packageId);
     } catch (_) {
       // If column doesn't exist yet, silently ignore
     }
@@ -464,12 +462,10 @@ class SupabaseService {
     required String phone,
     required String message,
   }) async {
-    await Supabase.instance.client
-        .from('configuracoes')
-        .upsert([
-          {'chave': 'whatsapp_portaria', 'valor': phone},
-          {'chave': 'whatsapp_mensagem', 'valor': message},
-        ], onConflict: 'chave');
+    await Supabase.instance.client.from('configuracoes').upsert([
+      {'chave': 'whatsapp_portaria', 'valor': phone},
+      {'chave': 'whatsapp_mensagem', 'valor': message},
+    ], onConflict: 'chave');
   }
 
   // --- Storage ---
@@ -506,8 +502,7 @@ class SupabaseService {
     }
   }
 
-  Future<String?> uploadPackagePhoto(
-      String filePath, String packageId) async {
+  Future<String?> uploadPackagePhoto(String filePath, String packageId) async {
     try {
       final bytes = await _getFileBytes(filePath);
       final path =
@@ -533,7 +528,8 @@ class SupabaseService {
   }
 
   String? _extractPathFromUrl(String url, String bucket) {
-    final prefix = Supabase.instance.client.storage.from(bucket).getPublicUrl('');
+    final prefix =
+        Supabase.instance.client.storage.from(bucket).getPublicUrl('');
     if (url.startsWith(prefix)) {
       return url.substring(prefix.length);
     }

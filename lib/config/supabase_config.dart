@@ -1,7 +1,8 @@
 class SupabaseConfig {
   // Configure com as credenciais do seu projeto Supabase
   static const String supabaseUrl = 'https://nobrbxoegvvbhxtmwpyj.supabase.co';
-  static const String supabaseAnonKey = 'sb_publishable_a7BCdZQtzqYFe7vrfNM0pA_3frF5Wqh';
+  static const String supabaseAnonKey =
+      'sb_publishable_a7BCdZQtzqYFe7vrfNM0pA_3frF5Wqh';
 
   // Tables (nomes em português, conforme o schema SQL)
   static const String profilesTable = 'profiles';

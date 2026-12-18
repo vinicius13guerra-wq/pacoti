@@ -62,9 +62,9 @@ class AppColors {
   static const Color onPrimaryContainer = Color(0xFF004D40);
 
   // Deprecated aliases for backward compatibility during Apple-style rename
-  static const Color accentRed = Color(0xFFD32F2F);     // use error
-  static const Color accentOrange = Color(0xFFF57C00);   // use warning
-  static const Color accentBlue = Color(0xFF1976D2);     // use info
+  static const Color accentRed = Color(0xFFD32F2F); // use error
+  static const Color accentOrange = Color(0xFFF57C00); // use warning
+  static const Color accentBlue = Color(0xFF1976D2); // use info
 
   // Semantic success/warning/error
   static const Color success = Color(0xFF2E7D32);
@@ -222,7 +222,8 @@ class LightTheme {
           borderRadius: BorderRadius.circular(16),
           side: BorderSide(color: AppColors.outlineVariant, width: 0.5),
         ),
-        margin: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
+        margin: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
@@ -270,7 +271,8 @@ class LightTheme {
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(color: AppColors.error, width: 1),
         ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         labelStyle: TextStyle(
           color: AppColors.onSurfaceVariant,
           fontSize: 14,
@@ -342,7 +344,8 @@ class DarkTheme {
         color: AppColors.cardDark,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
-          side: BorderSide(color: Colors.white.withValues(alpha: 0.08), width: 1),
+          side:
+              BorderSide(color: Colors.white.withValues(alpha: 0.08), width: 1),
         ),
         margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       ),
@@ -386,7 +389,8 @@ class DarkTheme {
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(color: AppColors.primary, width: 2),
         ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: AppColors.cardDark,

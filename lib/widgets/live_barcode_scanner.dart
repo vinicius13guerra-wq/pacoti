@@ -58,6 +58,10 @@ class _LiveBarcodeScannerScreenState extends State<LiveBarcodeScannerScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // Trava em retrato para o preview não girar/estirar.
+    SystemChrome.setPreferredOrientations([
+      DeviceOrientation.portraitUp,
+    ]);
     _initializeScanner();
   }
 
@@ -67,6 +71,7 @@ class _LiveBarcodeScannerScreenState extends State<LiveBarcodeScannerScreen>
     _scanLineController.dispose();
     _stopScanner();
     _mlScanner.close();
+    SystemChrome.setPreferredOrientations(DeviceOrientation.values);
     super.dispose();
   }
 
@@ -135,6 +140,10 @@ class _LiveBarcodeScannerScreenState extends State<LiveBarcodeScannerScreen>
         return;
       }
 
+      try {
+        await controller.lockCaptureOrientation(DeviceOrientation.portraitUp);
+      } catch (_) {}
+
       _controller = controller;
       await controller.startImageStream(_processCameraImage);
 
@@ -149,6 +158,55 @@ class _LiveBarcodeScannerScreenState extends State<LiveBarcodeScannerScreen>
     }
   }
 
+  /// O plugin Android do ML Kit sempre interpreta os bytes como NV21
+  /// (`InputImage.fromByteArray(..., IMAGE_FORMAT_NV21)`), mesmo quando o
+  /// metadata diz yuv_420_888. Então convertemos YUV_420_888 -> NV21.
+  Uint8List _toNv21(CameraImage image) {
+    final width = image.width;
+    final height = image.height;
+    final planes = image.planes;
+
+    // Já é NV21 (um único plano): usa direto.
+    if (planes.length == 1) {
+      return planes[0].bytes;
+    }
+
+    final yPlane = planes[0];
+    final uPlane = planes[1];
+    final vPlane = planes[2];
+    final numPixels = width * height;
+    final out = Uint8List(numPixels * 3 ~/ 2);
+
+    // Plano Y (respeitando bytesPerRow / padding)
+    int offset = 0;
+    if (yPlane.bytesPerRow == width) {
+      out.setRange(0, numPixels, yPlane.bytes);
+      offset = numPixels;
+    } else {
+      for (var row = 0; row < height; row++) {
+        final start = row * yPlane.bytesPerRow;
+        out.setRange(offset, offset + width, yPlane.bytes, start);
+        offset += width;
+      }
+    }
+
+    // Plano UV intercalado: V primeiro, depois U (NV21 = Y + VU)
+    final uvWidth = width ~/ 2;
+    final uvHeight = height ~/ 2;
+    final uPixelStride = uPlane.bytesPerPixel ?? 1;
+    final vPixelStride = vPlane.bytesPerPixel ?? 1;
+
+    for (var row = 0; row < uvHeight; row++) {
+      final vRow = row * vPlane.bytesPerRow;
+      final uRow = row * uPlane.bytesPerRow;
+      for (var col = 0; col < uvWidth; col++) {
+        out[offset++] = vPlane.bytes[vRow + col * vPixelStride];
+        out[offset++] = uPlane.bytes[uRow + col * uPixelStride];
+      }
+    }
+    return out;
+  }
+
   Future<void> _processCameraImage(CameraImage image) async {
     if (_isProcessing || _done) return;
     final controller = _controller;
@@ -160,26 +218,15 @@ class _LiveBarcodeScannerScreenState extends State<LiveBarcodeScannerScreen>
               controller.description.sensorOrientation) ??
           InputImageRotation.rotation0deg;
 
-      final format = InputImageFormatValue.fromRawValue(image.format.raw);
-      if (format == null) return;
-      if (format != InputImageFormat.nv21 &&
-          format != InputImageFormat.yuv_420_888) {
-        return;
-      }
       if (image.planes.isEmpty) return;
-
-      final bytesPerRow = image.planes.first.bytesPerRow;
-      final allBytes = BytesBuilder(copy: false);
-      for (final plane in image.planes) {
-        allBytes.add(plane.bytes);
-      }
+      final nv21 = _toNv21(image);
       final inputImage = InputImage.fromBytes(
-        bytes: allBytes.takeBytes(),
+        bytes: nv21,
         metadata: InputImageMetadata(
           size: Size(image.width.toDouble(), image.height.toDouble()),
           rotation: rotation,
-          format: format,
-          bytesPerRow: bytesPerRow,
+          format: InputImageFormat.nv21,
+          bytesPerRow: image.width,
         ),
       );
 
@@ -256,15 +303,27 @@ class _LiveBarcodeScannerScreenState extends State<LiveBarcodeScannerScreen>
       );
     }
 
-    final side = MediaQuery.of(context).size.width * 0.72;
+    final size = MediaQuery.of(context).size;
+    final side = size.width * 0.72;
+    final preview = controller.value.previewSize;
+    // CameraPreview já cuida de proporção/rotação; envolvemos com FittedBox
+    // em modo cover para preencher a tela sem esticar a imagem.
+    final previewWidth = preview != null ? preview.height : size.width;
+    final previewHeight = preview != null ? preview.width : size.height;
 
     return Stack(
       fit: StackFit.expand,
       children: [
-        Center(
-          child: AspectRatio(
-            aspectRatio: controller.value.aspectRatio,
-            child: CameraPreview(controller),
+        ClipRect(
+          child: SizedBox.expand(
+            child: FittedBox(
+              fit: BoxFit.cover,
+              child: SizedBox(
+                width: previewWidth,
+                height: previewHeight,
+                child: CameraPreview(controller),
+              ),
+            ),
           ),
         ),
         IgnorePointer(

@@ -60,8 +60,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final allPackages = results[0] as List<Package>;
       final residents = results[1] as List;
 
-      final pending =
-          allPackages.where((p) => p.status == 'recebido').toList();
+      final pending = allPackages.where((p) => p.status == 'recebido').toList();
       final delivered =
           allPackages.where((p) => p.status == 'entregue').toList();
 
@@ -214,7 +213,8 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                         TextButton.icon(
                           onPressed: () => widget.onNavigateToTab?.call(2),
-                          icon: const Icon(Icons.arrow_forward_rounded, size: 16),
+                          icon:
+                              const Icon(Icons.arrow_forward_rounded, size: 16),
                           label: const Text('Ver todas'),
                         ),
                       ],
@@ -225,9 +225,8 @@ class _HomeScreenState extends State<HomeScreen> {
                         width: double.infinity,
                         padding: const EdgeInsets.all(28),
                         decoration: BoxDecoration(
-                          color: isDark
-                              ? AppColors.cardDark
-                              : AppColors.cardLight,
+                          color:
+                              isDark ? AppColors.cardDark : AppColors.cardLight,
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(
                             color: isDark
@@ -514,9 +513,8 @@ class _StatCard extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: isDark
-                          ? Colors.grey.shade400
-                          : Colors.grey.shade600,
+                      color:
+                          isDark ? Colors.grey.shade400 : Colors.grey.shade600,
                       fontWeight: FontWeight.w500,
                     ),
               ),

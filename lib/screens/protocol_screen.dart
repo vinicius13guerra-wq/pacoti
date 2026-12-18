@@ -24,6 +24,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
   final _formKey = GlobalKey<FormState>();
   final _codeController = TextEditingController();
   final _customDeliveryTypeController = TextEditingController();
+  final _destinatarioController = TextEditingController();
 
   Resident? _selectedResident;
   String _selectedDeliveryTypeId = '';
@@ -41,6 +42,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
     _searchDebounce?.cancel();
     _codeController.dispose();
     _customDeliveryTypeController.dispose();
+    _destinatarioController.dispose();
     super.dispose();
   }
 
@@ -91,9 +93,10 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
       return;
     }
 
-    final customTypeName = _showCustomInput && _customDeliveryTypeName.isNotEmpty
-        ? _customDeliveryTypeName
-        : null;
+    final customTypeName =
+        _showCustomInput && _customDeliveryTypeName.isNotEmpty
+            ? _customDeliveryTypeName
+            : null;
 
     setState(() {
       _isLoading = true;
@@ -172,7 +175,8 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
           .maybeSingle();
 
       if (existingOtherResident != null) {
-        final otherName = existingOtherResident['morador']['nome'] ?? 'outro morador';
+        final otherName =
+            existingOtherResident['morador']['nome'] ?? 'outro morador';
         if (mounted) {
           showDialog(
             context: context,
@@ -201,8 +205,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
         return;
       }
 
-      await _confirmCreatePackage(
-          tipoEntregaId, tipoEntregaOutro, packageCode);
+      await _confirmCreatePackage(tipoEntregaId, tipoEntregaOutro, packageCode);
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -222,8 +225,8 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
     }
   }
 
-  Future<void> _confirmCreatePackage(
-      String tipoEntregaId, String? tipoEntregaOutro, String packageCode) async {
+  Future<void> _confirmCreatePackage(String tipoEntregaId,
+      String? tipoEntregaOutro, String packageCode) async {
     final supabase = SupabaseService();
     await supabase.createPackage({
       'morador_id': _selectedResident!.id,
@@ -232,6 +235,9 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
       'tipo_entrega_outro':
           (tipoEntregaOutro ?? '').isNotEmpty ? tipoEntregaOutro : null,
       'foto_url': null,
+      'destinatario': _destinatarioController.text.trim().isNotEmpty
+          ? _destinatarioController.text.trim()
+          : null,
     });
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -247,6 +253,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
   void _resetForm() {
     _codeController.clear();
     _customDeliveryTypeController.clear();
+    _destinatarioController.clear();
     setState(() {
       _selectedResident = null;
       _selectedDeliveryTypeId = '';
@@ -305,6 +312,37 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                           tooltip: 'Escanear código',
                         ),
                       ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            // Destinatário no rótulo (se for outra pessoa que não o morador)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Destinatário no rótulo (opcional)',
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Preencha se a encomenda está em nome de outra pessoa '
+                      'que não o morador responsável (ex.: um parente).',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _destinatarioController,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: const InputDecoration(
+                        hintText: 'Ex: Ana Paula Souza',
+                        prefixIcon: Icon(Icons.local_shipping_outlined),
+                      ),
                     ),
                   ],
                 ),
@@ -398,7 +436,8 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         _selectedResident!.fullName,
@@ -408,7 +447,9 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                                       ),
                                       Text(
                                         'Bloco ${_selectedResident!.block}, Apto ${_selectedResident!.apartment}',
-                                        style: Theme.of(context).textTheme.bodySmall,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall,
                                       ),
                                     ],
                                   ),
@@ -426,7 +467,8 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                             children: [
                               TextField(
                                 decoration: InputDecoration(
-                                  hintText: 'Buscar morador por nome, bloco ou apto...',
+                                  hintText:
+                                      'Buscar morador por nome, bloco ou apto...',
                                   prefixIcon: const Icon(Icons.search_rounded),
                                   suffixIcon: _isSearching
                                       ? const Padding(
@@ -508,7 +550,8 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                                   Expanded(
                                     child: Text(
                                       'Não encontrou o morador?',
-                                      style: Theme.of(context).textTheme.bodySmall,
+                                      style:
+                                          Theme.of(context).textTheme.bodySmall,
                                     ),
                                   ),
                                   TextButton.icon(

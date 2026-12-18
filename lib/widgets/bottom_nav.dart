@@ -23,9 +23,7 @@ class CustomBottomNav extends StatelessWidget {
       elevation: 8,
       backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
       selectedItemColor: AppColors.primary,
-      unselectedItemColor: isDark
-          ? Colors.grey.shade400
-          : Colors.grey.shade600,
+      unselectedItemColor: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
       items: const [
         BottomNavigationBarItem(
           icon: Icon(Icons.home_outlined),

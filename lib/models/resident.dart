@@ -32,8 +32,10 @@ class Resident {
       whatsapp: json['whatsapp']?.toString(),
       block: (json['bloco'] ?? '').toString(),
       apartment: (json['apartamento'] ?? '').toString(),
-      createdAt: DateTime.tryParse((json['created_at'] ?? '').toString()) ?? now,
-      updatedAt: DateTime.tryParse((json['updated_at'] ?? '').toString()) ?? now,
+      createdAt:
+          DateTime.tryParse((json['created_at'] ?? '').toString()) ?? now,
+      updatedAt:
+          DateTime.tryParse((json['updated_at'] ?? '').toString()) ?? now,
     );
   }
 

@@ -1,3 +1,4 @@
+import 'delivery_proof.dart';
 import 'resident.dart';
 
 /// Parse tolerante: aceita null, string vazia ou valores parciais
@@ -21,22 +22,51 @@ String? _str(dynamic v) {
 
 class Package {
   final String id;
-  final String? residentId;          // morador_id (nullable: registros antigos)
-  final String? packageCode;         // codigo_encomenda
-  final String? deliveryTypeId;      // tipo_entrega_id (UUID)
-  final String deliveryTypeName;     // nome do tipo (desnormalizado para exibicao)
-  final String? customDeliveryType;  // tipo_entrega_outro
-  final String? photoUrl;            // foto_url
-  final String status;               // recebido | entregue | cancelado
-  final DateTime receivedAt;         // data_recebimento
-  final DateTime? deliveredAt;       // data_entrega
-  final String? notes;               // observacoes
+  final String? residentId; // morador_id (nullable: registros antigos)
+  final String? packageCode; // codigo_encomenda
+  final String? deliveryTypeId; // tipo_entrega_id (UUID)
+  final String deliveryTypeName; // nome do tipo (desnormalizado para exibicao)
+  final String? customDeliveryType; // tipo_entrega_outro
+  final String? photoUrl; // foto_url
+  final String status; // recebido | entregue | cancelado
+  final DateTime receivedAt; // data_recebimento
+  final DateTime? deliveredAt; // data_entrega
+  final String? notes; // observacoes
   final DateTime createdAt;
   final DateTime updatedAt;
 
   // Joined data
   final Resident? resident;
-  final DateTime? lastNotifiedAt;    // ultima notificacao enviada
+  final DateTime? lastNotifiedAt; // ultima notificacao enviada
+
+  /// Nome do destinatário escrito no rótulo (pode ser outra pessoa que não
+  /// o morador responsável — ex.: pacote no nome de um parente).
+  final String? destinatario;
+
+  /// Código de uso único repassado ao morador para retirada por terceiros.
+  final String? codigoRetirada;
+  final DateTime? codigoRetiradaUsadoEm;
+
+  /// Quem recebeu o pacote e como a entrega foi validada.
+  final String? retiranteNome;
+  final String? retiranteDocumento;
+
+  /// 'morador' | 'autorizado' | 'outro' | 'funcionario'
+  final String? retiranteTipo;
+  final String? retiranteAutorizadoPor;
+
+  /// 'pin' | 'codigo_retirada' | 'assinatura' | 'pin_assinatura' |
+  /// 'codigo_assinatura' | 'codigo_foto_assinatura' | 'excepcional'
+  final String? retiradaMetodo;
+  final String? assinaturaUrl;
+  final String? fotoEntregaUrl;
+  final String? entreguePor;
+  final String? observacaoEntrega;
+
+  /// Confirmação do morador (janela de 24h).
+  final bool confirmacaoPendente;
+  final DateTime? contestadaEm;
+  final String? contestacaoMotivo;
 
   Package({
     required this.id,
@@ -54,7 +84,38 @@ class Package {
     required this.updatedAt,
     this.resident,
     this.lastNotifiedAt,
+    this.destinatario,
+    this.codigoRetirada,
+    this.codigoRetiradaUsadoEm,
+    this.retiranteNome,
+    this.retiranteDocumento,
+    this.retiranteTipo,
+    this.retiranteAutorizadoPor,
+    this.retiradaMetodo,
+    this.assinaturaUrl,
+    this.fotoEntregaUrl,
+    this.entreguePor,
+    this.observacaoEntrega,
+    this.confirmacaoPendente = false,
+    this.contestadaEm,
+    this.contestacaoMotivo,
   });
+
+  /// Dados de entrega agrupados (para modal/comprovante).
+  DeliveryProof get deliveryProof => DeliveryProof(
+        retiranteNome: retiranteNome,
+        retiranteDocumento: retiranteDocumento,
+        retiranteTipo: retiranteTipo,
+        retiranteAutorizadoPor: retiranteAutorizadoPor,
+        metodo: retiradaMetodo,
+        entreguePor: entreguePor,
+        observacao: observacaoEntrega,
+        assinaturaPath: assinaturaUrl,
+        fotoPacotePath: fotoEntregaUrl,
+        confirmacaoPendente: confirmacaoPendente,
+        contestadaEm: contestadaEm,
+        contestacaoMotivo: contestacaoMotivo,
+      );
 
   factory Package.fromJson(Map<String, dynamic> json) {
     // Handle joined delivery type name
@@ -82,6 +143,21 @@ class Package {
           ? Resident.fromJson(json['morador'] as Map<String, dynamic>)
           : null,
       lastNotifiedAt: _parseDate(json['last_notified_at']),
+      destinatario: _str(json['destinatario']),
+      codigoRetirada: _str(json['codigo_retirada']),
+      codigoRetiradaUsadoEm: _parseDate(json['codigo_retirada_usado_em']),
+      retiranteNome: _str(json['retirante_nome']),
+      retiranteDocumento: _str(json['retirante_documento']),
+      retiranteTipo: _str(json['retirante_tipo']),
+      retiranteAutorizadoPor: _str(json['retirante_autorizado_por']),
+      retiradaMetodo: _str(json['retirada_metodo']),
+      assinaturaUrl: _str(json['assinatura_url']),
+      fotoEntregaUrl: _str(json['foto_entrega_url']),
+      entreguePor: _str(json['entregue_por']),
+      observacaoEntrega: _str(json['observacao_entrega']),
+      confirmacaoPendente: json['confirmacao_pendente'] == true,
+      contestadaEm: _parseDate(json['contestada_em']),
+      contestacaoMotivo: _str(json['contestacao_motivo']),
     );
   }
 

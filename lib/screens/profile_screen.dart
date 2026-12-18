@@ -117,8 +117,7 @@ class ProfileScreen extends StatelessWidget {
 
                 FilledButton.icon(
                   onPressed: () {
-                    Navigator.of(context)
-                        .pushNamed(AppRoutes.editProfile);
+                    Navigator.of(context).pushNamed(AppRoutes.editProfile);
                   },
                   icon: const Icon(Icons.edit_outlined),
                   label: const Text('Editar Perfil'),

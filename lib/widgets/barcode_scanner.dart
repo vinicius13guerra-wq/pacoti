@@ -135,7 +135,8 @@ class _BarcodePickerSheetState extends State<_BarcodePickerSheet> {
                       color: AppColors.primary),
                 ),
                 title: const Text('Escanear com Câmera'),
-                subtitle: const Text('Leitura automática — aponte para o código'),
+                subtitle:
+                    const Text('Leitura automática — aponte para o código'),
                 onTap: () => Navigator.of(context).pop('__live__'),
               ),
               ListTile(

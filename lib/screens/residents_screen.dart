@@ -1,8 +1,11 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../config/app_theme.dart';
 import '../models/resident.dart';
+import '../models/delivery_proof.dart';
 import '../services/supabase_service.dart';
+import '../services/delivery_service.dart';
 import '../widgets/resident_card.dart';
 import '../widgets/resident_register_popup.dart';
 
@@ -81,6 +84,88 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
     }
   }
 
+  Future<void> _setResidentPin(Resident resident) async {
+    final ctrl = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('PIN de retirada — ${resident.name}'),
+        content: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'PIN de 4 dígitos usado como alternativa de segurança na retirada. '
+                'Compartilhe apenas com o morador (ou configure com ele na portaria).',
+                style: TextStyle(fontSize: 12),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: ctrl,
+                keyboardType: TextInputType.number,
+                obscureText: true,
+                maxLength: 4,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                ],
+                decoration: const InputDecoration(
+                  labelText: 'Novo PIN (4 dígitos)',
+                  prefixIcon: Icon(Icons.lock_outline_rounded),
+                  border: OutlineInputBorder(),
+                  counterText: '',
+                ),
+                validator: (v) =>
+                    (v == null || v.length != 4) ? 'Informe 4 dígitos' : null,
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (formKey.currentState!.validate()) {
+                Navigator.of(ctx).pop(true);
+              }
+            },
+            child: const Text('Salvar PIN'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) {
+      try {
+        await DeliveryService().savePin(resident.id, ctrl.text.trim());
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('PIN salvo com segurança (hash SHA-256).'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      } catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Erro: $e')));
+      }
+    }
+    ctrl.dispose();
+  }
+
+  Future<void> _manageAuthorized(Resident resident) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _AuthorizedSheet(resident: resident),
+    );
+  }
+
   void _editResident(Resident resident) {
     showDialog(
       context: context,
@@ -104,23 +189,23 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Excluir Morador'),
         content: Text(
-              'Deseja excluir "${resident.fullName}"? Esta ação não pode ser desfeita.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(false),
-                child: const Text('Cancelar'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.of(context).pop(true),
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.accentRed,
-                ),
-                child: const Text('Excluir'),
-              ),
-            ],
+          'Deseja excluir "${resident.fullName}"? Esta ação não pode ser desfeita.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancelar'),
           ),
-        );
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.accentRed,
+            ),
+            child: const Text('Excluir'),
+          ),
+        ],
+      ),
+    );
 
     if (confirmed != true) return;
 
@@ -208,7 +293,8 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
                                 FilledButton.icon(
                                   onPressed: _showRegisterResident,
                                   icon: const Icon(Icons.add),
-                                  label: const Text('Cadastrar Primeiro Morador'),
+                                  label:
+                                      const Text('Cadastrar Primeiro Morador'),
                                 ),
                               ],
                             ],
@@ -224,6 +310,8 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
                             resident: resident,
                             onEdit: () => _editResident(resident),
                             onDelete: () => _deleteResident(resident),
+                            onSetPin: () => _setResidentPin(resident),
+                            onAuthorized: () => _manageAuthorized(resident),
                           );
                         },
                       ),
@@ -266,8 +354,8 @@ class _EditResidentDialogState extends State<_EditResidentDialog> {
     _nameController = TextEditingController(text: widget.resident.name);
     _surnameController = TextEditingController(text: widget.resident.surname);
     _blockController = TextEditingController(text: widget.resident.block);
-    _apartmentController = TextEditingController(
-        text: widget.resident.apartment);
+    _apartmentController =
+        TextEditingController(text: widget.resident.apartment);
     // Normalize WhatsApp to always have +55 prefix for Brazil
     final raw = widget.resident.whatsapp ?? '';
     final cleaned = raw.replaceAll(RegExp(r'[^\d]'), '');
@@ -330,7 +418,8 @@ class _EditResidentDialogState extends State<_EditResidentDialog> {
                         controller: _nameController,
                         textCapitalization: TextCapitalization.words,
                         decoration: const InputDecoration(labelText: 'Nome'),
-                        validator: (v) => (v == null || v.isEmpty) ? 'Obrigatório' : null,
+                        validator: (v) =>
+                            (v == null || v.isEmpty) ? 'Obrigatório' : null,
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -338,8 +427,10 @@ class _EditResidentDialogState extends State<_EditResidentDialog> {
                       child: TextFormField(
                         controller: _surnameController,
                         textCapitalization: TextCapitalization.words,
-                        decoration: const InputDecoration(labelText: 'Sobrenome'),
-                        validator: (v) => (v == null || v.isEmpty) ? 'Obrigatório' : null,
+                        decoration:
+                            const InputDecoration(labelText: 'Sobrenome'),
+                        validator: (v) =>
+                            (v == null || v.isEmpty) ? 'Obrigatório' : null,
                       ),
                     ),
                   ],
@@ -351,7 +442,8 @@ class _EditResidentDialogState extends State<_EditResidentDialog> {
                       child: TextFormField(
                         controller: _blockController,
                         decoration: const InputDecoration(labelText: 'Bloco'),
-                        validator: (v) => (v == null || v.isEmpty) ? 'Obrigatório' : null,
+                        validator: (v) =>
+                            (v == null || v.isEmpty) ? 'Obrigatório' : null,
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -359,7 +451,8 @@ class _EditResidentDialogState extends State<_EditResidentDialog> {
                       child: TextFormField(
                         controller: _apartmentController,
                         decoration: const InputDecoration(labelText: 'Apto'),
-                        validator: (v) => (v == null || v.isEmpty) ? 'Obrigatório' : null,
+                        validator: (v) =>
+                            (v == null || v.isEmpty) ? 'Obrigatório' : null,
                       ),
                     ),
                   ],
@@ -367,7 +460,8 @@ class _EditResidentDialogState extends State<_EditResidentDialog> {
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: _whatsappController,
-                  decoration: const InputDecoration(labelText: 'WhatsApp (opcional)'),
+                  decoration:
+                      const InputDecoration(labelText: 'WhatsApp (opcional)'),
                 ),
               ],
             ),
@@ -383,12 +477,202 @@ class _EditResidentDialogState extends State<_EditResidentDialog> {
           onPressed: _isLoading ? null : _save,
           child: _isLoading
               ? const SizedBox(
-                  width: 16, height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                      strokeWidth: 2, color: Colors.white),
                 )
               : const Text('Salvar'),
         ),
       ],
+    );
+  }
+}
+
+/// Gerencia pessoas autorizadas a retirar encomendas em nome do morador.
+class _AuthorizedSheet extends StatefulWidget {
+  final Resident resident;
+  const _AuthorizedSheet({required this.resident});
+
+  @override
+  State<_AuthorizedSheet> createState() => _AuthorizedSheetState();
+}
+
+class _AuthorizedSheetState extends State<_AuthorizedSheet> {
+  final _service = DeliveryService();
+  List<AuthorizedPerson> _people = [];
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final list = await _service.getAuthorizedPeople(widget.resident.id);
+    if (!mounted) return;
+    setState(() {
+      _people = list;
+      _loading = false;
+    });
+  }
+
+  Future<void> _add() async {
+    final nome = TextEditingController();
+    final parentesco = TextEditingController();
+    final telefone = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Autorizar retirada'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: nome,
+              decoration: const InputDecoration(
+                labelText: 'Nome *',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: parentesco,
+              decoration: const InputDecoration(
+                labelText: 'Parentesco (ex.: filho, cônjuge)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: telefone,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(
+                labelText: 'Telefone (opcional)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Autorizar'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true && nome.text.trim().isNotEmpty) {
+      await _service.addAuthorizedPerson(
+        residentId: widget.resident.id,
+        nome: nome.text.trim(),
+        parentesco:
+            parentesco.text.trim().isEmpty ? null : parentesco.text.trim(),
+        telefone: telefone.text.trim().isEmpty ? null : telefone.text.trim(),
+      );
+      _load();
+    }
+    nome.dispose();
+    parentesco.dispose();
+    telefone.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: MediaQuery.of(context).size.height * 0.7,
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      child: Column(
+        children: [
+          const SizedBox(height: 12),
+          Container(
+            width: 40,
+            height: 4,
+            decoration: BoxDecoration(
+              color: Colors.grey.shade400,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Autorizados a retirar — ${widget.resident.fullName}',
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleMedium
+                        ?.copyWith(fontWeight: FontWeight.bold),
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.close),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : _people.isEmpty
+                    ? const Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(24),
+                          child: Text(
+                            'Nenhuma pessoa autorizada cadastrada.\n'
+                            'Use o botão abaixo para autorizar.',
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      )
+                    : ListView.builder(
+                        itemCount: _people.length,
+                        itemBuilder: (ctx, i) {
+                          final p = _people[i];
+                          return ListTile(
+                            leading: const Icon(Icons.verified_user_outlined),
+                            title: Text(p.nome),
+                            subtitle: Text([
+                              if (p.parentesco != null &&
+                                  p.parentesco!.isNotEmpty)
+                                p.parentesco!,
+                              if (p.telefone != null && p.telefone!.isNotEmpty)
+                                p.telefone!,
+                            ].join(' • ')),
+                            trailing: IconButton(
+                              icon: const Icon(Icons.delete_outline),
+                              onPressed: () async {
+                                await _service.removeAuthorizedPerson(p.id);
+                                _load();
+                              },
+                            ),
+                          );
+                        },
+                      ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: FilledButton.icon(
+              onPressed: _add,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(double.infinity, 48),
+              ),
+              icon: const Icon(Icons.person_add_alt_1_outlined),
+              label: const Text('Adicionar autorizado'),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

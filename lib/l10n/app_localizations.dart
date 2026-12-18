@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-class PacotiLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
+class PacotiLocalizationsDelegate
+    extends LocalizationsDelegate<AppLocalizations> {
   const PacotiLocalizationsDelegate();
 
   @override
