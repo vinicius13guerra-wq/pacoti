@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import '../config/app_theme.dart';
 import '../services/barcode_service.dart';
+import 'live_barcode_scanner.dart';
 
 class BarcodeScannerWidget extends StatelessWidget {
   final Function(String) onCodeScanned;
@@ -14,11 +15,16 @@ class BarcodeScannerWidget extends StatelessWidget {
   });
 
   static Future<String?> showPicker(BuildContext context) async {
-    return showModalBottomSheet<String>(
+    final choice = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: Colors.transparent,
       builder: (ctx) => const _BarcodePickerSheet(),
     );
+    if (choice == '__live__') {
+      if (!context.mounted) return null;
+      return LiveBarcodeScannerScreen.show(context);
+    }
+    return choice;
   }
 
   @override
@@ -129,8 +135,8 @@ class _BarcodePickerSheetState extends State<_BarcodePickerSheet> {
                       color: AppColors.primary),
                 ),
                 title: const Text('Escanear com Câmera'),
-                subtitle: const Text('QR Code ou código de barras'),
-                onTap: () => _runScan(_service.scanFromCamera),
+                subtitle: const Text('Leitura automática — aponte para o código'),
+                onTap: () => Navigator.of(context).pop('__live__'),
               ),
               ListTile(
                 leading: Container(

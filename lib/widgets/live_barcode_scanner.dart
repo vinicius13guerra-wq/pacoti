@@ -1,14 +1,25 @@
-import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:camera/camera.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_mlkit_barcode_scanning/google_mlkit_barcode_scanning.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+/// Scanner de câmera AO VIVO: assim que a câmera abre, cada frame é analisado
+/// pelo ML Kit e o primeiro código detectado é devolvido via
+/// `Navigator.pop(code)`. Não é necessário tirar foto.
 class LiveBarcodeScannerScreen extends StatefulWidget {
   const LiveBarcodeScannerScreen({super.key});
+
+  static Future<String?> show(BuildContext context) {
+    return Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (_) => const LiveBarcodeScannerScreen(),
+      ),
+    );
+  }
 
   @override
   State<LiveBarcodeScannerScreen> createState() =>
@@ -16,9 +27,9 @@ class LiveBarcodeScannerScreen extends StatefulWidget {
 }
 
 class _LiveBarcodeScannerScreenState extends State<LiveBarcodeScannerScreen>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   CameraController? _controller;
-  BarcodeScanner _mlScanner = BarcodeScanner(
+  final BarcodeScanner _mlScanner = BarcodeScanner(
     formats: [
       BarcodeFormat.qrCode,
       BarcodeFormat.ean8,
@@ -32,9 +43,15 @@ class _LiveBarcodeScannerScreenState extends State<LiveBarcodeScannerScreen>
       BarcodeFormat.dataMatrix,
     ],
   );
+
+  late final AnimationController _scanLineController = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1600),
+  )..repeat(reverse: true);
+
   bool _isInitialized = false;
-  bool _isScanning = false;
-  String? _lastScannedCode;
+  bool _isProcessing = false;
+  bool _done = false;
   String? _errorMessage;
 
   @override
@@ -47,47 +64,57 @@ class _LiveBarcodeScannerScreenState extends State<LiveBarcodeScannerScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _controller?.dispose();
+    _scanLineController.dispose();
+    _stopScanner();
     _mlScanner.close();
     super.dispose();
   }
 
+  Future<void> _stopScanner() async {
+    final c = _controller;
+    _controller = null;
+    if (c != null) {
+      try {
+        if (c.value.isStreamingImages) {
+          await c.stopImageStream();
+        }
+      } catch (_) {}
+      try {
+        await c.dispose();
+      } catch (_) {}
+    }
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    final controller = _controller;
-    if (controller == null || !controller.value.isInitialized) return;
-
-    if (state == AppLifecycleState.inactive) {
-      controller.dispose();
-    } else if (state == AppLifecycleState.resumed) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused) {
+      _stopScanner();
+    } else if (state == AppLifecycleState.resumed && !_done) {
       _initializeScanner();
     }
   }
 
   Future<void> _initializeScanner() async {
-    if (kIsWeb) {
-      setState(() {
-        _errorMessage =
-            'Escaneamento ao vivo disponível apenas em Android/iOS.';
-      });
+    if (!Platform.isAndroid && !Platform.isIOS) {
+      setState(() => _errorMessage =
+          'Leitura automática disponível apenas em Android/iOS.');
       return;
     }
 
     final hasPermission = await Permission.camera.request();
     if (!hasPermission.isGranted) {
-      setState(() {
-        _errorMessage =
-            'Permissão de câmera negada. Habilite nas configurações.';
-      });
+      if (!mounted) return;
+      setState(() => _errorMessage =
+          'Permissão de câmera negada. Habilite nas configurações do app.');
       return;
     }
 
     try {
       final cameras = await availableCameras();
       if (cameras.isEmpty) {
-        setState(() {
-          _errorMessage = 'Nenhuma câmera disponível.';
-        });
+        if (!mounted) return;
+        setState(() => _errorMessage = 'Nenhuma câmera disponível.');
         return;
       }
 
@@ -96,106 +123,93 @@ class _LiveBarcodeScannerScreenState extends State<LiveBarcodeScannerScreen>
         orElse: () => cameras.first,
       );
 
-      _controller = CameraController(
+      final controller = CameraController(
         backCamera,
         ResolutionPreset.high,
         enableAudio: false,
       );
 
-      await _controller!.initialize();
-      await _controller!.startImageStream(_processCameraImage);
+      await controller.initialize();
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
 
-      if (mounted) {
-        setState(() {
-          _isInitialized = true;
-          _errorMessage = null;
-        });
-      }
+      _controller = controller;
+      await controller.startImageStream(_processCameraImage);
+
+      if (!mounted) return;
+      setState(() {
+        _isInitialized = true;
+        _errorMessage = null;
+      });
     } catch (e) {
-      if (mounted) {
-        setState(() {
-          _errorMessage = 'Erro ao iniciar câmera: $e';
-        });
-      }
+      if (!mounted) return;
+      setState(() => _errorMessage = 'Erro ao iniciar câmera: $e');
     }
   }
 
   Future<void> _processCameraImage(CameraImage image) async {
-    if (_isScanning) return;
-
+    if (_isProcessing || _done) return;
     final controller = _controller;
     if (controller == null) return;
 
+    _isProcessing = true;
     try {
-      final camera = controller.description;
-      final rotation = InputImageRotationValue.fromRawValue(camera.sensorOrientation);
-      if (rotation == null) return;
+      final rotation = InputImageRotationValue.fromRawValue(
+              controller.description.sensorOrientation) ??
+          InputImageRotation.rotation0deg;
 
       final format = InputImageFormatValue.fromRawValue(image.format.raw);
-      if (format == null ||
-          (format != InputImageFormat.nv21 && format != InputImageFormat.yuv_420_888)) {
+      if (format == null) return;
+      if (format != InputImageFormat.nv21 &&
+          format != InputImageFormat.yuv_420_888) {
         return;
       }
+      if (image.planes.isEmpty) return;
 
+      final bytesPerRow = image.planes.first.bytesPerRow;
+      final allBytes = BytesBuilder(copy: false);
+      for (final plane in image.planes) {
+        allBytes.add(plane.bytes);
+      }
       final inputImage = InputImage.fromBytes(
-        bytes: _concatenatePlanes(image.planes),
+        bytes: allBytes.takeBytes(),
         metadata: InputImageMetadata(
           size: Size(image.width.toDouble(), image.height.toDouble()),
           rotation: rotation,
           format: format,
-          bytesPerRow: image.planes[0].bytesPerRow,
+          bytesPerRow: bytesPerRow,
         ),
       );
 
       final barcodes = await _mlScanner.processImage(inputImage);
-
-      if (barcodes.isEmpty) return;
-
       for (final barcode in barcodes) {
-        final rawValue = barcode.rawValue;
-        if (rawValue == null || rawValue.isEmpty) continue;
-
-        if (_lastScannedCode == rawValue) continue;
-
-        setState(() {
-          _isScanning = true;
-          _lastScannedCode = rawValue;
-        });
-
-        if (mounted) {
-          await _provideHapticFeedback();
-          Navigator.of(context).pop(rawValue);
+        final raw = barcode.rawValue?.trim();
+        if (raw != null && raw.isNotEmpty) {
+          _done = true;
+          try {
+            await HapticFeedback.mediumImpact();
+          } catch (_) {}
+          await _stopScanner();
+          if (mounted) {
+            Navigator.of(context).pop(raw);
+          }
+          return;
         }
-        break;
       }
     } catch (_) {
-      // silently ignore processing errors
+      // frame não reconhecido / erro transitório: ignora e tenta o próximo
+    } finally {
+      _isProcessing = false;
     }
-  }
-
-  Uint8List _concatenatePlanes(List<Plane> planes) {
-    final allBytes = WriteBuffer();
-    for (final plane in planes) {
-      allBytes.putUint8List(plane.bytes);
-    }
-    return allBytes.done().buffer.asUint8List();
-  }
-
-  Future<void> _provideHapticFeedback() async {
-    try {
-      if (mounted && !kIsWeb && Platform.isAndroid) {
-        // haptic on success is optional; keep it simple
-      }
-    } catch (_) {}
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
-      body: SafeArea(
-        child: _buildBody(context),
-      ),
+      body: SafeArea(child: _buildBody(context)),
     );
   }
 
@@ -207,12 +221,13 @@ class _LiveBarcodeScannerScreenState extends State<LiveBarcodeScannerScreen>
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.error_outline_rounded, size: 64, color: Colors.redAccent),
+              const Icon(Icons.no_photography_outlined,
+                  size: 64, color: Colors.redAccent),
               const SizedBox(height: 24),
               Text(
                 _errorMessage!,
-                style: const TextStyle(color: Colors.white, fontSize: 16),
                 textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white, fontSize: 16),
               ),
               const SizedBox(height: 24),
               FilledButton.icon(
@@ -226,355 +241,191 @@ class _LiveBarcodeScannerScreenState extends State<LiveBarcodeScannerScreen>
       );
     }
 
-    if (!_isInitialized || _controller == null) {
+    final controller = _controller;
+    if (!_isInitialized || controller == null) {
       return const Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             CircularProgressIndicator(color: Colors.white),
             SizedBox(height: 24),
-            Text(
-              'Iniciando câmera...',
-              style: TextStyle(color: Colors.white70, fontSize: 16),
-            ),
+            Text('Abrindo câmera...',
+                style: TextStyle(color: Colors.white70, fontSize: 16)),
           ],
         ),
       );
     }
 
+    final side = MediaQuery.of(context).size.width * 0.72;
+
     return Stack(
       fit: StackFit.expand,
       children: [
-        // Camera preview
         Center(
           child: AspectRatio(
-            aspectRatio: _controller!.value.aspectRatio,
-            child: CameraPreview(_controller!),
+            aspectRatio: controller.value.aspectRatio,
+            child: CameraPreview(controller),
           ),
         ),
-
-        // Scanning overlay
-        _buildScanOverlay(),
-
-        // Top bar
-        _buildTopBar(context),
-
-        // Bottom hints
-        _buildBottomHints(context),
-
-        // Scanning indicator
-        if (_isScanning)
-          Positioned(
-            bottom: 120,
-            left: 0,
-            right: 0,
-            child: Center(
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                decoration: BoxDecoration(
-                  color: Colors.green.withValues(alpha: 0.9),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: const [
-                    Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
-                    SizedBox(width: 8),
-                    Text(
-                      'Código detectado!',
-                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
-                    ),
-                  ],
-                ),
+        IgnorePointer(
+          child: CustomPaint(painter: _ScanOverlayPainter()),
+        ),
+        IgnorePointer(
+          child: Center(
+            child: SizedBox(
+              width: side,
+              height: side,
+              child: AnimatedBuilder(
+                animation: _scanLineController,
+                builder: (context, child) {
+                  return Stack(
+                    children: [
+                      Positioned(
+                        top: 8 + _scanLineController.value * (side - 18),
+                        left: 8,
+                        right: 8,
+                        child: Container(
+                          height: 2,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF00E676),
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(0xFF00E676)
+                                    .withValues(alpha: 0.6),
+                                blurRadius: 8,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
           ),
+        ),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Colors.black.withValues(alpha: 0.7),
+                  Colors.transparent
+                ],
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+              child: Row(
+                children: [
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close_rounded, color: Colors.white),
+                    tooltip: 'Fechar',
+                  ),
+                  const SizedBox(width: 8),
+                  const Expanded(
+                    child: Text(
+                      'Escanear Código',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          bottom: 0,
+          left: 0,
+          right: 0,
+          child: Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.bottomCenter,
+                end: Alignment.topCenter,
+                colors: [
+                  Colors.black.withValues(alpha: 0.7),
+                  Colors.transparent
+                ],
+              ),
+            ),
+            child: const Padding(
+              padding: EdgeInsets.fromLTRB(24, 16, 24, 32),
+              child: Column(
+                children: [
+                  Text(
+                    'Aponte a câmera para o código',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  SizedBox(height: 8),
+                  Text(
+                    'A leitura é automática — não precisa tirar foto',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.white60, fontSize: 13),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ],
     );
   }
-
-  Widget _buildScanOverlay() {
-    return IgnorePointer(
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          // Darkened corners
-          CustomPaint(
-            painter: _ScanOverlayPainter(),
-            size: Size.infinite,
-          ),
-          // Scanning line animation
-          Center(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final scanWidth = constraints.maxWidth * 0.7;
-                final scanHeight = constraints.maxWidth * 0.7;
-                return Container(
-                  width: scanWidth,
-                  height: scanHeight,
-                  decoration: BoxDecoration(
-                    border: Border.all(color: Colors.white.withValues(alpha: 0.5), width: 2),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: AnimatedBuilder(
-                    animation: _scanLineController,
-                    builder: (context, child) {
-                      final value = _scanLineController.value;
-                      final scanAreaSize = scanHeight - 40;
-                      final yOffset = 20 + value * scanAreaSize;
-                      return Stack(
-                        children: [
-                          Positioned(
-                            top: yOffset,
-                            left: 0,
-                            right: 0,
-                            child: Container(
-                              height: 2,
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  colors: [
-                                    Colors.transparent,
-                                    Colors.greenAccent,
-                                    Colors.transparent,
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                          // Corner brackets
-                          ..._cornerDecorations(),
-                        ],
-                      );
-                    },
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  List<Widget> _cornerDecorations() {
-    // This is handled by the painter for cleaner code
-    return [];
-  }
-
-  Widget _buildTopBar(BuildContext context) {
-    return Positioned(
-      top: 0,
-      left: 0,
-      right: 0,
-      child: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Colors.black.withValues(alpha: 0.7), Colors.transparent],
-          ),
-        ),
-        child: SafeArea(
-          bottom: false,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Row(
-              children: [
-                IconButton.filled(
-                  onPressed: () => Navigator.of(context).pop(),
-                  style: IconButton.filledWith(size: 36).style,
-                  icon: const Icon(Icons.close_rounded, size: 22),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Text(
-                    'Escanear Código',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w600,
-                        ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildBottomHints(BuildContext context) {
-    return Positioned(
-      bottom: 0,
-      left: 0,
-      right: 0,
-      child: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.bottomCenter,
-            end: Alignment.topCenter,
-            colors: [Colors.black.withValues(alpha: 0.7), Colors.transparent],
-          ),
-        ),
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
-            child: Column(
-              children: [
-                Text(
-                  'Posicione o código dentro da área',
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.9),
-                    fontSize: 15,
-                    fontWeight: FontWeight.w500,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'QR Code ou código de barras',
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.6),
-                    fontSize: 13,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  // Scan line animation controller
-  late final _AnimationController _scanLineController = _AnimationController._();
-
-  @override
-  void didUpdateWidget(covariant LiveBarcodeScannerScreen oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    _scanLineController._start();
-  }
-
-  @override
-  void deactivate() {
-    _scanLineController._stop();
-    super.deactivate();
-  }
-}
-
-class _AnimationController {
-  double _value = 0;
-  double _direction = 1;
-  Timer? _timer;
-
-  _AnimationController._() {
-    _start();
-  }
-
-  void _start() {
-    _timer?.cancel();
-    _timer = Timer.periodic(const Duration(milliseconds: 50), (_) {
-      _value += 0.02 * _direction;
-      if (_value >= 1) {
-        _value = 1;
-        _direction = -1;
-      } else if (_value <= 0) {
-        _value = 0;
-        _direction = 1;
-      }
-    });
-  }
-
-  void _stop() {
-    _timer?.cancel();
-    _timer = null;
-  }
-
-  double get value => _value;
 }
 
 class _ScanOverlayPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = Colors.black.withValues(alpha: 0.6)
-      ..style = PaintingStyle.fill;
-
-    final scanAreaSize = size.width * 0.7;
-    final scanAreaHeight = scanAreaSize;
-    final left = (size.width - scanAreaSize) / 2;
-    final top = (size.height - scanAreaHeight) / 2;
-    const cornerLength = 24.0;
-    const cornerWidth = 4.0;
-
-    // Top dark area
-    canvas.drawRect(
-      Rect.fromLTWH(0, 0, size.width, top),
-      paint,
+    final side = size.width * 0.72;
+    final rect = Rect.fromCenter(
+      center: Offset(size.width / 2, size.height / 2),
+      width: side,
+      height: side,
     );
 
-    // Bottom dark area
-    canvas.drawRect(
-      Rect.fromLTWH(0, top + scanAreaHeight, size.width, size.height - top - scanAreaHeight),
-      paint,
+    final overlay = Path()
+      ..addRect(Offset.zero & size)
+      ..addRect(rect)
+      ..fillType = PathFillType.evenOdd;
+    canvas.drawPath(
+      overlay,
+      Paint()..color = Colors.black.withValues(alpha: 0.55),
     );
 
-    // Left dark area
-    canvas.drawRect(
-      Rect.fromLTWH(0, top, left, scanAreaHeight),
-      paint,
-    );
-
-    // Right dark area
-    canvas.drawRect(
-      Rect.fromLTWH(left + scanAreaSize, top, size.width - left - scanAreaSize, scanAreaHeight),
-      paint,
-    );
-
-    // Corner brackets (white)
-    final cornerPaint = Paint()
+    final border = Paint()
       ..color = Colors.white
       ..style = PaintingStyle.stroke
-      ..strokeWidth = cornerWidth
+      ..strokeWidth = 3
       ..strokeCap = StrokeCap.round;
 
-    // Top-left
-    canvas.drawLine(Offset(left, top + cornerLength), Offset(left, top), cornerPaint);
-    canvas.drawLine(Offset(left, top), Offset(left + cornerLength, top), cornerPaint);
-
-    // Top-right
-    canvas.drawLine(
-        Offset(left + scanAreaSize - cornerLength, top),
-        Offset(left + scanAreaSize, top),
-        cornerPaint);
-    canvas.drawLine(
-        Offset(left + scanAreaSize, top),
-        Offset(left + scanAreaSize, top + cornerLength),
-        cornerPaint);
-
-    // Bottom-left
-    canvas.drawLine(
-        Offset(left, top + scanAreaHeight - cornerLength),
-        Offset(left, top + scanAreaHeight),
-        cornerPaint);
-    canvas.drawLine(
-        Offset(left, top + scanAreaHeight),
-        Offset(left + cornerLength, top + scanAreaHeight),
-        cornerPaint);
-
-    // Bottom-right
-    canvas.drawLine(
-        Offset(left + scanAreaSize - cornerLength, top + scanAreaHeight),
-        Offset(left + scanAreaSize, top + scanAreaHeight),
-        cornerPaint);
-    canvas.drawLine(
-        Offset(left + scanAreaSize, top + scanAreaHeight - cornerLength),
-        Offset(left + scanAreaSize, top + scanAreaHeight),
-        cornerPaint);
+    const corner = 28.0;
+    final l = rect.left, t = rect.top, r = rect.right, b = rect.bottom;
+    canvas.drawLine(Offset(l, t + corner), Offset(l, t), border);
+    canvas.drawLine(Offset(l, t), Offset(l + corner, t), border);
+    canvas.drawLine(Offset(r - corner, t), Offset(r, t), border);
+    canvas.drawLine(Offset(r, t), Offset(r, t + corner), border);
+    canvas.drawLine(Offset(l, b - corner), Offset(l, b), border);
+    canvas.drawLine(Offset(l, b), Offset(l + corner, b), border);
+    canvas.drawLine(Offset(r - corner, b), Offset(r, b), border);
+    canvas.drawLine(Offset(r, b), Offset(r, b - corner), border);
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

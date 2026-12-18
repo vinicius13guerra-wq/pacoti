@@ -1,10 +1,29 @@
 import 'resident.dart';
 
+/// Parse tolerante: aceita null, string vazia ou valores parciais
+/// (registros antigos no banco podem ter campos nulos).
+DateTime? _parseDate(dynamic v) {
+  if (v == null) return null;
+  final s = v.toString().trim();
+  if (s.isEmpty) return null;
+  return DateTime.tryParse(s);
+}
+
+DateTime _parseDateFallback(dynamic v, DateTime fallback) {
+  return _parseDate(v) ?? fallback;
+}
+
+String? _str(dynamic v) {
+  if (v == null) return null;
+  final s = v.toString();
+  return s.isEmpty ? null : s;
+}
+
 class Package {
   final String id;
-  final String residentId;           // morador_id
+  final String? residentId;          // morador_id (nullable: registros antigos)
   final String? packageCode;         // codigo_encomenda
-  final String deliveryTypeId;       // tipo_entrega_id (UUID)
+  final String? deliveryTypeId;      // tipo_entrega_id (UUID)
   final String deliveryTypeName;     // nome do tipo (desnormalizado para exibicao)
   final String? customDeliveryType;  // tipo_entrega_outro
   final String? photoUrl;            // foto_url
@@ -21,9 +40,9 @@ class Package {
 
   Package({
     required this.id,
-    required this.residentId,
+    this.residentId,
     this.packageCode,
-    required this.deliveryTypeId,
+    this.deliveryTypeId,
     required this.deliveryTypeName,
     this.customDeliveryType,
     this.photoUrl,
@@ -44,28 +63,25 @@ class Package {
       typeName = json['tipo_entrega']['nome'] as String? ?? '';
     }
 
+    final now = DateTime.now();
     return Package(
-      id: json['id'] as String,
-      residentId: json['morador_id'] as String,
-      packageCode: json['codigo_encomenda'] as String?,
-      deliveryTypeId: json['tipo_entrega_id'] as String,
+      id: (json['id'] ?? '').toString(),
+      residentId: _str(json['morador_id']),
+      packageCode: _str(json['codigo_encomenda']),
+      deliveryTypeId: _str(json['tipo_entrega_id']),
       deliveryTypeName: typeName,
-      customDeliveryType: json['tipo_entrega_outro'] as String?,
-      photoUrl: json['foto_url'] as String?,
-      status: json['status'] as String,
-      receivedAt: DateTime.parse(json['data_recebimento'] as String),
-      deliveredAt: json['data_entrega'] != null
-          ? DateTime.parse(json['data_entrega'] as String)
+      customDeliveryType: _str(json['tipo_entrega_outro']),
+      photoUrl: _str(json['foto_url']),
+      status: _str(json['status']) ?? 'recebido',
+      receivedAt: _parseDateFallback(json['data_recebimento'], now),
+      deliveredAt: _parseDate(json['data_entrega']),
+      notes: _str(json['observacoes']),
+      createdAt: _parseDateFallback(json['created_at'], now),
+      updatedAt: _parseDateFallback(json['updated_at'], now),
+      resident: json['morador'] is Map<String, dynamic>
+          ? Resident.fromJson(json['morador'] as Map<String, dynamic>)
           : null,
-      notes: json['observacoes'] as String?,
-      createdAt: DateTime.parse(json['created_at'] as String),
-      updatedAt: DateTime.parse(json['updated_at'] as String),
-      resident: json['morador'] != null
-          ? Resident.fromJson(json['morador'])
-          : null,
-      lastNotifiedAt: json['last_notified_at'] != null
-          ? DateTime.parse(json['last_notified_at'] as String)
-          : null,
+      lastNotifiedAt: _parseDate(json['last_notified_at']),
     );
   }
 

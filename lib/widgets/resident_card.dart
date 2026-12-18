@@ -70,9 +70,13 @@ class ResidentCard extends StatelessWidget {
                         Icon(Icons.apartment_outlined, size: 14,
                             color: Colors.grey.shade600),
                         const SizedBox(width: 4),
-                        Text(
-                          'Bloco ${resident.block}, Apto ${resident.apartment}',
-                          style: Theme.of(context).textTheme.bodyMedium,
+                        Expanded(
+                          child: Text(
+                            'Bloco ${resident.block}, Apto ${resident.apartment}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          ),
                         ),
                       ],
                     ),
@@ -82,18 +86,25 @@ class ResidentCard extends StatelessWidget {
                         Icon(Icons.chat_outlined, size: 14,
                             color: Colors.grey.shade600),
                         const SizedBox(width: 4),
-                        if (resident.whatsapp != null && resident.whatsapp!.isNotEmpty)
-                          Text(
-                            resident.whatsapp!,
+                        Expanded(
+                          child: Text(
+                            resident.whatsapp ?? 'Sem WhatsApp',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
+                        ),
                       ],
                     ),
                   ],
                 ),
               ),
-              if (onEdit != null || onDelete != null)
+              if (onEdit != null || onDelete != null) ...[
+                const SizedBox(width: 4),
                 PopupMenuButton<String>(
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(minWidth: 32),
+                  iconSize: 22,
                   onSelected: (value) {
                     if (value == 'edit' && onEdit != null) onEdit!();
                     if (value == 'delete' && onDelete != null) onDelete!();
@@ -111,13 +122,13 @@ class ResidentCard extends StatelessWidget {
                         ),
                       ),
                     if (onDelete != null)
-                      PopupMenuItem(
+                      const PopupMenuItem(
                         value: 'delete',
                         child: Row(
                           children: [
-                            Icon(Icons.delete_outline, size: 20,
-                                color: AppColors.accentRed),
-                            const SizedBox(width: 12),
+                            Icon(Icons.delete_outline,
+                                size: 20, color: AppColors.accentRed),
+                            SizedBox(width: 12),
                             Text('Excluir',
                                 style: TextStyle(color: AppColors.accentRed)),
                           ],
@@ -125,6 +136,7 @@ class ResidentCard extends StatelessWidget {
                       ),
                   ],
                 ),
+              ],
             ],
           ),
         ),

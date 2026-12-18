@@ -24,15 +24,16 @@ class Resident {
   String get displayName => '$name $surname - Bloco $block, Apto $apartment';
 
   factory Resident.fromJson(Map<String, dynamic> json) {
+    final now = DateTime.now();
     return Resident(
-      id: json['id'] as String,
-      name: json['nome'] as String,
-      surname: json['sobrenome'] as String,
-      whatsapp: json['whatsapp'] as String?,
-      block: json['bloco'] as String,
-      apartment: json['apartamento'] as String,
-      createdAt: DateTime.parse(json['created_at'] as String),
-      updatedAt: DateTime.parse(json['updated_at'] as String),
+      id: (json['id'] ?? '').toString(),
+      name: (json['nome'] ?? '').toString(),
+      surname: (json['sobrenome'] ?? '').toString(),
+      whatsapp: json['whatsapp']?.toString(),
+      block: (json['bloco'] ?? '').toString(),
+      apartment: (json['apartamento'] ?? '').toString(),
+      createdAt: DateTime.tryParse((json['created_at'] ?? '').toString()) ?? now,
+      updatedAt: DateTime.tryParse((json['updated_at'] ?? '').toString()) ?? now,
     );
   }
 

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../constants/app_version.dart';
 import '../config/app_theme.dart';
 import '../services/auth_service.dart';
 import '../screens/splash_screen.dart';
@@ -225,7 +226,7 @@ class _MainScreenState extends State<MainScreen> {
             ),
             ListTile(
               enabled: false,
-              title: const Text('Versão 1.0.4+5', style: TextStyle(color: Colors.grey, fontSize: 12)),
+              title: Text('Versão $appVersion', style: const TextStyle(color: Colors.grey, fontSize: 12)),
             ),
 
           ],
