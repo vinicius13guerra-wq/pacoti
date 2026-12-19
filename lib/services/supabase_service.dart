@@ -9,6 +9,18 @@ import '../models/package.dart';
 import '../models/user_profile.dart';
 import '../models/delivery_type.dart';
 
+/// Normaliza texto para busca: minúsculas e sem acento, para
+/// "João" ser achado por "joao" e vice-versa.
+String _normalize(dynamic value) {
+  const accents = 'áàâãäéèêëíìîïóòôõöúùûüçñÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇÑ';
+  const plain = 'aaaaaeeeeiiiiooooouuuucnAAAAAEEEEIIIIOOOOOUUUUCN';
+  var s = value.toString().toLowerCase();
+  for (var i = 0; i < accents.length; i++) {
+    s = s.replaceAll(accents[i], plain[i]);
+  }
+  return s;
+}
+
 class SupabaseService {
   static final SupabaseService _instance = SupabaseService._internal();
   factory SupabaseService() => _instance;
@@ -160,17 +172,25 @@ class SupabaseService {
 
     List<dynamic> results = response;
     if (searchQuery != null && searchQuery.isNotEmpty) {
-      final lower = searchQuery.toLowerCase();
+      // "lucas guerra": cada palavra precisa aparecer em algum lugar
+      // do nome completo, bloco, apartamento ou whatsapp. Antes a busca
+      // exigia que a frase inteira estivesse dentro de um único campo
+      // (nome OU sobrenome), então nome + sobrenome nunca achava nada.
+      final words = _normalize(searchQuery)
+          .split(RegExp(r'\s+'))
+          .where((w) => w.isNotEmpty)
+          .toList();
       results = results.where((json) {
-        final nome = (json['nome'] ?? '').toString().toLowerCase();
-        final sobrenome = (json['sobrenome'] ?? '').toString().toLowerCase();
-        final bloco = (json['bloco'] ?? '').toString().toLowerCase();
-        final apartamento =
-            (json['apartamento'] ?? '').toString().toLowerCase();
-        return nome.contains(lower) ||
-            sobrenome.contains(lower) ||
-            bloco.contains(lower) ||
-            apartamento.contains(lower);
+        final fullName = _normalize(
+            '${json['nome'] ?? ''} ${json['sobrenome'] ?? ''}');
+        final bloco = _normalize(json['bloco'] ?? '');
+        final apartamento = _normalize(json['apartamento'] ?? '');
+        final whatsapp = _normalize(json['whatsapp'] ?? '');
+        return words.every((w) =>
+            fullName.contains(w) ||
+            bloco.contains(w) ||
+            apartamento.contains(w) ||
+            whatsapp.contains(w));
       }).toList();
     }
 

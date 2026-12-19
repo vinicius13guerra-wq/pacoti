@@ -35,6 +35,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
   bool _isLoading = false;
   bool _isSearching = false;
   Timer? _searchDebounce;
+  int _searchToken = 0;
   String? _errorMessage;
 
   @override
@@ -629,6 +630,10 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
   }
 
   Future<void> _performSearch(String query) async {
+    // Ignora respostas de buscas antigas: sem isso, uma busca lenta
+    // por "lucas" podia chegar depois da busca por "lucas guerra" e
+    // apagar o resultado certo (o morador piscava e sumia na tela).
+    final token = ++_searchToken;
     setState(() {
       _isSearching = true;
       _errorMessage = null;
@@ -637,7 +642,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
       final supabase = SupabaseService();
       final residents = await supabase.searchResidents(query);
 
-      if (!mounted) return;
+      if (!mounted || token != _searchToken) return;
       setState(() {
         _searchResults = residents;
         _isSearching = false;
@@ -646,7 +651,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
         }
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || token != _searchToken) return;
       setState(() {
         _errorMessage = 'Erro na busca';
         _isSearching = false;
