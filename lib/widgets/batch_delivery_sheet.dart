@@ -176,6 +176,7 @@ class _BatchDeliverySheetState extends State<BatchDeliverySheet> {
                         _BatchResult(package: pkg, delivered: false),
                   );
                   final showResult = _results != null;
+                  final delivered = result?.delivered ?? false;
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 12),
                     child: Column(
@@ -199,11 +200,11 @@ class _BatchDeliverySheetState extends State<BatchDeliverySheet> {
                             if (showResult) ...[
                               const SizedBox(width: 8),
                               Icon(
-                                result.delivered
+                                delivered
                                     ? Icons.check_circle_rounded
                                     : Icons.error_outline_rounded,
                                 size: 20,
-                                color: result.delivered
+                                color: delivered
                                     ? Colors.green
                                     : AppColors.accentRed,
                               ),
@@ -225,8 +226,8 @@ class _BatchDeliverySheetState extends State<BatchDeliverySheet> {
                             labelText: 'Código de retirada',
                             hintText: 'Código de 6 dígitos',
                             prefixIcon: const Icon(Icons.key_outlined),
-                            errorText: showResult && !result.delivered
-                                ? result.reason
+                            errorText: showResult && !delivered
+                                ? result?.reason
                                 : null,
                           ),
                         ),
