@@ -52,6 +52,14 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
       setState(() {
         _codeController.text = code;
       });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Código lido: $code'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
     }
   }
 

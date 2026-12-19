@@ -1,7 +1,7 @@
 name: pacoti
 description: Sistema de gerenciamento de encomendas para condominio.
 publish_to: 'none'
-version: 1.0.6+7
+version: 1.0.7+8
 
 environment:
   sdk: ^3.6.0
@@ -37,9 +37,9 @@ dependencies:
 
   # Barcode scanning
   google_mlkit_barcode_scanning: ^0.11.0
+  mobile_scanner: ^7.5.1
   permission_handler: ^11.3.0
   image_picker: ^1.1.2
-  camera: ^0.11.1
 
   # Images
   cached_network_image: ^3.3.0
