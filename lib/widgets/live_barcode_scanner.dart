@@ -133,7 +133,7 @@ class _LiveBarcodeScannerScreenState extends State<LiveBarcodeScannerScreen>
             MobileScanner(
               controller: _controller,
               onDetect: _onDetect,
-              errorBuilder: (context, error, child) {
+              errorBuilder: (context, error) {
                 final isPermission =
                     error.errorCode == MobileScannerErrorCode
                         .permissionDenied;
