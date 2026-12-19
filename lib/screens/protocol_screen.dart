@@ -286,16 +286,68 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
     }
     if (!mounted) return;
     final n = codes.length;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(n == 1
-            ? 'Encomenda registrada com sucesso!'
-            : '$n encomendas registradas com sucesso!'),
-        backgroundColor: Colors.green,
+    final resident = _selectedResident!;
+    // Pergunta antes de sair da tela: bipar outra encomenda para o
+    // mesmo morador, ou ir para a tela de entregas. Antes, o app ia
+    // direto para entregas e era preciso voltar ao Protocolo para
+    // registrar a próxima.
+    final again = await _showRegisteredDialog(n, resident);
+    if (!mounted) return;
+    if (again == true) {
+      _resetForNextPackage();
+      await _scanBarcode(0);
+    } else {
+      _resetForm();
+      widget.onPackageCreated?.call();
+    }
+  }
+
+  /// Diálogo pós-registro: bipar outra encomenda para o mesmo morador
+  /// (continua no Protocolo) ou ver as entregas (comportamento antigo).
+  Future<bool?> _showRegisteredDialog(int count, Resident resident) {
+    return showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: Text(count == 1
+            ? 'Encomenda registrada!'
+            : '$count encomendas registradas!'),
+        content: Text(count == 1
+            ? 'Encomenda de ${resident.fullName} registrada com sucesso. Deseja bipar outra encomenda para o mesmo morador?'
+            : '$count encomendas de ${resident.fullName} registradas com sucesso. Deseja bipar outra encomenda para o mesmo morador?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Ver entregas'),
+          ),
+          FilledButton.icon(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            icon: const Icon(Icons.qr_code_scanner, size: 18),
+            label: const Text('Bipar outra encomenda'),
+          ),
+        ],
       ),
     );
-    _resetForm();
-    widget.onPackageCreated?.call();
+  }
+
+  /// Prepara o formulário para a próxima encomenda do mesmo morador:
+  /// limpa os códigos e o tipo de entrega, mantém morador e
+  /// destinatário.
+  void _resetForNextPackage() {
+    for (final c in _codeControllers) {
+      c.dispose();
+    }
+    _codeControllers.clear();
+    _codeControllers.add(TextEditingController());
+    _customDeliveryTypeController.clear();
+    setState(() {
+      _selectedDeliveryTypeId = '';
+      _selectedDeliveryTypeName = '';
+      _showCustomInput = false;
+      _customDeliveryTypeName = '';
+      _isLoading = false;
+      _errorMessage = null;
+    });
   }
 
   void _resetForm() {
