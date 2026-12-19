@@ -23,14 +23,17 @@ class AuthService {
 
   bool get isAuthenticated => _auth.currentUser != null;
 
-  // Google Sign-In
-  Future<void> signInWithGoogle() async {
+  // Google Sign-In. Devolve true só quando o login realmente
+  // aconteceu; false quando o usuário cancela (volta na escolha da
+  // conta). Antes devolvia void e o cancelamento era silencioso, então
+  // a tela de login navegava para /home mesmo sem ninguém logado.
+  Future<bool> signInWithGoogle() async {
     _setLoading(true);
     try {
       final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
       if (googleUser == null) {
         _setLoading(false);
-        return;
+        return false;
       }
 
       final GoogleSignInAuthentication googleAuth =
@@ -42,6 +45,7 @@ class AuthService {
       );
 
       await _auth.signInWithCredential(credential);
+      return _auth.currentUser != null;
     } on FirebaseAuthException catch (e) {
       switch (e.code) {
         case 'account-exists-with-different-credential':
@@ -60,8 +64,10 @@ class AuthService {
     }
   }
 
-  // Apple Sign-In
-  Future<void> signInWithApple() async {
+  // Apple Sign-In. Mesmo contrato do Google: true só com login real.
+  // Mantido mesmo com o botão escondido na tela de login, para
+  // habilitar futuramente.
+  Future<bool> signInWithApple() async {
     _setLoading(true);
     try {
       // Check if Apple Sign-In is available on this platform
@@ -85,6 +91,7 @@ class AuthService {
       );
 
       await _auth.signInWithCredential(oauthCredential);
+      return _auth.currentUser != null;
     } on FirebaseAuthException catch (e) {
       switch (e.code) {
         case 'account-exists-with-different-credential':

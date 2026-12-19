@@ -147,7 +147,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
       final settings = await supabase.getWhatsAppSettings();
       final portariaPhone = settings['whatsapp_portaria'] ?? '';
       final messageTemplate = settings['whatsapp_mensagem'] ??
-          'Olá {nome}, sua encomenda ({codigo}) chegou na portaria!';
+          'Olá {nome}, sua encomenda ({codigo}) chegou na portaria! Código de retirada: {codigo_retirada}';
 
       if (portariaPhone.isEmpty) {
         if (!mounted) return;
@@ -175,7 +175,15 @@ class _TrackingScreenState extends State<TrackingScreen> {
             .replaceAll('sua encomenda', 'suas encomendas')
             .replaceAll('Sua encomenda', 'Suas encomendas')
             .replaceAll('chegou na portaria', 'chegaram na portaria')
-            .replaceAll('uma encomenda', 'encomendas');
+            .replaceAll('uma encomenda', 'encomendas')
+            .replaceAll('Código de retirada', 'Códigos de retirada');
+      }
+      // Garante que o código de retirada sempre vai na mensagem, mesmo
+      // que a mensagem salva em Ajustes seja a antiga, sem o
+      // placeholder {codigo_retirada}.
+      if (!messageTemplate.contains('{codigo_retirada}')) {
+        message +=
+            '\nCódigo${packages.length > 1 ? 's' : ''} de retirada: ${pickupCodes.join(', ')}';
       }
 
       final rawPhone = resident.whatsapp?.trim() ?? '';

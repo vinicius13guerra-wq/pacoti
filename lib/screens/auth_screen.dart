@@ -16,6 +16,12 @@ class _AuthScreenState extends State<AuthScreen>
   bool _isLoading = false;
   String? _errorMessage;
 
+  /// Login com Apple desligado por enquanto: o botão some da tela, mas
+  /// o método `AuthService.signInWithApple` e o `_signInWithApple`
+  /// abaixo continuam no código para habilitar futuramente — basta
+  /// trocar esta flag para true.
+  static const bool _appleSignInEnabled = false;
+
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
 
@@ -224,22 +230,25 @@ class _AuthScreenState extends State<AuthScreen>
                   ),
                 ),
 
-                // Apple Sign-In button
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  onPressed: _isLoading ? null : _signInWithApple,
-                  icon: const Icon(
-                    Icons.apple,
-                    size: 28,
+                // Apple Sign-In button (desligado por enquanto — ver
+                // _appleSignInEnabled no topo da classe).
+                if (_appleSignInEnabled) ...[
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: _isLoading ? null : _signInWithApple,
+                    icon: const Icon(
+                      Icons.apple,
+                      size: 28,
+                    ),
+                    label: Text(
+                      _isLoading ? 'Entrando...' : 'Entrar com Apple',
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(double.infinity, 52),
+                      side: BorderSide(color: Colors.grey.shade300),
+                    ),
                   ),
-                  label: Text(
-                    _isLoading ? 'Entrando...' : 'Entrar com Apple',
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(double.infinity, 52),
-                    side: BorderSide(color: Colors.grey.shade300),
-                  ),
-                ),
+                ],
                 const SizedBox(height: 24),
 
                 // Privacy policy
@@ -323,7 +332,8 @@ class _AuthScreenState extends State<AuthScreen>
       final authService = AuthService();
       await authService.signInWithEmail(email, password);
 
-      if (mounted) {
+      // Só entra se o login realmente aconteceu.
+      if (mounted && authService.currentUser != null) {
         Navigator.of(context).pushReplacementNamed('/home');
       }
     } on Exception catch (e) {
@@ -358,7 +368,8 @@ class _AuthScreenState extends State<AuthScreen>
       final authService = AuthService();
       await authService.signUpWithEmail(email, password);
 
-      if (mounted) {
+      // Só entra se o cadastro/login realmente aconteceu.
+      if (mounted && authService.currentUser != null) {
         Navigator.of(context).pushReplacementNamed('/home');
       }
     } on Exception catch (e) {
@@ -378,9 +389,11 @@ class _AuthScreenState extends State<AuthScreen>
 
     try {
       final authService = AuthService();
-      await authService.signInWithGoogle();
+      final signedIn = await authService.signInWithGoogle();
 
-      if (mounted) {
+      // Cancelou na escolha da conta? Fica na tela de login, sem
+      // entrar no app. Antes navegava para /home mesmo sem login.
+      if (mounted && signedIn && authService.currentUser != null) {
         Navigator.of(context).pushReplacementNamed('/home');
       }
     } on Exception catch (e) {
@@ -404,9 +417,9 @@ class _AuthScreenState extends State<AuthScreen>
 
     try {
       final authService = AuthService();
-      await authService.signInWithApple();
+      final signedIn = await authService.signInWithApple();
 
-      if (mounted) {
+      if (mounted && signedIn && authService.currentUser != null) {
         Navigator.of(context).pushReplacementNamed('/home');
       }
     } on Exception catch (e) {

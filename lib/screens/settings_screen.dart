@@ -1,11 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../config/app_theme.dart';
+import '../constants/app_version.dart';
 import '../services/auth_service.dart';
 import '../config/routes.dart';
 
-class SettingsScreen extends StatelessWidget {
+class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
+
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  late final Future<String> _versionFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _versionFuture = getAppVersion();
+  }
 
   Future<void> _logout(BuildContext context) async {
     final confirmed = await showDialog<bool>(
@@ -134,7 +148,11 @@ class SettingsScreen extends StatelessWidget {
           ListTile(
             leading: const Icon(Icons.info_outline),
             title: const Text('Sobre'),
-            subtitle: const Text('Pacoti v1.0.1'),
+            subtitle: FutureBuilder<String>(
+              future: _versionFuture,
+              builder: (context, snapshot) =>
+                  Text('Pacoti ${snapshot.data ?? '...'}'),
+            ),
           ),
           const Divider(),
 

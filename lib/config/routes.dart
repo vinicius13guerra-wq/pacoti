@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../constants/app_version.dart';
 import '../config/app_theme.dart';
@@ -29,6 +30,23 @@ class AppRoutes {
 }
 
 Route<dynamic> generateRoute(RouteSettings settings) {
+  // Rotas protegidas: sem usuário logado, volta para o login. Sem
+  // isso, qualquer navegação direta para /home (por exemplo, um
+  // login cancelado que empurrava para /home) entrava no app.
+  const protected = {
+    AppRoutes.home,
+    AppRoutes.protocol,
+    AppRoutes.tracking,
+    AppRoutes.residents,
+    AppRoutes.settings,
+    AppRoutes.profile,
+    AppRoutes.editProfile,
+    AppRoutes.whatsappSettings,
+  };
+  if (protected.contains(settings.name) &&
+      FirebaseAuth.instance.currentUser == null) {
+    return MaterialPageRoute(builder: (_) => const AuthScreen());
+  }
   switch (settings.name) {
     case AppRoutes.splash:
       return MaterialPageRoute(builder: (_) => const SplashScreen());
@@ -164,63 +182,72 @@ class _MainScreenState extends State<MainScreen> {
           ],
         ),
       ),
+      // A barra lateral é uma Column: a lista rola no meio e a versão
+      // fica fixa no rodapé. Antes era um ListView com um Spacer no
+      // meio, que não funciona dentro de lista rolável e empurrava a
+      // versão para fora da área visível.
       drawer: Drawer(
-        child: ListView(
-          padding: EdgeInsets.zero,
+        child: Column(
           children: [
-            DrawerHeader(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [AppColors.primary, Color(0xFF00BFA5)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            Expanded(
+              child: ListView(
+                padding: EdgeInsets.zero,
                 children: [
-                  const Icon(Icons.inventory_2_rounded,
-                      color: Colors.white, size: 40),
-                  const SizedBox(height: 12),
-                  Text(
-                    'Pacoti',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 24,
-                      fontWeight: FontWeight.w800,
+                  DrawerHeader(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [AppColors.primary, Color(0xFF00BFA5)],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(Icons.inventory_2_rounded,
+                            color: Colors.white, size: 40),
+                        const SizedBox(height: 12),
+                        Text(
+                          'Pacoti',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 24,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        Text(
+                          'Gerenciamento de Encomendas',
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.8),
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  Text(
-                    'Gerenciamento de Encomendas',
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.8),
-                      fontSize: 13,
-                    ),
+                  ListTile(
+                    leading: const Icon(Icons.tune_rounded),
+                    title: const Text('Ajustes'),
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      Navigator.of(context).pushNamed(AppRoutes.settings);
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.person_rounded),
+                    title: const Text('Perfil'),
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      Navigator.of(context).pushNamed(AppRoutes.profile);
+                    },
                   ),
                 ],
               ),
             ),
+            const Divider(height: 1),
             ListTile(
-              leading: const Icon(Icons.tune_rounded),
-              title: const Text('Ajustes'),
-              onTap: () {
-                Navigator.of(context).pop();
-                Navigator.of(context).pushNamed(AppRoutes.settings);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.person_rounded),
-              title: const Text('Perfil'),
-              onTap: () {
-                Navigator.of(context).pop();
-                Navigator.of(context).pushNamed(AppRoutes.profile);
-              },
-            ),
-            const Spacer(),
-            const Divider(),
-            ListTile(
-              leading:
-                  const Icon(Icons.logout_rounded, color: AppColors.accentRed),
+              leading: const Icon(Icons.logout_rounded,
+                  color: AppColors.accentRed),
               title: const Text('Sair da conta',
                   style: TextStyle(color: AppColors.accentRed)),
               onTap: () {
@@ -228,10 +255,15 @@ class _MainScreenState extends State<MainScreen> {
                 _logout(context);
               },
             ),
-            ListTile(
-              enabled: false,
-              title: Text('Versão $appVersion',
-                  style: const TextStyle(color: Colors.grey, fontSize: 12)),
+            FutureBuilder<String>(
+              future: getAppVersion(),
+              builder: (context, snapshot) => ListTile(
+                enabled: false,
+                title: Text(
+                  'Versão ${snapshot.data ?? '...'}',
+                  style: const TextStyle(color: Colors.grey, fontSize: 12),
+                ),
+              ),
             ),
           ],
         ),

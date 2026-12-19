@@ -16,7 +16,7 @@ class _WhatsAppSettingsScreenState extends State<WhatsAppSettingsScreen> {
   bool _isSaving = false;
 
   static const _defaultMessage =
-      'Olá {nome}, sua encomenda ({codigo}) chegou na portaria!';
+      'Olá {nome}, sua encomenda ({codigo}) chegou na portaria! Código de retirada: {codigo_retirada}';
 
   @override
   void initState() {

@@ -5,6 +5,7 @@ import '../config/supabase_config.dart';
 import '../models/resident.dart';
 import '../models/delivery_type.dart';
 import '../services/supabase_service.dart';
+import '../services/delivery_service.dart';
 import '../widgets/package_type_selector.dart';
 import '../widgets/resident_register_popup.dart';
 import '../widgets/barcode_scanner.dart';
@@ -282,6 +283,11 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
             (tipoEntregaOutro ?? '').isNotEmpty ? tipoEntregaOutro : null,
         'foto_url': null,
         'destinatario': destinatario,
+        // O código de retirada de 6 dígitos nasce aqui, no registro:
+        // antes ele só era criado na hora de notificar, e a mensagem
+        // padrão do WhatsApp nem o incluía, então o morador nunca o
+        // recebia. Cada encomenda do lote ganha o seu próprio código.
+        'codigo_retirada': DeliveryService.generatePickupCode(),
       });
     }
     if (!mounted) return;

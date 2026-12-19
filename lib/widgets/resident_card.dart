@@ -122,14 +122,18 @@ class ResidentCard extends StatelessWidget {
                             const Icon(Icons.inventory_2_rounded,
                                 size: 14, color: AppColors.accentOrange),
                             const SizedBox(width: 4),
-                            Text(
-                              pendingCount == 1
-                                  ? '1 encomenda aguardando retirada'
-                                  : '$pendingCount encomendas aguardando retirada',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.accentOrange,
+                            Flexible(
+                              child: Text(
+                                pendingCount == 1
+                                    ? '1 encomenda aguardando retirada'
+                                    : '$pendingCount encomendas aguardando retirada',
+                                maxLines: 2,
+                                softWrap: true,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.accentOrange,
+                                ),
                               ),
                             ),
                           ],
