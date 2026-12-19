@@ -115,7 +115,7 @@ class _WhatsAppSettingsScreenState extends State<WhatsAppSettingsScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Variáveis disponíveis: {nome} (nome do morador), {codigo} (código da encomenda), {tipo} (tipo de entrega), {codigo_retirada} (código de retirada de uso único para terceiros)',
+                  'Variáveis disponíveis: {nome} (nome do morador), {codigo} (código da encomenda — ou os códigos separados por vírgula, quando o morador tiver mais de uma), {codigos} (mesmo que {codigo}), {quantidade} (quantidade de encomendas pendentes), {tipo} (tipo de entrega), {codigo_retirada} (código de retirada de uso único para terceiros). Quando o morador tiver mais de uma encomenda pendente, a mensagem vai no plural automaticamente.',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: Colors.grey,
                       ),
@@ -188,6 +188,8 @@ class _WhatsAppSettingsScreenState extends State<WhatsAppSettingsScreen> {
     return msg
         .replaceAll('{nome}', 'lucas guerra')
         .replaceAll('{codigo}', 'BR12345')
+        .replaceAll('{codigos}', 'BR12345')
+        .replaceAll('{quantidade}', '1')
         .replaceAll('{tipo}', 'Correios')
         .replaceAll('{codigo_retirada}', '482913');
   }

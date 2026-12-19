@@ -10,6 +10,11 @@ class ResidentCard extends StatelessWidget {
   final VoidCallback? onSetPin;
   final VoidCallback? onAuthorized;
 
+  /// Encomendas com status "recebido" (aguardando retirada) vinculadas
+  /// a este morador. Quando null, a contagem não foi carregada e nada
+  /// é exibido.
+  final int? pendingCount;
+
   const ResidentCard({
     super.key,
     required this.resident,
@@ -18,6 +23,7 @@ class ResidentCard extends StatelessWidget {
     this.onDelete,
     this.onSetPin,
     this.onAuthorized,
+    this.pendingCount,
   });
 
   @override
@@ -100,6 +106,36 @@ class ResidentCard extends StatelessWidget {
                         ),
                       ],
                     ),
+                    if (pendingCount != null && pendingCount! > 0) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color:
+                              AppColors.accentOrange.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.inventory_2_rounded,
+                                size: 14, color: AppColors.accentOrange),
+                            const SizedBox(width: 4),
+                            Text(
+                              pendingCount == 1
+                                  ? '1 encomenda aguardando retirada'
+                                  : '$pendingCount encomendas aguardando retirada',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.accentOrange,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),

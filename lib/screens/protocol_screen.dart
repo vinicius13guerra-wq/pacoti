@@ -22,7 +22,11 @@ class ProtocolScreen extends StatefulWidget {
 
 class _ProtocolScreenState extends State<ProtocolScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _codeController = TextEditingController();
+  // Uma linha por encomenda: o porteiro pode bipar várias encomendas
+  // para o mesmo morador e registrar todas de uma vez.
+  final List<TextEditingController> _codeControllers = [
+    TextEditingController()
+  ];
   final _customDeliveryTypeController = TextEditingController();
   final _destinatarioController = TextEditingController();
 
@@ -41,17 +45,44 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
   @override
   void dispose() {
     _searchDebounce?.cancel();
-    _codeController.dispose();
+    for (final c in _codeControllers) {
+      c.dispose();
+    }
     _customDeliveryTypeController.dispose();
     _destinatarioController.dispose();
     super.dispose();
   }
 
-  Future<void> _scanBarcode() async {
+  /// Códigos digitados/bipados, sem os vazios e sem espaços.
+  List<String> get _packageCodes => _codeControllers
+      .map((c) => c.text.trim())
+      .where((code) => code.isNotEmpty)
+      .toList();
+
+  /// Adiciona uma linha de encomenda. Se [scan] for true, já abre a
+  /// câmera para bipar o código da nova linha (fluxo do botão +).
+  Future<void> _addPackageRow({bool scan = false}) async {
+    final controller = TextEditingController();
+    final index = _codeControllers.length;
+    setState(() => _codeControllers.add(controller));
+    if (scan) await _scanBarcode(index);
+  }
+
+  void _removePackageRow(int index) {
+    if (_codeControllers.length <= 1) return;
+    setState(() {
+      _codeControllers[index].dispose();
+      _codeControllers.removeAt(index);
+    });
+  }
+
+  Future<void> _scanBarcode([int? index]) async {
     final code = await BarcodeScannerWidget.showPicker(context);
     if (code != null && code.isNotEmpty) {
+      // Sem índice: bipa na primeira linha vazia, ou cria uma nova.
+      final target = index ?? _firstEmptyOrNewRow();
       setState(() {
-        _codeController.text = code;
+        _codeControllers[target].text = code;
       });
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -62,6 +93,14 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
         );
       }
     }
+  }
+
+  int _firstEmptyOrNewRow() {
+    for (var i = 0; i < _codeControllers.length; i++) {
+      if (_codeControllers[i].text.trim().isEmpty) return i;
+    }
+    _codeControllers.add(TextEditingController());
+    return _codeControllers.length - 1;
   }
 
   void _showRegisterResident() async {
@@ -93,6 +132,11 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+    final codes = _packageCodes;
+    if (codes.isEmpty) {
+      setState(() => _errorMessage = 'Informe ao menos um código de encomenda');
+      return;
+    }
     if (_selectedResident == null) {
       setState(() => _errorMessage = 'Selecione um morador');
       return;
@@ -118,7 +162,8 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
       // Garantir que os tipos de entrega estao carregados
       await supabase.loadDeliveryTypes();
 
-      // Resolver UUID do tipo de entrega
+      // Resolver UUID do tipo de entrega (o mesmo para todas as
+      // encomendas do lote)
       String tipoEntregaId;
       String tipoEntregaOutro = '';
 
@@ -141,27 +186,32 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
         tipoEntregaId = await supabase.ensureDeliveryType(typeName);
       }
 
-      final rawCode = _codeController.text.trim();
-      final packageCode = rawCode.isNotEmpty
-          ? rawCode
-          : 'PAC-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}';
-
-      // Check for duplicate package code for the same resident
-      final existing = await Supabase.instance.client
+      // Verifica duplicados de uma vez, para todos os códigos do lote.
+      final existingRows = await Supabase.instance.client
           .from(SupabaseConfig.packagesTable)
-          .select('id')
-          .eq('morador_id', _selectedResident!.id)
-          .eq('codigo_encomenda', packageCode)
-          .maybeSingle();
+          .select('codigo_encomenda, morador_id, morador:moradores!inner(nome)')
+          .inFilter('codigo_encomenda', codes);
 
-      if (existing != null) {
+      final alreadyForResident = <String>[];
+      final alreadyForOther = <String, String>{};
+      for (final row in (existingRows as List)) {
+        final code = (row['codigo_encomenda'] ?? '').toString();
+        if ((row['morador_id'] ?? '') == _selectedResident!.id) {
+          alreadyForResident.add(code);
+        } else {
+          alreadyForOther[code] =
+              (row['morador']?['nome'] ?? 'outro morador').toString();
+        }
+      }
+
+      if (alreadyForResident.isNotEmpty) {
         if (mounted) {
           showDialog(
             context: context,
             builder: (ctx) => AlertDialog(
               title: const Text('Encomenda já registrada'),
               content: Text(
-                  'A encomenda "$packageCode" já foi registrada para ${_selectedResident!.fullName}.'),
+                  'O(s) código(s) ${alreadyForResident.join(', ')} já foi(ram) registrado(s) para ${_selectedResident!.fullName}. Remova-o(s) da lista para continuar.'),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(ctx).pop(),
@@ -175,24 +225,17 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
         return;
       }
 
-      // Also check if the code exists for a different resident
-      final existingOtherResident = await Supabase.instance.client
-          .from(SupabaseConfig.packagesTable)
-          .select('id, morador:moradores!inner(nome)')
-          .eq('codigo_encomenda', packageCode)
-          .neq('morador_id', _selectedResident!.id)
-          .maybeSingle();
-
-      if (existingOtherResident != null) {
-        final otherName =
-            existingOtherResident['morador']['nome'] ?? 'outro morador';
+      if (alreadyForOther.isNotEmpty) {
+        final detail = alreadyForOther.entries
+            .map((e) => '${e.key} (para ${e.value})')
+            .join(', ');
         if (mounted) {
           showDialog(
             context: context,
             builder: (ctx) => AlertDialog(
               title: const Text('Código já registrado'),
               content: Text(
-                  'O código "$packageCode" já foi registrado para $otherName. Deseja registrar novamente para ${_selectedResident!.fullName}?'),
+                  'O(s) código(s) $detail já foi(ram) registrado(s) para outro morador. Deseja registrar mesmo assim para ${_selectedResident!.fullName}?'),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(ctx).pop(),
@@ -201,8 +244,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                 FilledButton(
                   onPressed: () {
                     Navigator.of(ctx).pop();
-                    _confirmCreatePackage(
-                        tipoEntregaId, tipoEntregaOutro, packageCode);
+                    _createPackages(tipoEntregaId, tipoEntregaOutro, codes);
                   },
                   child: const Text('Registrar mesmo assim'),
                 ),
@@ -214,18 +256,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
         return;
       }
 
-      await _confirmCreatePackage(tipoEntregaId, tipoEntregaOutro, packageCode);
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Encomenda registrada com sucesso!'),
-            backgroundColor: Colors.green,
-          ),
-        );
-        _resetForm();
-        widget.onPackageCreated?.call();
-      }
+      await _createPackages(tipoEntregaId, tipoEntregaOutro, codes);
     } catch (e) {
       setState(() {
         _errorMessage = 'Erro ao registrar: $e';
@@ -234,24 +265,32 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
     }
   }
 
-  Future<void> _confirmCreatePackage(String tipoEntregaId,
-      String? tipoEntregaOutro, String packageCode) async {
+  /// Cria um pacote no banco para cada código do lote, todos para o
+  /// mesmo morador, com o mesmo tipo de entrega e destinatário.
+  Future<void> _createPackages(String tipoEntregaId,
+      String? tipoEntregaOutro, List<String> codes) async {
     final supabase = SupabaseService();
-    await supabase.createPackage({
-      'morador_id': _selectedResident!.id,
-      'codigo_encomenda': packageCode,
-      'tipo_entrega_id': tipoEntregaId,
-      'tipo_entrega_outro':
-          (tipoEntregaOutro ?? '').isNotEmpty ? tipoEntregaOutro : null,
-      'foto_url': null,
-      'destinatario': _destinatarioController.text.trim().isNotEmpty
-          ? _destinatarioController.text.trim()
-          : null,
-    });
+    final destinatario = _destinatarioController.text.trim().isNotEmpty
+        ? _destinatarioController.text.trim()
+        : null;
+    for (final code in codes) {
+      await supabase.createPackage({
+        'morador_id': _selectedResident!.id,
+        'codigo_encomenda': code,
+        'tipo_entrega_id': tipoEntregaId,
+        'tipo_entrega_outro':
+            (tipoEntregaOutro ?? '').isNotEmpty ? tipoEntregaOutro : null,
+        'foto_url': null,
+        'destinatario': destinatario,
+      });
+    }
     if (!mounted) return;
+    final n = codes.length;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Encomenda registrada com sucesso!'),
+      SnackBar(
+        content: Text(n == 1
+            ? 'Encomenda registrada com sucesso!'
+            : '$n encomendas registradas com sucesso!'),
         backgroundColor: Colors.green,
       ),
     );
@@ -260,7 +299,11 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
   }
 
   void _resetForm() {
-    _codeController.clear();
+    for (final c in _codeControllers) {
+      c.dispose();
+    }
+    _codeControllers.clear();
+    _codeControllers.add(TextEditingController());
     _customDeliveryTypeController.clear();
     _destinatarioController.clear();
     setState(() {
@@ -290,7 +333,9 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            // Package code section
+            // Encomendas: uma linha por código. O botão + adiciona
+            // outra encomenda para o mesmo morador (e já abre a câmera
+            // para bipar, como adicionar parada nos apps de corrida).
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -298,114 +343,64 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Código da Encomenda',
+                      _codeControllers.length == 1
+                          ? 'Código da Encomenda'
+                          : 'Códigos das Encomendas',
                       style: Theme.of(context).textTheme.titleSmall,
                     ),
                     const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextFormField(
-                            controller: _codeController,
-                            decoration: const InputDecoration(
-                              hintText: 'Ex: ABC123456BR',
-                              prefixIcon: Icon(Icons.code_outlined),
-                            ),
-                            textCapitalization: TextCapitalization.characters,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        IconButton.filled(
-                          onPressed: _scanBarcode,
-                          icon: const Icon(Icons.qr_code_scanner),
-                          tooltip: 'Escanear código',
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            // Destinatário no rótulo (se for outra pessoa que não o morador)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Destinatário no rótulo (opcional)',
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Preencha se a encomenda está em nome de outra pessoa '
-                      'que não o morador responsável (ex.: um parente).',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: _destinatarioController,
-                      textCapitalization: TextCapitalization.words,
-                      decoration: const InputDecoration(
-                        hintText: 'Ex: Ana Paula Souza',
-                        prefixIcon: Icon(Icons.local_shipping_outlined),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // Delivery type
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: PackageTypeSelector(
-                  selectedType: _selectedDeliveryTypeId,
-                  onTypeSelected: (typeId) {
-                    setState(() {
-                      _selectedDeliveryTypeId = typeId;
-                      _showCustomInput = typeId == 'outros';
-                      // Buscar nome do tipo
-                      if (typeId == 'outros') {
-                        _selectedDeliveryTypeName = '';
-                      } else {
-                        _selectedDeliveryTypeName = DeliveryType.defaults
-                            .firstWhere(
-                              (t) => t.id == typeId,
-                              orElse: () => DeliveryType(
-                                id: typeId,
-                                name: typeId,
-                                iconEmoji: '📦',
-                                color: Colors.grey,
+                    ..._codeControllers.asMap().entries.map((entry) {
+                      final index = entry.key;
+                      final controller = entry.value;
+                      return Padding(
+                        padding: EdgeInsets.only(
+                            bottom: index == _codeControllers.length - 1
+                                ? 0
+                                : 8),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: TextFormField(
+                                controller: controller,
+                                decoration: InputDecoration(
+                                  hintText: 'Ex: ABC123456BR',
+                                  prefixIcon:
+                                      const Icon(Icons.code_outlined),
+                                  suffixIcon: _codeControllers.length > 1
+                                      ? IconButton(
+                                          onPressed: () =>
+                                              _removePackageRow(index),
+                                          icon: const Icon(Icons.close,
+                                              size: 20),
+                                          tooltip: 'Remover encomenda',
+                                        )
+                                      : null,
+                                ),
+                                textCapitalization:
+                                    TextCapitalization.characters,
                               ),
-                            )
-                            .name;
-                      }
-                    });
-                  },
-                  showCustomInput: _showCustomInput,
+                            ),
+                            const SizedBox(width: 12),
+                            IconButton.filled(
+                              onPressed: () => _scanBarcode(index),
+                              icon: const Icon(Icons.qr_code_scanner),
+                              tooltip: 'Escanear código',
+                            ),
+                          ],
+                        ),
+                      );
+                    }),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: () => _addPackageRow(scan: true),
+                      icon: const Icon(Icons.add, size: 20),
+                      label: const Text('Adicionar outra encomenda'),
+                    ),
+                  ],
                 ),
               ),
             ),
-            if (_showCustomInput) ...[
-              const SizedBox(height: 8),
-              TextFormField(
-                controller: _customDeliveryTypeController,
-                decoration: const InputDecoration(
-                  hintText: 'Nome da transportadora',
-                  prefixIcon: Icon(Icons.edit_outlined),
-                ),
-                onChanged: (value) {
-                  _customDeliveryTypeName = value;
-                },
-              ),
-            ],
             const SizedBox(height: 16),
-
             // Resident search
             Card(
               child: Padding(
@@ -576,7 +571,85 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 16),
+            // Destinatário no rótulo (se for outra pessoa que não o morador)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Destinatário no rótulo (opcional)',
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Preencha se a encomenda está em nome de outra pessoa '
+                      'que não o morador responsável (ex.: um parente).',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _destinatarioController,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: const InputDecoration(
+                        hintText: 'Ex: Ana Paula Souza',
+                        prefixIcon: Icon(Icons.local_shipping_outlined),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            // Delivery type
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: PackageTypeSelector(
+                  selectedType: _selectedDeliveryTypeId,
+                  onTypeSelected: (typeId) {
+                    setState(() {
+                      _selectedDeliveryTypeId = typeId;
+                      _showCustomInput = typeId == 'outros';
+                      // Buscar nome do tipo
+                      if (typeId == 'outros') {
+                        _selectedDeliveryTypeName = '';
+                      } else {
+                        _selectedDeliveryTypeName = DeliveryType.defaults
+                            .firstWhere(
+                              (t) => t.id == typeId,
+                              orElse: () => DeliveryType(
+                                id: typeId,
+                                name: typeId,
+                                iconEmoji: '📦',
+                                color: Colors.grey,
+                              ),
+                            )
+                            .name;
+                      }
+                    });
+                  },
+                  showCustomInput: _showCustomInput,
+                ),
+              ),
+            ),
+            if (_showCustomInput) ...[
+              const SizedBox(height: 8),
+              TextFormField(
+                controller: _customDeliveryTypeController,
+                decoration: const InputDecoration(
+                  hintText: 'Nome da transportadora',
+                  prefixIcon: Icon(Icons.edit_outlined),
+                ),
+                onChanged: (value) {
+                  _customDeliveryTypeName = value;
+                },
+              ),
+            ],
+            const SizedBox(height: 16),
+
 
             // Error message
             if (_errorMessage != null) ...[
@@ -621,7 +694,9 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                         color: Colors.white,
                       ),
                     )
-                  : const Text('Registrar Encomenda'),
+                  : Text(_packageCodes.length > 1
+                      ? 'Registrar ${_packageCodes.length} Encomendas'
+                      : 'Registrar Encomenda'),
             ),
           ],
         ),

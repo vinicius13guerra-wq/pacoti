@@ -128,8 +128,22 @@ class _TrackingScreenState extends State<TrackingScreen> {
 
     try {
       final supabase = SupabaseService();
-      // Garante um código de retirada de uso único para este pacote.
-      final pickupCode = await DeliveryService().ensurePickupCode(pkg.id);
+      // Agrupa todas as encomendas pendentes do morador: se ele tem
+      // mais de uma, a notificação vai uma só vez, no plural, listando
+      // todos os códigos (é o que acontece quando o porteiro registra
+      // várias encomendas para o mesmo morador no Protocolo).
+      final allPending = (await supabase.getPackagesByResident(resident.id))
+          .where((p) => p.status == 'recebido')
+          .toList();
+      final packages = allPending.isEmpty ? [pkg] : allPending;
+      final codes = packages
+          .map((p) => p.packageCode ?? p.deliveryTypeName)
+          .where((c) => c.isNotEmpty)
+          .toList();
+      final pickupCodes = <String>[];
+      for (final p in packages) {
+        pickupCodes.add(await DeliveryService().ensurePickupCode(p.id));
+      }
       final settings = await supabase.getWhatsAppSettings();
       final portariaPhone = settings['whatsapp_portaria'] ?? '';
       final messageTemplate = settings['whatsapp_mensagem'] ??
@@ -147,11 +161,22 @@ class _TrackingScreenState extends State<TrackingScreen> {
         return;
       }
 
-      final message = messageTemplate
+      var message = messageTemplate
           .replaceAll('{nome}', resident.name)
-          .replaceAll('{codigo}', pkg.packageCode ?? pkg.deliveryTypeName)
+          .replaceAll('{codigo}', codes.join(', '))
+          .replaceAll('{codigos}', codes.join(', '))
+          .replaceAll('{quantidade}', packages.length.toString())
           .replaceAll('{tipo}', pkg.deliveryTypeName)
-          .replaceAll('{codigo_retirada}', pickupCode);
+          .replaceAll('{codigo_retirada}', pickupCodes.join(', '));
+      if (packages.length > 1) {
+        // Singular -> plural no texto final (vale para o modelo padrão
+        // e para modelos personalizados escritos no mesmo formato).
+        message = message
+            .replaceAll('sua encomenda', 'suas encomendas')
+            .replaceAll('Sua encomenda', 'Suas encomendas')
+            .replaceAll('chegou na portaria', 'chegaram na portaria')
+            .replaceAll('uma encomenda', 'encomendas');
+      }
 
       final rawPhone = resident.whatsapp?.trim() ?? '';
       // Normalize: strip non-digits, ensure +55 prefix for Brazil
@@ -176,17 +201,21 @@ class _TrackingScreenState extends State<TrackingScreen> {
       final encodedMessage = Uri.encodeComponent(message);
       final whatsappUrl = 'https://wa.me/$residentPhone?text=$encodedMessage';
 
-      // Record notification in DB
-      await supabase.recordNotification(
-        packageId: pkg.id,
-        residentId: resident.id,
-        mensagem: message,
-      );
+      // Record notification in DB (uma por encomenda do lote)
+      for (final p in packages) {
+        await supabase.recordNotification(
+          packageId: p.id,
+          residentId: resident.id,
+          mensagem: message,
+        );
+      }
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Notificação preparada para ${resident.fullName}!'),
+          content: Text(packages.length == 1
+              ? 'Notificação preparada para ${resident.fullName}!'
+              : 'Notificação preparada para ${resident.fullName} (${packages.length} encomendas)!'),
           backgroundColor: AppColors.whatsappGreen,
         ),
       );

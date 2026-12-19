@@ -24,6 +24,9 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
   bool _isLoading = true;
   String _searchQuery = '';
 
+  /// Encomendas aguardando retirada por morador (morador_id -> qtd).
+  Map<String, int> _pendingByResident = {};
+
   @override
   void initState() {
     super.initState();
@@ -45,11 +48,24 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
     setState(() => _isLoading = true);
     try {
       final supabase = SupabaseService();
-      final residents = await supabase.getResidents(
-        searchQuery: _searchQuery.isEmpty ? null : _searchQuery,
-      );
+      final results = await Future.wait([
+        supabase.getResidents(
+          searchQuery: _searchQuery.isEmpty ? null : _searchQuery,
+        ),
+        supabase.getPackages(),
+      ]);
+      final residents = results[0] as List<Resident>;
+      final packages = results[1] as List;
+      final pendingByResident = <String, int>{};
+      for (final pkg in packages) {
+        if (pkg.status == 'recebido' && pkg.residentId != null) {
+          pendingByResident[pkg.residentId!] =
+              (pendingByResident[pkg.residentId!] ?? 0) + 1;
+        }
+      }
       setState(() {
         _residents = residents;
+        _pendingByResident = pendingByResident;
         _isLoading = false;
       });
     } catch (e) {
@@ -308,6 +324,8 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
                           final resident = _residents[index];
                           return ResidentCard(
                             resident: resident,
+                            pendingCount:
+                                _pendingByResident[resident.id] ?? 0,
                             onEdit: () => _editResident(resident),
                             onDelete: () => _deleteResident(resident),
                             onSetPin: () => _setResidentPin(resident),
