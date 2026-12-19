@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../config/app_theme.dart';
 import '../constants/app_version.dart';
 import '../services/auth_service.dart';
+import '../services/supabase_service.dart';
 import '../config/routes.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -14,11 +16,13 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   late final Future<String> _versionFuture;
+  late final Future<Map<String, dynamic>?> _condoFuture;
 
   @override
   void initState() {
     super.initState();
     _versionFuture = getAppVersion();
+    _condoFuture = SupabaseService().getCurrentCondominium();
   }
 
   Future<void> _logout(BuildContext context) async {
@@ -45,6 +49,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     if (confirmed != true) return;
 
+    SupabaseService().clearCondominiumCache();
     final authService = AuthService();
     await authService.signOut();
 
@@ -114,6 +119,39 @@ class _SettingsScreenState extends State<SettingsScreen> {
             trailing: const Icon(Icons.chevron_right),
             onTap: () {
               Navigator.of(context).pushNamed(AppRoutes.editProfile);
+            },
+          ),
+          // Condomínio atual: nome e código de convite, para o porteiro
+          // passar a outros porteiros do mesmo condomínio. Tocar copia
+          // o código.
+          FutureBuilder<Map<String, dynamic>?>(
+            future: _condoFuture,
+            builder: (context, snapshot) {
+              final condo = snapshot.data;
+              final code = condo?['codigo_convite']?.toString() ?? '';
+              return ListTile(
+                leading: const Icon(Icons.apartment_outlined),
+                title: const Text('Condomínio'),
+                subtitle: Text(condo == null
+                    ? 'Nenhum condomínio vinculado'
+                    : '${condo['nome']} • Código: $code'),
+                trailing: condo == null
+                    ? null
+                    : const Icon(Icons.copy_rounded, size: 20),
+                onTap: condo == null || code.isEmpty
+                    ? null
+                    : () async {
+                        await Clipboard.setData(ClipboardData(text: code));
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                  'Código de convite copiado! Passe aos outros porteiros do condomínio.'),
+                            ),
+                          );
+                        }
+                      },
+              );
             },
           ),
           const Divider(),

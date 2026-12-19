@@ -1,0 +1,295 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../config/app_theme.dart';
+import '../models/package.dart';
+import '../services/delivery_service.dart';
+
+/// Retirada em lote: confirma a entrega de várias encomendas de uma vez,
+/// pedindo UM código de retirada para CADA encomenda (um campo por
+/// encomenda, cada um validado contra a sua encomenda). Entrega só as
+/// que tiverem o código correto; as com código errado ou em branco ficam
+/// pendentes, e o app informa quais não foram entregues e por quê.
+/// Usa DeliveryService.confirmDelivery por pacote, método
+/// 'codigo_retirada', sem PIN (o PIN é do morador, não por encomenda).
+class BatchDeliverySheet extends StatefulWidget {
+  final List<Package> packages;
+
+  const BatchDeliverySheet({super.key, required this.packages});
+
+  /// Devolve true quando ao menos uma encomenda foi entregue.
+  static Future<bool?> show(BuildContext context, List<Package> packages) {
+    return showModalBottomSheet<bool?>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => BatchDeliverySheet(packages: packages),
+    );
+  }
+
+  @override
+  State<BatchDeliverySheet> createState() => _BatchDeliverySheetState();
+}
+
+class _BatchResult {
+  final Package package;
+  final bool delivered;
+  final String? reason;
+
+  const _BatchResult({
+    required this.package,
+    required this.delivered,
+    this.reason,
+  });
+}
+
+class _BatchDeliverySheetState extends State<BatchDeliverySheet> {
+  final Map<String, TextEditingController> _codeCtrls = {};
+  bool _isLoading = false;
+  List<_BatchResult>? _results;
+
+  @override
+  void initState() {
+    super.initState();
+    for (final pkg in widget.packages) {
+      _codeCtrls[pkg.id] = TextEditingController();
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final c in _codeCtrls.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _confirm() async {
+    setState(() => _isLoading = true);
+    final service = DeliveryService();
+    final results = <_BatchResult>[];
+    for (final pkg in widget.packages) {
+      final code = _codeCtrls[pkg.id]?.text.trim() ?? '';
+      if (code.isEmpty) {
+        results.add(_BatchResult(
+          package: pkg,
+          delivered: false,
+          reason: 'código não informado',
+        ));
+        continue;
+      }
+      try {
+        final valid = await service.validatePickupCode(pkg.id, code);
+        if (!valid) {
+          results.add(_BatchResult(
+            package: pkg,
+            delivered: false,
+            reason: 'código incorreto ou já usado',
+          ));
+          continue;
+        }
+        await service.confirmDelivery(
+          pkg: pkg,
+          metodo: 'codigo_retirada',
+          codigoRetirada: code,
+          retiranteNome: pkg.resident?.fullName ?? 'Morador',
+          retiranteTipo: 'morador',
+        );
+        results.add(_BatchResult(package: pkg, delivered: true));
+      } catch (e) {
+        results.add(_BatchResult(
+          package: pkg,
+          delivered: false,
+          reason: e.toString().replaceFirst('Invalid argument(s): ', ''),
+        ));
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _results = results;
+      _isLoading = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final residentName =
+        widget.packages.firstOrNull?.resident?.fullName ?? 'Morador';
+    final deliveredCount =
+        _results?.where((r) => r.delivered).length ?? 0;
+    final failed = _results?.where((r) => !r.delivered).toList() ?? [];
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: EdgeInsets.only(
+            left: 16,
+            right: 16,
+            top: 12,
+            bottom: 24 + MediaQuery.of(context).viewInsets.bottom,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade400,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Confirmar retirada',
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleLarge
+                      ?.copyWith(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${widget.packages.length} encomenda(s) • $residentName',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Informe o código de retirada de cada encomenda (o código de 6 dígitos enviado no WhatsApp).',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Colors.grey.shade600,
+                      ),
+                ),
+                const SizedBox(height: 16),
+                ...widget.packages.map((pkg) {
+                  final result = _results?.firstWhere(
+                    (r) => r.package.id == pkg.id,
+                    orElse: () =>
+                        _BatchResult(package: pkg, delivered: false),
+                  );
+                  final showResult = _results != null;
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                pkg.packageCode ?? 'Sem código',
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                            Text(
+                              pkg.deliveryTypeName.isEmpty
+                                  ? ''
+                                  : pkg.deliveryTypeName,
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                            if (showResult) ...[
+                              const SizedBox(width: 8),
+                              Icon(
+                                result.delivered
+                                    ? Icons.check_circle_rounded
+                                    : Icons.error_outline_rounded,
+                                size: 20,
+                                color: result.delivered
+                                    ? Colors.green
+                                    : AppColors.accentRed,
+                              ),
+                            ],
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        TextFormField(
+                          controller: _codeCtrls[pkg.id],
+                          enabled: _results == null && !_isLoading,
+                          // Teclado completo: códigos antigos podem ter
+                          // letras (ver delivery_sheet).
+                          keyboardType: TextInputType.text,
+                          textCapitalization: TextCapitalization.characters,
+                          inputFormatters: [
+                            LengthLimitingTextInputFormatter(6),
+                          ],
+                          decoration: InputDecoration(
+                            labelText: 'Código de retirada',
+                            hintText: 'Código de 6 dígitos',
+                            prefixIcon: const Icon(Icons.key_outlined),
+                            errorText: showResult && !result.delivered
+                                ? result.reason
+                                : null,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+                if (_results != null) ...[
+                  const SizedBox(height: 4),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: (failed.isEmpty ? Colors.green : Colors.orange)
+                          .withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      failed.isEmpty
+                          ? '$deliveredCount de ${widget.packages.length} encomenda(s) entregue(s).'
+                          : '$deliveredCount de ${widget.packages.length} entregue(s). '
+                              '${failed.length} não ${failed.length == 1 ? 'foi entregue' : 'foram entregues'} e continua(m) aguardando retirada.',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: failed.isEmpty
+                            ? Colors.green.shade800
+                            : Colors.orange.shade800,
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                FilledButton.icon(
+                  onPressed: _isLoading
+                      ? null
+                      : _results == null
+                          ? _confirm
+                          : () => Navigator.of(context)
+                              .pop(deliveredCount > 0),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(double.infinity, 52),
+                  ),
+                  icon: _isLoading
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: Colors.white),
+                        )
+                      : Icon(_results == null
+                          ? Icons.check_circle_outline
+                          : Icons.done_rounded),
+                  label: Text(_isLoading
+                      ? 'Confirmando...'
+                      : _results == null
+                          ? 'Confirmar retirada (${widget.packages.length})'
+                          : 'Concluir'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

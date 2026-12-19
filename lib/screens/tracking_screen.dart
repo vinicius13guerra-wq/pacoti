@@ -5,10 +5,13 @@ import '../config/app_theme.dart';
 import '../services/supabase_service.dart';
 import '../services/delivery_service.dart';
 import '../models/package.dart';
+import '../models/resident.dart';
 import '../widgets/package_card.dart';
 import '../widgets/filter_bottom_sheet.dart';
 import '../widgets/package_details_sheet.dart';
 import '../widgets/delivery_sheet.dart';
+import '../widgets/resident_packages_sheet.dart';
+import '../widgets/batch_delivery_sheet.dart';
 
 class TrackingScreen extends StatefulWidget {
   final ValueListenable<int>? refreshNotifier;
@@ -122,20 +125,65 @@ class _TrackingScreenState extends State<TrackingScreen> {
     }
   }
 
+  /// Abre a lista das encomendas pendentes de um morador (card
+  /// agrupado): o porteiro marca quais vai entregar e pode notificar
+  /// ou confirmar a retirada das selecionadas.
+  Future<void> _openResidentPackages(
+      Resident resident, List<Package> packages) async {
+    final changed = await ResidentPackagesSheet.show(
+      context,
+      resident: resident,
+      packages: packages,
+      onNotify: () => _notifyResident(packages.first),
+      onConfirmDelivery: (selected) async {
+        final ok = await BatchDeliverySheet.show(context, selected);
+        if (ok == true && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Retirada registrada'),
+              backgroundColor: Colors.green,
+            ),
+          );
+        }
+        return ok;
+      },
+    );
+    if (changed == true && mounted) _loadPackages();
+  }
+
   Future<void> _notifyResident(Package pkg) async {
     final resident = pkg.resident;
     if (resident == null) return;
 
     try {
       final supabase = SupabaseService();
-      // Agrupa todas as encomendas pendentes do morador: se ele tem
-      // mais de uma, a notificação vai uma só vez, no plural, listando
-      // todos os códigos (é o que acontece quando o porteiro registra
-      // várias encomendas para o mesmo morador no Protocolo).
+      // Avisa só as encomendas ainda NÃO avisadas: cada aviso grava
+      // uma linha em notificacoes por pacote, então um segundo aviso
+      // (ex.: chegou uma 4ª encomenda) traz só as novas, sem repetir
+      // as que já foram avisadas.
       final allPending = (await supabase.getPackagesByResident(resident.id))
           .where((p) => p.status == 'recebido')
           .toList();
-      final packages = allPending.isEmpty ? [pkg] : allPending;
+      final notifiedIds = await supabase.getNotifiedPackageIds(
+          allPending.map((p) => p.id).toList());
+      var packages = allPending
+          .where((p) => !notifiedIds.contains(p.id))
+          .toList();
+      if (packages.isEmpty && allPending.isEmpty) {
+        // Lista desatualizada e a encomenda tocada não veio nela:
+        // avisa ao menos a encomenda tocada.
+        packages = [pkg];
+      }
+      if (packages.isEmpty) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+                'Todas as encomendas deste morador já foram avisadas.'),
+          ),
+        );
+        return;
+      }
       final codes = packages
           .map((p) => p.packageCode ?? p.deliveryTypeName)
           .where((c) => c.isNotEmpty)
@@ -239,11 +287,58 @@ class _TrackingScreenState extends State<TrackingScreen> {
     }
   }
 
+  /// Card individual de uma encomenda (usado para entregues, sem
+  /// morador e demais casos fora do agrupamento por morador).
+  Widget _individualCard(Package pkg) {
+    return PackageCard(
+      package: pkg,
+      showActions: pkg.status == 'recebido',
+      onTap: () => PackageDetailsSheet.show(
+        context,
+        pkg,
+        onChanged: _loadPackages,
+      ),
+      onNotify: () => _notifyResident(pkg),
+      onMarkDelivered: () => _markDelivered(pkg),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final filteredPackages = _statusFilter == 'todos'
         ? _packages
         : _packages.where((p) => p.status == _statusFilter).toList();
+
+    // Pendentes agrupadas por morador: um card por morador, com a
+    // lista de encomendas e seleção na hora da retirada. Encomendas
+    // entregues (e sem morador) continuam como cards individuais.
+    final pending =
+        filteredPackages.where((p) => p.status == 'recebido').toList();
+    final others =
+        filteredPackages.where((p) => p.status != 'recebido').toList();
+    final groups = <String, List<Package>>{};
+    for (final pkg in pending) {
+      final key = pkg.residentId ?? 'sem-morador:${pkg.id}';
+      groups.putIfAbsent(key, () => []).add(pkg);
+    }
+    final items = <Widget>[];
+    for (final pkgs in groups.values) {
+      final resident = pkgs.first.resident;
+      if (resident == null) {
+        for (final pkg in pkgs) {
+          items.add(_individualCard(pkg));
+        }
+      } else {
+        items.add(_ResidentGroupCard(
+          resident: resident,
+          packages: pkgs,
+          onTap: () => _openResidentPackages(resident, pkgs),
+        ));
+      }
+    }
+    for (final pkg in others) {
+      items.add(_individualCard(pkg));
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -344,27 +439,117 @@ class _TrackingScreenState extends State<TrackingScreen> {
                       )
                     : RefreshIndicator(
                         onRefresh: _loadPackages,
-                        child: ListView.builder(
+                        child: ListView(
                           padding: const EdgeInsets.symmetric(vertical: 8),
-                          itemCount: filteredPackages.length,
-                          itemBuilder: (context, index) {
-                            final pkg = filteredPackages[index];
-                            return PackageCard(
-                              package: pkg,
-                              showActions: pkg.status == 'recebido',
-                              onTap: () => PackageDetailsSheet.show(
-                                context,
-                                pkg,
-                                onChanged: _loadPackages,
-                              ),
-                              onNotify: () => _notifyResident(pkg),
-                              onMarkDelivered: () => _markDelivered(pkg),
-                            );
-                          },
+                          children: items,
                         ),
                       ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Um card por morador com as suas encomendas pendentes: nome,
+/// bloco/apto, quantidade e prévia dos códigos. Tocar abre a lista
+/// com checkbox para escolher quais o morador vai retirar.
+class _ResidentGroupCard extends StatelessWidget {
+  final Resident resident;
+  final List<Package> packages;
+  final VoidCallback onTap;
+
+  const _ResidentGroupCard({
+    required this.resident,
+    required this.packages,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final codes = packages
+        .map((p) => p.packageCode ?? '')
+        .where((c) => c.isNotEmpty)
+        .toList();
+    final preview = codes.take(2).join(', ') +
+        (codes.length > 2 ? ' +${codes.length - 2}' : '');
+
+    return Card(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 24,
+                backgroundColor: AppColors.primary,
+                child: Text(
+                  resident.name.isNotEmpty
+                      ? resident.name[0].toUpperCase()
+                      : '?',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 20,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      resident.fullName,
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Bloco ${resident.block}, Apto ${resident.apartment}',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    if (preview.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        preview,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: Colors.grey.shade600,
+                            ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.orange.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  packages.length == 1
+                      ? '1 pendente'
+                      : '${packages.length} pendentes',
+                  style: const TextStyle(
+                    color: Colors.orange,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              const Icon(Icons.chevron_right_rounded),
+            ],
+          ),
+        ),
       ),
     );
   }

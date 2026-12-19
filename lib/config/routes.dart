@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import '../constants/app_version.dart';
 import '../config/app_theme.dart';
 import '../services/auth_service.dart';
+import '../services/supabase_service.dart';
 import '../screens/splash_screen.dart';
 import '../screens/auth_screen.dart';
+import '../screens/condo_setup_screen.dart';
 import '../screens/home_screen.dart';
 import '../screens/protocol_screen.dart';
 import '../screens/tracking_screen.dart';
@@ -18,6 +20,7 @@ import '../screens/whatsapp_settings_screen.dart';
 class AppRoutes {
   static const String splash = '/';
   static const String auth = '/auth';
+  static const String condoSetup = '/condo-setup';
   static const String home = '/home';
   static const String protocol = '/protocol';
   static const String tracking = '/tracking';
@@ -34,6 +37,7 @@ Route<dynamic> generateRoute(RouteSettings settings) {
   // isso, qualquer navegação direta para /home (por exemplo, um
   // login cancelado que empurrava para /home) entrava no app.
   const protected = {
+    AppRoutes.condoSetup,
     AppRoutes.home,
     AppRoutes.protocol,
     AppRoutes.tracking,
@@ -52,6 +56,8 @@ Route<dynamic> generateRoute(RouteSettings settings) {
       return MaterialPageRoute(builder: (_) => const SplashScreen());
     case AppRoutes.auth:
       return MaterialPageRoute(builder: (_) => const AuthScreen());
+    case AppRoutes.condoSetup:
+      return MaterialPageRoute(builder: (_) => const CondoSetupScreen());
     case AppRoutes.home:
       return MaterialPageRoute(
           builder: (_) => const MainScreen(initialIndex: 0));
@@ -100,6 +106,25 @@ class _MainScreenState extends State<MainScreen> {
   void initState() {
     super.initState();
     _currentIndex = widget.initialIndex;
+    // Porta de entrada do multi-condomínio: após o login, se o perfil
+    // ainda não tem condomínio, vai para o setup antes de mostrar
+    // qualquer dado (moradores, encomendas).
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkCondominium());
+  }
+
+  Future<void> _checkCondominium() async {
+    try {
+      final condoId =
+          await SupabaseService().ensureCurrentCondominiumId();
+      if (!mounted) return;
+      if (condoId == null) {
+        Navigator.of(context)
+            .pushReplacementNamed(AppRoutes.condoSetup);
+      }
+    } catch (_) {
+      // Sem conseguir carregar o perfil (ex.: sem rede): deixa entrar
+      // e as leituras seguem sem filtro (comportamento legado).
+    }
   }
 
   @override
@@ -295,6 +320,7 @@ class _MainScreenState extends State<MainScreen> {
 
     if (confirmed != true) return;
 
+    SupabaseService().clearCondominiumCache();
     final authService = AuthService();
     await authService.signOut();
 

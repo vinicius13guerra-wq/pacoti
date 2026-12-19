@@ -160,6 +160,39 @@ class _AuthScreenState extends State<AuthScreen>
                     ),
                   ),
 
+                // Login com Google primeiro: é a forma mais fácil e a
+                // que a maioria usa — antes o botão ficava lá embaixo,
+                // depois do formulário de e-mail.
+                OutlinedButton.icon(
+                  onPressed: _isLoading ? null : _signInWithGoogle,
+                  icon: const Icon(Icons.g_mobiledata,
+                      size: 28, color: Color(0xFF4285F4)),
+                  label: Text(
+                    _isLoading ? 'Entrando...' : 'Entrar com Google',
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(double.infinity, 52),
+                    side: BorderSide(color: Colors.grey.shade300),
+                  ),
+                ),
+                const SizedBox(height: 20),
+
+                // Divider
+                Row(
+                  children: [
+                    Expanded(child: Divider(color: Colors.grey.shade400)),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Text(
+                        'ou continue com e-mail',
+                        style: TextStyle(color: Colors.grey.shade500),
+                      ),
+                    ),
+                    Expanded(child: Divider(color: Colors.grey.shade400)),
+                  ],
+                ),
+                const SizedBox(height: 20),
+
                 // Tab bar
                 Container(
                   decoration: BoxDecoration(
@@ -198,37 +231,7 @@ class _AuthScreenState extends State<AuthScreen>
                   ),
                 ),
 
-                const SizedBox(height: 20),
-
-                // Divider
-                Row(
-                  children: [
-                    Expanded(child: Divider(color: Colors.grey.shade400)),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Text(
-                        'ou',
-                        style: TextStyle(color: Colors.grey.shade500),
-                      ),
-                    ),
-                    Expanded(child: Divider(color: Colors.grey.shade400)),
-                  ],
-                ),
-                const SizedBox(height: 20),
-
-                // Google Sign-In button
-                OutlinedButton.icon(
-                  onPressed: _isLoading ? null : _signInWithGoogle,
-                  icon: const Icon(Icons.g_mobiledata,
-                      size: 28, color: Color(0xFF4285F4)),
-                  label: Text(
-                    _isLoading ? 'Entrando...' : 'Entrar com Google',
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(double.infinity, 52),
-                    side: BorderSide(color: Colors.grey.shade300),
-                  ),
-                ),
+                const SizedBox(height: 24),
 
                 // Apple Sign-In button (desligado por enquanto — ver
                 // _appleSignInEnabled no topo da classe).
@@ -334,7 +337,13 @@ class _AuthScreenState extends State<AuthScreen>
 
       // Só entra se o login realmente aconteceu.
       if (mounted && authService.currentUser != null) {
-        Navigator.of(context).pushReplacementNamed('/home');
+        // Se havia um login com Google pendente (e-mail já cadastrado
+        // com e-mail/senha), vincula a conta Google agora, para o
+        // próximo login com Google funcionar direto.
+        await authService.linkPendingGoogleCredential();
+        if (mounted) {
+          Navigator.of(context).pushReplacementNamed('/home');
+        }
       }
     } on Exception catch (e) {
       _showError(e.toString().replaceAll('Exception: ', ''));
@@ -398,6 +407,14 @@ class _AuthScreenState extends State<AuthScreen>
       }
     } on Exception catch (e) {
       final message = e.toString().replaceAll('Exception: ', '');
+      if (message.contains('LINK_NEEDED')) {
+        // E-mail já cadastrado com e-mail/senha: pede para entrar com
+        // e-mail/senha na aba Entrar, que vincula a conta Google.
+        _showError(
+            'Este e-mail já foi cadastrado com e-mail e senha. Entre com e-mail e senha na aba Entrar para vincular sua conta Google.');
+        _tabController.animateTo(0);
+        return;
+      }
       if (!message.toLowerCase().contains('cancel') &&
           !message.toLowerCase().contains('cancelado')) {
         _showError(message);

@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -163,12 +164,139 @@ class SupabaseService {
     return UserProfile.fromJson(response);
   }
 
+  // --- Condomínios (multi-tenant) ---
+  //
+  // Cada condomínio só enxerga os seus moradores e encomendas. O
+  // isolamento é feito nas queries do app (filtro por condominio_id);
+  // o RLS não foi alterado. O condomínio do usuário logado fica em
+  // cache por usuário (trocou de conta, recarrega). Antes da migration
+  // 001_condominios.sql rodar, ou sem condomínio no perfil, o filtro
+  // não é aplicado (comportamento legado).
+
+  String? _cachedCondoId;
+  String? _cachedCondoUid;
+  bool _condoLoaded = false;
+
+  /// Condomínio do usuário logado (null = sem condomínio). Carrega o
+  /// perfil uma vez e guarda em cache.
+  Future<String?> ensureCurrentCondominiumId() async {
+    final uid = currentUser?.uid;
+    if (uid == null) return null;
+    if (_condoLoaded && _cachedCondoUid == uid) return _cachedCondoId;
+    final profile = await getCurrentUserProfile();
+    _cachedCondoId = profile?.condominioId;
+    _cachedCondoUid = uid;
+    _condoLoaded = true;
+    return _cachedCondoId;
+  }
+
+  /// Limpa o cache do condomínio (usar ao sair da conta).
+  void clearCondominiumCache() {
+    _cachedCondoId = null;
+    _cachedCondoUid = null;
+    _condoLoaded = false;
+  }
+
+  /// Vincula o usuário logado a um condomínio (e atualiza o cache).
+  Future<void> setCurrentUserCondominium(String condoId) async {
+    final user = currentUser;
+    if (user == null) throw Exception('Usuário não autenticado');
+    await updateUserProfile(user.uid, {'condominio_id': condoId});
+    _cachedCondoId = condoId;
+    _cachedCondoUid = user.uid;
+    _condoLoaded = true;
+  }
+
+  /// Dados do condomínio atual (nome e código de convite), para exibir
+  /// em Ajustes. Null quando não há condomínio.
+  Future<Map<String, dynamic>?> getCurrentCondominium() async {
+    final condoId = await ensureCurrentCondominiumId();
+    if (condoId == null) return null;
+    try {
+      final row = await Supabase.instance.client
+          .from('condominios')
+          .select()
+          .eq('id', condoId)
+          .maybeSingle();
+      return row == null ? null : Map<String, dynamic>.from(row as Map);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Busca um condomínio pelo código de convite (sem diferenciar
+  /// maiúsculas/minúsculas). Null quando não existe.
+  Future<Map<String, dynamic>?> getCondominiumByInviteCode(
+      String code) async {
+    final normalized = code.trim().toUpperCase();
+    if (normalized.isEmpty) return null;
+    try {
+      final row = await Supabase.instance.client
+          .from('condominios')
+          .select()
+          .eq('codigo_convite', normalized)
+          .maybeSingle();
+      return row == null ? null : Map<String, dynamic>.from(row as Map);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Cria um condomínio com um código de convite aleatório de 6
+  /// caracteres alfanuméricos maiúsculos (sem caracteres ambíguos como
+  /// 0/O e 1/I). Em caso de colisão de código, tenta outro.
+  Future<Map<String, dynamic>> createCondominium(String name) async {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) throw ArgumentError('Informe o nome do condomínio');
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    final rnd = Random.secure();
+    for (var attempt = 0; attempt < 5; attempt++) {
+      final code =
+          List.generate(6, (_) => chars[rnd.nextInt(chars.length)]).join();
+      try {
+        final row = await Supabase.instance.client
+            .from('condominios')
+            .insert({'nome': trimmed, 'codigo_convite': code})
+            .select()
+            .single();
+        return Map<String, dynamic>.from(row as Map);
+      } catch (_) {
+        // Código repetido: tenta gerar outro.
+      }
+    }
+    throw Exception(
+        'Não foi possível criar o condomínio. Tente novamente.');
+  }
+
+  /// IDs dos pacotes que já têm ao menos um registro de notificação
+  /// (tabela notificacoes, coluna protocolo_id). Usado para avisar no
+  /// WhatsApp só as encomendas ainda não avisadas, sem repetição.
+  /// Em caso de erro na consulta, devolve vazio (avisa todas, como
+  /// antes) em vez de bloquear a notificação.
+  Future<Set<String>> getNotifiedPackageIds(List<String> packageIds) async {
+    if (packageIds.isEmpty) return {};
+    try {
+      final response = await Supabase.instance.client
+          .from(SupabaseConfig.notificationsTable)
+          .select('protocolo_id')
+          .inFilter('protocolo_id', packageIds);
+      return (response as List)
+          .map((r) => (r['protocolo_id'] ?? '').toString())
+          .where((s) => s.isNotEmpty)
+          .toSet();
+    } catch (_) {
+      return {};
+    }
+  }
+
   // --- Residents (Moradores) ---
   Future<List<Resident>> getResidents({String? searchQuery}) async {
-    final response = await Supabase.instance.client
+    final condoId = await ensureCurrentCondominiumId();
+    var query = Supabase.instance.client
         .from(SupabaseConfig.residentsTable)
-        .select()
-        .order('nome');
+        .select();
+    if (condoId != null) query = query.eq('condominio_id', condoId);
+    final response = await query.order('nome');
 
     List<dynamic> results = response;
     if (searchQuery != null && searchQuery.isNotEmpty) {
@@ -205,6 +333,8 @@ class SupabaseService {
     final now = DateTime.now().toIso8601String();
     data['created_at'] = now;
     data['updated_at'] = now;
+    final condoId = await ensureCurrentCondominiumId();
+    if (condoId != null) data['condominio_id'] = condoId;
 
     final response = await Supabase.instance.client
         .from(SupabaseConfig.residentsTable)
@@ -218,21 +348,25 @@ class SupabaseService {
   Future<Resident> updateResident(String id, Map<String, dynamic> data) async {
     data['updated_at'] = DateTime.now().toIso8601String();
 
-    final response = await Supabase.instance.client
+    final condoId = await ensureCurrentCondominiumId();
+    var query = Supabase.instance.client
         .from(SupabaseConfig.residentsTable)
         .update(data)
-        .eq('id', id)
-        .select()
-        .single();
+        .eq('id', id);
+    if (condoId != null) query = query.eq('condominio_id', condoId);
+    final response = await query.select().single();
 
     return Resident.fromJson(response);
   }
 
   Future<void> deleteResident(String id) async {
-    await Supabase.instance.client
+    final condoId = await ensureCurrentCondominiumId();
+    var query = Supabase.instance.client
         .from(SupabaseConfig.residentsTable)
         .delete()
         .eq('id', id);
+    if (condoId != null) query = query.eq('condominio_id', condoId);
+    await query;
   }
 
   // --- Packages (Protocolos) ---
@@ -246,10 +380,12 @@ class SupabaseService {
     DateTime? dateTo,
   }) async {
     // Join com moradores e tipos_entrega
-    var response = await Supabase.instance.client
+    final condoId = await ensureCurrentCondominiumId();
+    var query = Supabase.instance.client
         .from(SupabaseConfig.packagesTable)
-        .select('*, morador:moradores(*), tipo_entrega:tipos_entrega(*)')
-        .order('data_recebimento', ascending: false);
+        .select('*, morador:moradores(*), tipo_entrega:tipos_entrega(*)');
+    if (condoId != null) query = query.eq('condominio_id', condoId);
+    var response = await query.order('data_recebimento', ascending: false);
 
     List<dynamic> packages = response;
 
@@ -323,10 +459,12 @@ class SupabaseService {
   }
 
   Future<List<Package>> getPendingPackages() async {
-    final response = await Supabase.instance.client
+    final condoId = await ensureCurrentCondominiumId();
+    var query = Supabase.instance.client
         .from(SupabaseConfig.packagesTable)
-        .select('*, morador:moradores(*), tipo_entrega:tipos_entrega(*)')
-        .order('data_recebimento', ascending: false);
+        .select('*, morador:moradores(*), tipo_entrega:tipos_entrega(*)');
+    if (condoId != null) query = query.eq('condominio_id', condoId);
+    final response = await query.order('data_recebimento', ascending: false);
 
     List<dynamic> packages = response;
     packages = packages.where((p) => p['status'] == 'recebido').toList();
@@ -340,6 +478,8 @@ class SupabaseService {
     data['updated_at'] = now;
     data['data_recebimento'] = now;
     data['status'] = 'recebido';
+    final condoId = await ensureCurrentCondominiumId();
+    if (condoId != null) data['condominio_id'] = condoId;
 
     final response = await Supabase.instance.client
         .from(SupabaseConfig.packagesTable)
@@ -353,10 +493,13 @@ class SupabaseService {
   Future<Package> updatePackage(String id, Map<String, dynamic> data) async {
     data['updated_at'] = DateTime.now().toIso8601String();
 
-    final response = await Supabase.instance.client
+    final condoId = await ensureCurrentCondominiumId();
+    var query = Supabase.instance.client
         .from(SupabaseConfig.packagesTable)
         .update(data)
-        .eq('id', id)
+        .eq('id', id);
+    if (condoId != null) query = query.eq('condominio_id', condoId);
+    final response = await query
         .select('*, morador:moradores(*), tipo_entrega:tipos_entrega(*)')
         .single();
 
@@ -364,10 +507,13 @@ class SupabaseService {
   }
 
   Future<void> deletePackage(String id) async {
-    await Supabase.instance.client
+    final condoId = await ensureCurrentCondominiumId();
+    var query = Supabase.instance.client
         .from(SupabaseConfig.packagesTable)
         .delete()
         .eq('id', id);
+    if (condoId != null) query = query.eq('condominio_id', condoId);
+    await query;
   }
 
   Future<Package> markAsDelivered(String id) async {

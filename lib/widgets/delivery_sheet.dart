@@ -356,13 +356,19 @@ class _DeliverySheetState extends State<DeliverySheet> {
                             padding: const EdgeInsets.only(bottom: 8),
                             child: TextFormField(
                               controller: _codigoCtrl,
-                              keyboardType: TextInputType.number,
+                              // Teclado completo (não só numérico): o
+                              // código de retirada é gerado só com
+                              // números, mas encomendas antigas podem ter
+                              // códigos com letras — e o teclado numérico
+                              // impedia de digitá-los.
+                              keyboardType: TextInputType.text,
+                              textCapitalization:
+                                  TextCapitalization.characters,
                               inputFormatters: [
-                                FilteringTextInputFormatter.digitsOnly,
                                 LengthLimitingTextInputFormatter(6),
                               ],
                               decoration: const InputDecoration(
-                                labelText: 'Código de 6 dígitos',
+                                labelText: 'Código de retirada (6 dígitos)',
                                 prefixIcon: Icon(Icons.key_outlined),
                               ),
                             ),

@@ -17,6 +17,31 @@ class AuthService {
   bool _isLoading = false;
   bool get isLoading => _isLoading;
 
+  /// Credencial Google guardada quando o login falha porque o e-mail
+  /// já foi cadastrado com e-mail/senha: depois que o usuário entra
+  /// com e-mail e senha, ela é vinculada à conta (ver
+  /// linkPendingGoogleCredential). Assim o próximo login com Google
+  /// funciona sem erro.
+  AuthCredential? _pendingGoogleCredential;
+
+  /// Vincula a credencial Google pendente (ver _pendingGoogleCredential)
+  /// à conta atualmente logada. Devolve true se vinculou; false
+  /// silencioso quando não há pendente, não há usuário logado, ou a
+  /// vinculação falhou.
+  Future<bool> linkPendingGoogleCredential() async {
+    final credential = _pendingGoogleCredential;
+    final user = _auth.currentUser;
+    if (credential == null || user == null) return false;
+    try {
+      await user.linkWithCredential(credential);
+      _pendingGoogleCredential = null;
+      return true;
+    } catch (_) {
+      _pendingGoogleCredential = null;
+      return false;
+    }
+  }
+
   User? get currentUser => _auth.currentUser;
 
   Stream<User?> get authStateChanges => _auth.authStateChanges();
@@ -49,7 +74,11 @@ class AuthService {
     } on FirebaseAuthException catch (e) {
       switch (e.code) {
         case 'account-exists-with-different-credential':
-          throw Exception('Este email ja esta cadastrado com outro metodo');
+          // O e-mail já existe com e-mail/senha: guarda a credencial
+          // Google para vincular depois do login com e-mail/senha e
+          // avisa a tela com LINK_NEEDED (ela troca para a aba Entrar).
+          _pendingGoogleCredential = e.credential;
+          throw Exception('LINK_NEEDED');
         case 'invalid-credential':
           throw Exception('Credencial invalida. Tente novamente');
         case 'web-context-canceled':
