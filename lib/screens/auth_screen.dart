@@ -640,7 +640,7 @@ class _SignUpDialogState extends State<_SignUpDialog> {
               controller: _confirmPasswordController,
               obscureText: !_confirmPasswordVisible,
               textInputAction: TextInputAction.done,
-              onSubmitted: (_) => _submit(),
+              onFieldSubmitted: (_) => _submit(),
               decoration: InputDecoration(
                 labelText: 'Confirmar senha *',
                 prefixIcon: const Icon(Icons.lock_outlined),

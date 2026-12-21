@@ -393,7 +393,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
   /// as entregas (comportamento antigo).
   Future<_PostRegisterAction?> _showRegisteredDialog(
       int count, Resident resident) {
-    return showDialog<bool>(
+    return showDialog<_PostRegisterAction>(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
