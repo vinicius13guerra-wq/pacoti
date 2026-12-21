@@ -6,9 +6,13 @@ import '../models/resident.dart';
 import '../models/delivery_type.dart';
 import '../services/supabase_service.dart';
 import '../services/delivery_service.dart';
+import '../services/resident_notifier.dart';
 import '../widgets/resident_register_popup.dart';
 import '../widgets/barcode_scanner.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+/// Ação escolhida no diálogo pós-registro.
+enum _PostRegisterAction { again, tracking, notify }
 
 class ProtocolScreen extends StatefulWidget {
   final VoidCallback? onPackageCreated;
@@ -333,6 +337,10 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
     final destinatario = _destinatarioController.text.trim().isNotEmpty
         ? _destinatarioController.text.trim()
         : null;
+    // Item 6: registra qual porteiro fez cada encomenda (colunas
+    // registrado_por / registrado_por_nome, criadas no Supabase em
+    // 21/12/2026). O uid do Firebase é string, por isso text.
+    final registrar = supabase.currentUser;
     for (final item in items) {
       await supabase.createPackage({
         'morador_id': _selectedResident!.id,
@@ -341,6 +349,8 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
         'tipo_entrega_outro': item.tipoEntregaOutro,
         'foto_url': null,
         'destinatario': destinatario,
+        'registrado_por': registrar?.uid,
+        'registrado_por_nome': registrar?.email,
         // O código de retirada de 6 dígitos nasce aqui, no registro:
         // antes ele só era criado na hora de notificar, e a mensagem
         // padrão do WhatsApp nem o incluía, então o morador nunca o
@@ -355,20 +365,34 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
     // mesmo morador, ou ir para a tela de entregas. Antes, o app ia
     // direto para entregas e era preciso voltar ao Protocolo para
     // registrar a próxima.
-    final again = await _showRegisteredDialog(n, resident);
+    final action = await _showRegisteredDialog(n, resident);
     if (!mounted) return;
-    if (again == true) {
-      _resetForNextPackage();
-      await _scanBarcode(0);
-    } else {
-      _resetForm();
-      widget.onPackageCreated?.call();
+    switch (action) {
+      case _PostRegisterAction.again:
+        _resetForNextPackage();
+        await _scanBarcode(0);
+        break;
+      case _PostRegisterAction.notify:
+        // Abre o WhatsApp com o aviso das encomendas pendentes deste
+        // morador (só as ainda não avisadas) e depois vai para o
+        // Rastreio, como no "Ver entregas".
+        await ResidentNotifier.notifyResident(context, resident);
+        _resetForm();
+        widget.onPackageCreated?.call();
+        break;
+      case _PostRegisterAction.tracking:
+      case null:
+        _resetForm();
+        widget.onPackageCreated?.call();
+        break;
     }
   }
 
   /// Diálogo pós-registro: bipar outra encomenda para o mesmo morador
-  /// (continua no Protocolo) ou ver as entregas (comportamento antigo).
-  Future<bool?> _showRegisteredDialog(int count, Resident resident) {
+  /// (continua no Protocolo), notificar o morador no WhatsApp, ou ver
+  /// as entregas (comportamento antigo).
+  Future<_PostRegisterAction?> _showRegisteredDialog(
+      int count, Resident resident) {
     return showDialog<bool>(
       context: context,
       barrierDismissible: false,
@@ -381,11 +405,23 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
             : '$count encomendas de ${resident.fullName} registradas com sucesso. Deseja bipar outra encomenda para o mesmo morador?'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
+            onPressed: () =>
+                Navigator.of(ctx).pop(_PostRegisterAction.tracking),
             child: const Text('Ver entregas'),
           ),
+          OutlinedButton.icon(
+            onPressed: () =>
+                Navigator.of(ctx).pop(_PostRegisterAction.notify),
+            icon: const Icon(Icons.notifications_active_rounded, size: 18),
+            label: const Text('Notificar morador'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: const Color(0xFF25D366),
+              side: const BorderSide(color: Color(0xFF25D366)),
+            ),
+          ),
           FilledButton.icon(
-            onPressed: () => Navigator.of(ctx).pop(true),
+            onPressed: () =>
+                Navigator.of(ctx).pop(_PostRegisterAction.again),
             icon: const Icon(Icons.qr_code_scanner, size: 18),
             label: const Text('Bipar outra encomenda'),
           ),
@@ -862,3 +898,4 @@ class _PackageInput {
     this.tipoEntregaOutro,
   });
 }
+

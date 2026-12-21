@@ -1,0 +1,187 @@
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../config/app_theme.dart';
+import '../models/package.dart';
+import '../models/resident.dart';
+import 'delivery_service.dart';
+import 'supabase_service.dart';
+
+/// Aviso ao morador por WhatsApp, compartilhado pelo Rastreio e pelo
+/// pop-up pós-registro do Protocolo. Antes o fluxo vivia só em
+/// TrackingScreen._notifyResident e não podia ser reaproveitado.
+///
+/// Avisa só as encomendas pendentes ainda NÃO avisadas (tabela
+/// notificacoes): um segundo aviso traz só as novas, sem repetir as
+/// que já foram avisadas. Retorna true quando o WhatsApp foi aberto
+/// com a mensagem pronta.
+class ResidentNotifier {
+  static const defaultMessageTemplate =
+      'Olá {nome}, sua encomenda {tipo} ({codigo}) chegou na portaria! Código de retirada: {codigo_retirada}';
+
+  /// Nome do tipo de entrega para exibição: o nome personalizado
+  /// (tipo "Outros") tem prioridade sobre o nome do tipo.
+  static String deliveryTypeLabel(Package p) {
+    final custom = (p.customDeliveryType ?? '').trim();
+    if (custom.isNotEmpty) return custom;
+    return p.deliveryTypeName.trim();
+  }
+
+  static Future<bool> notifyResident(
+    BuildContext context,
+    Resident resident, {
+    Package? fallbackPackage,
+  }) async {
+    try {
+      final supabase = SupabaseService();
+      // Avisa só as encomendas ainda NÃO avisadas: cada aviso grava
+      // uma linha em notificacoes por pacote, então um segundo aviso
+      // (ex.: chegou uma 4ª encomenda) traz só as novas, sem repetir
+      // as que já foram avisadas.
+      final allPending = (await supabase.getPackagesByResident(resident.id))
+          .where((p) => p.status == 'recebido')
+          .toList();
+      final notifiedIds = await supabase.getNotifiedPackageIds(
+          allPending.map((p) => p.id).toList());
+      var packages =
+          allPending.where((p) => !notifiedIds.contains(p.id)).toList();
+      if (packages.isEmpty &&
+          allPending.isEmpty &&
+          fallbackPackage != null) {
+        // Lista desatualizada e a encomenda tocada não veio nela:
+        // avisa ao menos a encomenda tocada.
+        packages = [fallbackPackage];
+      }
+      if (packages.isEmpty) {
+        if (!context.mounted) return false;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+                'Todas as encomendas deste morador já foram avisadas.'),
+          ),
+        );
+        return false;
+      }
+
+      // Códigos com o tipo de entrega de cada pacote. Pacote único
+      // usa o código puro (o tipo vai no {tipo} do modelo); com
+      // vários, cada um vira "ABC123 (Mercado Livre)".
+      final codes = packages.map((p) {
+        final code = (p.packageCode ?? '').trim().isNotEmpty
+            ? p.packageCode!.trim()
+            : p.deliveryTypeName;
+        final type = deliveryTypeLabel(p);
+        if (packages.length == 1 || type.isEmpty) return code;
+        return '$code ($type)';
+      }).toList();
+      final pickupCodes = <String>[];
+      for (final p in packages) {
+        pickupCodes.add(await DeliveryService().ensurePickupCode(p.id));
+      }
+      final settings = await supabase.getWhatsAppSettings();
+      final portariaPhone = settings['whatsapp_portaria'] ?? '';
+      final messageTemplate =
+          settings['whatsapp_mensagem'] ?? defaultMessageTemplate;
+
+      if (portariaPhone.isEmpty) {
+        if (!context.mounted) return false;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+                'Configure o WhatsApp da portaria em Ajustes antes de notificar.'),
+            backgroundColor: Colors.orange,
+          ),
+        );
+        return false;
+      }
+
+      // {tipo}: pacote único usa o tipo dele; com vários, o tipo já
+      // vai dentro de cada código, então deixa vazio (e os espaços
+      // duplos são limpos abaixo) em vez de repetir "Mercado Livre,
+      // Shopee (ABC123 (Mercado Livre), ...)".
+      final tipoValue = packages.length == 1
+          ? deliveryTypeLabel(packages.first)
+          : '';
+      var message = messageTemplate
+          .replaceAll('{nome}', resident.name)
+          .replaceAll('{codigo}', codes.join(', '))
+          .replaceAll('{codigos}', codes.join(', '))
+          .replaceAll('{quantidade}', packages.length.toString())
+          .replaceAll('{tipo}', tipoValue)
+          .replaceAll('{codigo_retirada}', pickupCodes.join(', '));
+      if (packages.length > 1) {
+        // Singular -> plural no texto final (vale para o modelo padrão
+        // e para modelos personalizados escritos no mesmo formato).
+        message = message
+            .replaceAll('sua encomenda', 'suas encomendas')
+            .replaceAll('Sua encomenda', 'Suas encomendas')
+            .replaceAll('chegou na portaria', 'chegaram na portaria')
+            .replaceAll('uma encomenda', 'encomendas')
+            .replaceAll('Código de retirada', 'Códigos de retirada');
+      }
+      // Garante que o código de retirada sempre vai na mensagem, mesmo
+      // que a mensagem salva em Ajustes seja a antiga, sem o
+      // placeholder {codigo_retirada}.
+      if (!messageTemplate.contains('{codigo_retirada}')) {
+        message +=
+            '\nCódigo${packages.length > 1 ? 's' : ''} de retirada: ${pickupCodes.join(', ')}';
+      }
+      // Limpa espaços duplos (ex.: "{tipo} vazio" no modelo padrão
+      // com vários pacotes).
+      message = message.replaceAll(RegExp(r' {2,}'), ' ');
+
+      final rawPhone = resident.whatsapp?.trim() ?? '';
+      // Normalize: strip non-digits, ensure +55 prefix for Brazil
+      final digits = rawPhone.replaceAll(RegExp(r'[^\d]'), '');
+      final residentPhone = digits.isEmpty
+          ? ''
+          : digits.startsWith('55')
+              ? '+$digits'
+              : '+55$digits';
+      if (residentPhone.isEmpty) {
+        if (!context.mounted) return false;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Morador não possui WhatsApp cadastrado.'),
+            backgroundColor: Colors.orange,
+          ),
+        );
+        return false;
+      }
+
+      // Open WhatsApp with the message
+      final encodedMessage = Uri.encodeComponent(message);
+      final whatsappUrl = 'https://wa.me/$residentPhone?text=$encodedMessage';
+
+      // Record notification in DB (uma por encomenda do lote)
+      for (final p in packages) {
+        await supabase.recordNotification(
+          packageId: p.id,
+          residentId: resident.id,
+          mensagem: message,
+        );
+      }
+
+      if (!context.mounted) return false;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(packages.length == 1
+              ? 'Notificação preparada para ${resident.fullName}!'
+              : 'Notificação preparada para ${resident.fullName} (${packages.length} encomendas)!'),
+          backgroundColor: AppColors.whatsappGreen,
+        ),
+      );
+
+      // Open WhatsApp
+      await launchUrl(Uri.parse(whatsappUrl),
+          mode: LaunchMode.externalApplication);
+      return true;
+    } catch (e) {
+      if (!context.mounted) return false;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Erro ao notificar: $e')),
+      );
+      return false;
+    }
+  }
+}

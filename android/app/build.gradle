@@ -6,6 +6,24 @@ plugins {
     id "com.google.gms.google-services"
 }
 
+// Chave de release: lida das variáveis de ambiente (CI, via Secrets
+// do GitHub) ou de key.properties (desenvolvimento local — arquivo fora
+// do git, ver .gitignore). Sem ela, o build de release usa a chave de
+// debug para não quebrar `flutter run --release`. Atenção: a chave de
+// debug muda a cada máquina/build, então as atualizações do app
+// precisam da mesma chave de release para instalar por cima da versão
+// anterior.
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = rootProject.file('key.properties')
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+}
+
+def releaseKeystoreFile = [
+    System.getenv('ANDROID_KEYSTORE_PATH') ? new File(rootProject.projectDir.parentFile, System.getenv('ANDROID_KEYSTORE_PATH')) : null,
+    keystoreProperties['storeFile'] ? rootProject.file(keystoreProperties['storeFile']) : null,
+].find { it != null && it.exists() && it.length() > 0 }
+
 android {
     namespace = "com.pacoti.pacoti"
     compileSdk = flutter.compileSdkVersion
@@ -29,11 +47,20 @@ android {
         multiDexEnabled true
     }
 
+    signingConfigs {
+        release {
+            if (releaseKeystoreFile != null) {
+                storeFile = releaseKeystoreFile
+                storePassword = System.getenv('ANDROID_KEYSTORE_PASSWORD') ?: keystoreProperties['storePassword']
+                keyAlias = System.getenv('ANDROID_KEY_ALIAS') ?: keystoreProperties['keyAlias']
+                keyPassword = System.getenv('ANDROID_KEY_PASSWORD') ?: keystoreProperties['keyPassword']
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.debug
+            signingConfig = releaseKeystoreFile != null ? signingConfigs.release : signingConfigs.debug
         }
     }
 }

@@ -102,6 +102,10 @@ class _MainScreenState extends State<MainScreen> {
   final ValueNotifier<int> _tabRefreshNotifier = ValueNotifier<int>(0);
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
+  /// Nome do condomínio logado (exibido no drawer). Null enquanto
+  /// carrega ou sem condomínio.
+  String? _condoName;
+
   @override
   void initState() {
     super.initState();
@@ -120,7 +124,25 @@ class _MainScreenState extends State<MainScreen> {
       if (condoId == null) {
         Navigator.of(context)
             .pushReplacementNamed(AppRoutes.condoSetup);
+        return;
       }
+      // Boas-vindas (uma vez por entrada na tela inicial: o
+      // MainScreen só é criado ao logar ou ao trocar de condomínio;
+      // trocar de aba não recria a tela, então não repete).
+      final condo = await SupabaseService().getCurrentCondominium();
+      if (!mounted) return;
+      final name = (condo?['nome'] as String?)?.trim();
+      if (name != null && name.isNotEmpty) {
+        setState(() => _condoName = name);
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(name != null && name.isNotEmpty
+              ? 'Bem-vindo(a) ao $name!'
+              : 'Bem-vindo(a) ao Pacoti!'),
+          duration: const Duration(seconds: 3),
+        ),
+      );
     } catch (_) {
       // Sem conseguir carregar o perfil (ex.: sem rede): deixa entrar
       // e as leituras seguem sem filtro (comportamento legado).
@@ -250,6 +272,21 @@ class _MainScreenState extends State<MainScreen> {
                       ],
                     ),
                   ),
+                  // Condomínio logado (persistente, visível sempre
+                  // que o drawer abre).
+                  if (_condoName != null && _condoName!.isNotEmpty)
+                    ListTile(
+                      leading: const Icon(Icons.apartment_rounded,
+                          color: AppColors.primary),
+                      title: Text(
+                        _condoName!,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: const Text('Condomínio logado'),
+                      dense: true,
+                    ),
                   ListTile(
                     leading: const Icon(Icons.tune_rounded),
                     title: const Text('Ajustes'),
@@ -330,3 +367,4 @@ class _MainScreenState extends State<MainScreen> {
     }
   }
 }
+

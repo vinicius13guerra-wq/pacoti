@@ -16,7 +16,7 @@ class _WhatsAppSettingsScreenState extends State<WhatsAppSettingsScreen> {
   bool _isSaving = false;
 
   static const _defaultMessage =
-      'Olá {nome}, sua encomenda ({codigo}) chegou na portaria! Código de retirada: {codigo_retirada}';
+      'Olá {nome}, sua encomenda {tipo} ({codigo}) chegou na portaria! Código de retirada: {codigo_retirada}';
 
   @override
   void initState() {
@@ -107,7 +107,8 @@ class _WhatsAppSettingsScreenState extends State<WhatsAppSettingsScreen> {
                   controller: _messageController,
                   decoration: const InputDecoration(
                     labelText: 'Mensagem de Notificação',
-                    hintText: 'Use {nome}, {codigo} e {codigo_retirada}',
+                    hintText:
+                        'Use {nome}, {tipo}, {codigo} e {codigo_retirada}',
                     prefixIcon: Icon(Icons.message_outlined),
                     border: OutlineInputBorder(),
                   ),
@@ -194,3 +195,4 @@ class _WhatsAppSettingsScreenState extends State<WhatsAppSettingsScreen> {
         .replaceAll('{codigo_retirada}', '482913');
   }
 }
+

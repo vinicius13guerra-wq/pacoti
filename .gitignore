@@ -44,3 +44,6 @@ app.*.map.json
 /android/app/profile
 /android/app/release
 *.apk
+
+# Signing files — nunca commitar senhas do keystore
+android/key.properties

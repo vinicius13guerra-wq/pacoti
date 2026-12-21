@@ -1,9 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../config/app_theme.dart';
 import '../services/supabase_service.dart';
-import '../services/delivery_service.dart';
+import '../services/resident_notifier.dart';
 import '../models/package.dart';
 import '../models/resident.dart';
 import '../widgets/package_card.dart';
@@ -151,140 +150,16 @@ class _TrackingScreenState extends State<TrackingScreen> {
     if (changed == true && mounted) _loadPackages();
   }
 
+  /// Aviso por WhatsApp (lógica em ResidentNotifier, compartilhada
+  /// com o pop-up pós-registro do Protocolo).
   Future<void> _notifyResident(Package pkg) async {
     final resident = pkg.resident;
     if (resident == null) return;
-
-    try {
-      final supabase = SupabaseService();
-      // Avisa só as encomendas ainda NÃO avisadas: cada aviso grava
-      // uma linha em notificacoes por pacote, então um segundo aviso
-      // (ex.: chegou uma 4ª encomenda) traz só as novas, sem repetir
-      // as que já foram avisadas.
-      final allPending = (await supabase.getPackagesByResident(resident.id))
-          .where((p) => p.status == 'recebido')
-          .toList();
-      final notifiedIds = await supabase.getNotifiedPackageIds(
-          allPending.map((p) => p.id).toList());
-      var packages = allPending
-          .where((p) => !notifiedIds.contains(p.id))
-          .toList();
-      if (packages.isEmpty && allPending.isEmpty) {
-        // Lista desatualizada e a encomenda tocada não veio nela:
-        // avisa ao menos a encomenda tocada.
-        packages = [pkg];
-      }
-      if (packages.isEmpty) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-                'Todas as encomendas deste morador já foram avisadas.'),
-          ),
-        );
-        return;
-      }
-      final codes = packages
-          .map((p) => p.packageCode ?? p.deliveryTypeName)
-          .where((c) => c.isNotEmpty)
-          .toList();
-      final pickupCodes = <String>[];
-      for (final p in packages) {
-        pickupCodes.add(await DeliveryService().ensurePickupCode(p.id));
-      }
-      final settings = await supabase.getWhatsAppSettings();
-      final portariaPhone = settings['whatsapp_portaria'] ?? '';
-      final messageTemplate = settings['whatsapp_mensagem'] ??
-          'Olá {nome}, sua encomenda ({codigo}) chegou na portaria! Código de retirada: {codigo_retirada}';
-
-      if (portariaPhone.isEmpty) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-                'Configure o WhatsApp da portaria em Ajustes antes de notificar.'),
-            backgroundColor: Colors.orange,
-          ),
-        );
-        return;
-      }
-
-      var message = messageTemplate
-          .replaceAll('{nome}', resident.name)
-          .replaceAll('{codigo}', codes.join(', '))
-          .replaceAll('{codigos}', codes.join(', '))
-          .replaceAll('{quantidade}', packages.length.toString())
-          .replaceAll('{tipo}', pkg.deliveryTypeName)
-          .replaceAll('{codigo_retirada}', pickupCodes.join(', '));
-      if (packages.length > 1) {
-        // Singular -> plural no texto final (vale para o modelo padrão
-        // e para modelos personalizados escritos no mesmo formato).
-        message = message
-            .replaceAll('sua encomenda', 'suas encomendas')
-            .replaceAll('Sua encomenda', 'Suas encomendas')
-            .replaceAll('chegou na portaria', 'chegaram na portaria')
-            .replaceAll('uma encomenda', 'encomendas')
-            .replaceAll('Código de retirada', 'Códigos de retirada');
-      }
-      // Garante que o código de retirada sempre vai na mensagem, mesmo
-      // que a mensagem salva em Ajustes seja a antiga, sem o
-      // placeholder {codigo_retirada}.
-      if (!messageTemplate.contains('{codigo_retirada}')) {
-        message +=
-            '\nCódigo${packages.length > 1 ? 's' : ''} de retirada: ${pickupCodes.join(', ')}';
-      }
-
-      final rawPhone = resident.whatsapp?.trim() ?? '';
-      // Normalize: strip non-digits, ensure +55 prefix for Brazil
-      final digits = rawPhone.replaceAll(RegExp(r'[^\d]'), '');
-      final residentPhone = digits.isEmpty
-          ? ''
-          : digits.startsWith('55')
-              ? '+$digits'
-              : '+55$digits';
-      if (residentPhone.isEmpty) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Morador não possui WhatsApp cadastrado.'),
-            backgroundColor: Colors.orange,
-          ),
-        );
-        return;
-      }
-
-      // Open WhatsApp with the message
-      final encodedMessage = Uri.encodeComponent(message);
-      final whatsappUrl = 'https://wa.me/$residentPhone?text=$encodedMessage';
-
-      // Record notification in DB (uma por encomenda do lote)
-      for (final p in packages) {
-        await supabase.recordNotification(
-          packageId: p.id,
-          residentId: resident.id,
-          mensagem: message,
-        );
-      }
-
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(packages.length == 1
-              ? 'Notificação preparada para ${resident.fullName}!'
-              : 'Notificação preparada para ${resident.fullName} (${packages.length} encomendas)!'),
-          backgroundColor: AppColors.whatsappGreen,
-        ),
-      );
-
-      // Open WhatsApp
-      await launchUrl(Uri.parse(whatsappUrl),
-          mode: LaunchMode.externalApplication);
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Erro ao notificar: $e')),
-      );
-    }
+    await ResidentNotifier.notifyResident(
+      context,
+      resident,
+      fallbackPackage: pkg,
+    );
   }
 
   /// Card individual de uma encomenda (usado para entregues, sem
@@ -588,3 +463,4 @@ class _StatusFilterChip extends StatelessWidget {
     );
   }
 }
+

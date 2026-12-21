@@ -166,6 +166,23 @@ class PackageCard extends StatelessWidget {
                   ],
                 ),
               ],
+              if (package.status == 'entregue' &&
+                  package.deliveredAt != null) ...[
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Icon(Icons.check_circle_outline,
+                        size: 14, color: Colors.green.shade700),
+                    const SizedBox(width: 4),
+                    Text(
+                      'Entregue em ${dateFormat.format(package.deliveredAt!)} às ${timeFormat.format(package.deliveredAt!)}',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: Colors.green.shade700,
+                          ),
+                    ),
+                  ],
+                ),
+              ],
               if (package.customDeliveryType != null &&
                   package.customDeliveryType!.isNotEmpty) ...[
                 const SizedBox(height: 6),
@@ -220,3 +237,4 @@ class PackageCard extends StatelessWidget {
     );
   }
 }
+
