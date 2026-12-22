@@ -9,10 +9,9 @@ import '../services/supabase_service.dart';
 
 /// Tela de login por códigos (a partir da 1.0.15+16): código do
 /// condomínio + código pessoal + senha. Sem e-mail no cadastro: por
-/// baixo o Firebase usa um e-mail interno sintetizado (nunca
-/// mostrado ao usuário). Contas antigas (por e-mail) continuam
-/// entrando pelo link "Entrar com e-mail". O cadastro fica num botão
-/// separado ("Criar conta") que abre um pop-up com nome, senha +
+/// baixo o Supabase Auth usa um e-mail interno sintetizado (nunca
+/// mostrado ao usuário). O cadastro fica num botão separado
+/// ("Criar conta") que abre um pop-up com nome, senha +
 /// confirmação, papel (porteiro/morador) e código do condomínio — o
 /// código sequencial do usuário é gerado automaticamente e mostrado
 /// ao final.
@@ -23,19 +22,10 @@ class AuthScreen extends StatefulWidget {
   State<AuthScreen> createState() => _AuthScreenState();
 }
 
-enum _LoginMode { code, email }
-
 class _AuthScreenState extends State<AuthScreen> {
   bool _isLoading = false;
   bool _passwordVisible = false;
   String? _errorMessage;
-  _LoginMode _mode = _LoginMode.code;
-
-  /// Login com Apple desligado por enquanto: o botão some da tela, mas
-  /// o método `AuthService.signInWithApple` e o `_signInWithApple`
-  /// abaixo continuam no código para habilitar futuramente — basta
-  /// trocar esta flag para true.
-  static const bool _appleSignInEnabled = false;
 
   /// Último código de condomínio usado (pré-preenchido no login).
   static const String _lastCondoCodeKey = 'pacoti_last_condo_code';
@@ -43,7 +33,6 @@ class _AuthScreenState extends State<AuthScreen> {
   final _condoCodeController = TextEditingController();
   final _personalCodeController = TextEditingController();
   final _passwordController = TextEditingController();
-  final _emailController = TextEditingController();
 
   @override
   void initState() {
@@ -69,7 +58,6 @@ class _AuthScreenState extends State<AuthScreen> {
     _condoCodeController.dispose();
     _personalCodeController.dispose();
     _passwordController.dispose();
-    _emailController.dispose();
     super.dispose();
   }
 
@@ -121,37 +109,6 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
-  Future<void> _signInWithEmail() async {
-    final email = _emailController.text.trim();
-    final password = _passwordController.text;
-
-    if (email.isEmpty || password.isEmpty) {
-      _showError('Preencha e-mail e senha');
-      return;
-    }
-
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
-
-    try {
-      final authService = AuthService();
-      await authService.signInWithEmail(email, password);
-
-      // Só entra se o login realmente aconteceu.
-      if (mounted && authService.currentUser != null) {
-        Navigator.of(context).pushReplacementNamed('/home');
-      }
-    } on Exception catch (e) {
-      _showError(e.toString().replaceAll('Exception: ', ''));
-    } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
-    }
-  }
-
   Future<void> _showSignUpDialog() async {
     final created = await showDialog<bool>(
       context: context,
@@ -164,43 +121,10 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
-  Future<void> _signInWithApple() async {
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
-
-    try {
-      final authService = AuthService();
-      final signedIn = await authService.signInWithApple();
-
-      if (mounted && signedIn && authService.currentUser != null) {
-        Navigator.of(context).pushReplacementNamed('/home');
-      }
-    } on Exception catch (e) {
-      final message = e.toString().replaceAll('Exception: ', '');
-      if (!message.toLowerCase().contains('cancel') &&
-          !message.toLowerCase().contains('cancelado')) {
-        _showError(message);
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
-    }
-  }
-
   void _showError(String message) {
     setState(() {
       _errorMessage = message;
       _isLoading = false;
-    });
-  }
-
-  void _switchMode(_LoginMode mode) {
-    setState(() {
-      _mode = mode;
-      _errorMessage = null;
     });
   }
 
@@ -336,18 +260,13 @@ class _AuthScreenState extends State<AuthScreen> {
                       ),
                     ),
 
-                  if (_mode == _LoginMode.code) ..._codeLoginFields(),
-                  if (_mode == _LoginMode.email) ..._emailLoginFields(),
+                  ..._codeLoginFields(),
 
                   const SizedBox(height: 24),
 
                   // Entrar
                   FilledButton(
-                    onPressed: _isLoading
-                        ? null
-                        : (_mode == _LoginMode.code
-                              ? _signInWithCode
-                              : _signInWithEmail),
+                    onPressed: _isLoading ? null : _signInWithCode,
                     style: FilledButton.styleFrom(
                       minimumSize: const Size(double.infinity, 54),
                     ),
@@ -367,25 +286,6 @@ class _AuthScreenState extends State<AuthScreen> {
                               fontWeight: FontWeight.w600,
                             ),
                           ),
-                  ),
-                  const SizedBox(height: 8),
-
-                  // Alternar login por códigos / por e-mail (contas antigas).
-                  Center(
-                    child: TextButton(
-                      onPressed: _isLoading
-                          ? null
-                          : () => _switchMode(
-                              _mode == _LoginMode.code
-                                  ? _LoginMode.email
-                                  : _LoginMode.code,
-                            ),
-                      child: Text(
-                        _mode == _LoginMode.code
-                            ? 'Entrar com e-mail (contas antigas)'
-                            : 'Voltar para o login com códigos',
-                      ),
-                    ),
                   ),
                   const SizedBox(height: 16),
 
@@ -414,22 +314,6 @@ class _AuthScreenState extends State<AuthScreen> {
                     ),
                   ),
 
-                  // Apple Sign-In (desligado por enquanto — ver
-                  // _appleSignInEnabled no topo da classe).
-                  if (_appleSignInEnabled) ...[
-                    const SizedBox(height: 16),
-                    OutlinedButton.icon(
-                      onPressed: _isLoading ? null : _signInWithApple,
-                      icon: const Icon(Icons.apple, size: 28),
-                      label: Text(
-                        _isLoading ? 'Entrando...' : 'Entrar com Apple',
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(double.infinity, 54),
-                        side: BorderSide(color: Colors.grey.shade300),
-                      ),
-                    ),
-                  ],
                   const SizedBox(height: 24),
 
                   // Política de privacidade
@@ -489,43 +373,6 @@ class _AuthScreenState extends State<AuthScreen> {
         obscureText: !_passwordVisible,
         textInputAction: TextInputAction.done,
         onSubmitted: (_) => _signInWithCode(),
-        decoration: InputDecoration(
-          labelText: 'Senha',
-          prefixIcon: const Icon(Icons.lock_outlined),
-          suffixIcon: IconButton(
-            icon: Icon(
-              _passwordVisible
-                  ? Icons.visibility_off_outlined
-                  : Icons.visibility_outlined,
-            ),
-            onPressed: () =>
-                setState(() => _passwordVisible = !_passwordVisible),
-          ),
-        ),
-      ),
-    ];
-  }
-
-  /// Campos do login por e-mail (contas antigas, criadas antes da
-  /// rotina por códigos).
-  List<Widget> _emailLoginFields() {
-    return [
-      TextField(
-        controller: _emailController,
-        keyboardType: TextInputType.emailAddress,
-        textInputAction: TextInputAction.next,
-        decoration: const InputDecoration(
-          labelText: 'E-mail',
-          hintText: 'voce@email.com',
-          prefixIcon: Icon(Icons.email_outlined),
-        ),
-      ),
-      const SizedBox(height: 16),
-      TextField(
-        controller: _passwordController,
-        obscureText: !_passwordVisible,
-        textInputAction: TextInputAction.done,
-        onSubmitted: (_) => _signInWithEmail(),
         decoration: InputDecoration(
           labelText: 'Senha',
           prefixIcon: const Icon(Icons.lock_outlined),

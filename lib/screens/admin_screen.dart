@@ -209,7 +209,7 @@ class _AdminScreenState extends State<AdminScreen> {
 
   /// Abre o diálogo de cadastro de usuário (síndico/master). O
   /// usuário criado ganha o próximo código sequencial do condomínio;
-  /// a conta é criada numa instância secundária do Firebase, então a
+  /// a conta é criada num cliente Supabase separado, então a
   /// sessão de quem cadastra não muda. Devolve o código gerado.
   Future<void> _showRegisterUserDialog({
     String? fixedCondoId,
@@ -238,18 +238,6 @@ class _AdminScreenState extends State<AdminScreen> {
   }
 
   Future<void> _showResetPasswordDialog(Map<String, dynamic> user) async {
-    final codigo = user['codigo'] as int?;
-    final condoId = user['condominio_id'] as String?;
-    if (codigo == null || condoId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Conta antiga sem código: a senha só pode ser trocada pelo próprio usuário, no Perfil.',
-          ),
-        ),
-      );
-      return;
-    }
     final name =
         '${(user['nome'] as String? ?? '').trim()} ${(user['sobrenome'] as String? ?? '').trim()}'
             .trim();
@@ -257,9 +245,9 @@ class _AdminScreenState extends State<AdminScreen> {
       context: context,
       builder: (_) => _ResetPasswordDialog(
         userId: user['id'] as String,
-        condoId: condoId,
-        codigo: codigo,
-        userName: name.isEmpty ? 'Usuário $codigo' : name,
+        userName: name.isEmpty
+            ? 'Usuário ${user['codigo'] as int? ?? ''}'
+            : name,
       ),
     );
     if (done == true && mounted) {
@@ -937,19 +925,12 @@ class _RegisterUserDialogState extends State<_RegisterUserDialog> {
 
 /// Diálogo para redefinir a senha de um usuário (síndico/master):
 /// define uma senha temporária — o usuário entra com ela e troca
-/// depois no Perfil. Só funciona para contas por código.
+/// depois no Perfil.
 class _ResetPasswordDialog extends StatefulWidget {
   final String userId;
-  final String condoId;
-  final int codigo;
   final String userName;
 
-  const _ResetPasswordDialog({
-    required this.userId,
-    required this.condoId,
-    required this.codigo,
-    required this.userName,
-  });
+  const _ResetPasswordDialog({required this.userId, required this.userName});
 
   @override
   State<_ResetPasswordDialog> createState() => _ResetPasswordDialogState();
@@ -979,8 +960,6 @@ class _ResetPasswordDialogState extends State<_ResetPasswordDialog> {
     try {
       await AuthService().resetUserPassword(
         userId: widget.userId,
-        condoId: widget.condoId,
-        codigo: widget.codigo,
         newPassword: _passwordController.text,
       );
       if (!mounted) return;

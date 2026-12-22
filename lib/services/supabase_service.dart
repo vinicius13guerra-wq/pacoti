@@ -4,7 +4,6 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
 
 import '../config/supabase_config.dart';
 import '../models/resident.dart';
@@ -84,12 +83,11 @@ class SupabaseService {
     return _deliveryTypeIdToName[id];
   }
 
-  // --- Auth (via Firebase) ---
-  firebase_auth.User? get currentUser =>
-      firebase_auth.FirebaseAuth.instance.currentUser;
+  // --- Auth (via Supabase Auth) ---
+  User? get currentUser => Supabase.instance.client.auth.currentUser;
 
-  Stream<firebase_auth.User?> get authStateChanges =>
-      firebase_auth.FirebaseAuth.instance.authStateChanges();
+  Stream<AuthState> get authStateChanges =>
+      Supabase.instance.client.auth.onAuthStateChange;
 
   // --- User Profile ---
   Future<UserProfile?> getCurrentUserProfile() async {
@@ -104,8 +102,8 @@ class SupabaseService {
           .maybeSingle();
 
       if (response == null) {
-        // Auto-create profile for Firebase user
-        return await _createProfileForUser(user.uid);
+        // Auto-create profile for Supabase Auth user
+        return await _createProfileForUser(user.id);
       }
       return UserProfile.fromJson(response);
     } catch (e) {
@@ -187,7 +185,7 @@ class SupabaseService {
   /// Condomínio do usuário logado (null = sem condomínio). Carrega o
   /// perfil uma vez e guarda em cache.
   Future<String?> ensureCurrentCondominiumId() async {
-    final uid = currentUser?.uid;
+    final uid = currentUser?.id;
     if (uid == null) return null;
     if (_condoLoaded && _cachedCondoUid == uid) return _cachedCondoId;
     final profile = await getCurrentUserProfile();
@@ -208,9 +206,9 @@ class SupabaseService {
   Future<void> setCurrentUserCondominium(String condoId) async {
     final user = currentUser;
     if (user == null) throw Exception('Usuário não autenticado');
-    await updateUserProfile(user.uid, {'condominio_id': condoId});
+    await updateUserProfile(user.id, {'condominio_id': condoId});
     _cachedCondoId = condoId;
-    _cachedCondoUid = user.uid;
+    _cachedCondoUid = user.id;
     _condoLoaded = true;
   }
 
@@ -297,7 +295,7 @@ class SupabaseService {
             .insert({
               'nome': trimmed,
               'codigo_convite': code,
-              if (currentUser?.uid != null) 'criado_por': currentUser!.uid,
+              if (currentUser?.id != null) 'criado_por': currentUser!.id,
             })
             .select()
             .single();

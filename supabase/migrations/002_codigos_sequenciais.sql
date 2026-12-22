@@ -1,9 +1,13 @@
 -- Migration 002: cadastro/login por códigos (Pacoti 1.0.15+16)
 -- Rodar no editor SQL do Supabase (Dashboard > SQL Editor > New query).
--- Inclui os SQLs da 1.0.14+15 que ainda não foram rodados (check de
--- papel + criado_por): SIM, eles continuam necessários — sem o check
--- de papel, promover alguém a admin_condominio falha; sem criado_por,
--- o app cria condomínio sem registrar quem criou.
+-- NOTA (1.0.16+17): a migration 003 substitui o mecanismo de senha
+-- daqui (senha_hash/verificar_senha) pelo Supabase Auth e já inclui
+-- tudo desta migration. Rode SÓ a 003 se ainda não rodou a 002; se
+-- já rodou a 002, rode a 003 depois (ela remove o que não é mais
+-- usado). Inclui os SQLs da 1.0.14+15 que ainda não foram rodados
+-- (check de papel + criado_por): SIM, eles continuam necessários —
+-- sem o check de papel, promover alguém a admin_condominio falha;
+-- sem criado_por, o app cria condomínio sem registrar quem criou.
 --
 -- RESUMO DA NOVA ROTINA:
 -- - Cadastro sem e-mail e sem CPF: nome + senha + papel + código do
@@ -12,7 +16,7 @@
 --   (atômica: dois cadastros ao mesmo tempo nunca pegam o mesmo
 --   número). O código fica em profiles.codigo.
 -- - Login: código do condomínio + código pessoal + senha. Por baixo o
---   Firebase Auth usa um e-mail interno sintetizado (nunca mostrado).
+--   Supabase Auth usa um e-mail interno sintetizado (nunca mostrado).
 --   A senha escolhida é guardada como hash em profiles.senha_hash e
 --   conferida DENTRO do banco pela função verificar_senha (o hash
 --   nunca volta para o app) — é isso que permite o síndico/master
@@ -27,7 +31,7 @@ alter table public.profiles drop constraint if exists profiles_papel_check;
 alter table public.profiles add constraint profiles_papel_check
   check (papel in ('porteiro', 'morador', 'admin_master', 'admin_condominio'));
 
--- Quem criou cada condomínio (uid do Firebase).
+-- Quem criou cada condomínio (uid do Supabase Auth).
 alter table public.condominios add column if not exists criado_por text;
 
 -- ============ (b) SQLs NOVOS da 1.0.15+16 ============
@@ -113,5 +117,5 @@ grant execute on function public.verificar_senha(uuid, integer, text)
 --   update public.profiles
 --     set papel = 'admin_master'
 --     where id = 'UID_DA_CONTA_AQUI';
--- O UID está no Firebase Console > Authentication > Users (profiles
+-- O UID está no Supabase Dashboard > Authentication > Users (profiles
 -- não tem coluna de e-mail). Depois do flip, sair e entrar de novo.

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+
+import '../services/auth_service.dart';
 import '../services/supabase_service.dart';
 
 class EditProfileScreen extends StatefulWidget {
@@ -50,10 +51,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     setState(() => _isLoading = true);
 
     try {
-      final user = FirebaseAuth.instance.currentUser;
+      final user = AuthService().currentUser;
       if (user == null) throw Exception('Usuário não autenticado');
 
-      await SupabaseService().updateUserProfile(user.uid, {
+      await SupabaseService().updateUserProfile(user.id, {
         'nome': _nomeController.text.trim(),
         'sobrenome': _sobrenomeController.text.trim(),
       });
@@ -71,9 +72,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     } catch (e) {
       setState(() => _isLoading = false);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro: $e')),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Erro: $e')));
       }
     }
   }
@@ -81,9 +81,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Editar Perfil'),
-      ),
+      appBar: AppBar(title: const Text('Editar Perfil')),
       body: Form(
         key: _formKey,
         child: ListView(

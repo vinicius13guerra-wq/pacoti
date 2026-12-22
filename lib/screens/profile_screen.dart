@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 
 import '../services/auth_service.dart';
 import '../services/supabase_service.dart';
@@ -50,11 +49,8 @@ class ProfileScreen extends StatelessWidget {
             );
           }
 
-          // E-mail vem do Firebase Auth, não do Supabase. Contas por
-          // código usam um e-mail interno sintetizado — nunca mostrar.
-          final firebaseUser = FirebaseAuth.instance.currentUser;
-          final email = firebaseUser?.email;
-          final showEmail = email != null && !email.endsWith('.pacoti.app');
+          // Código sequencial: é com ele que o usuário entra, junto
+          // com a senha.
           final isCodeUser = profile.codigo != null;
 
           return SingleChildScrollView(
@@ -106,16 +102,8 @@ class ProfileScreen extends StatelessWidget {
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 4),
-                if (showEmail)
-                  Text(email!, style: Theme.of(context).textTheme.bodyMedium),
                 const SizedBox(height: 24),
 
-                if (showEmail)
-                  _ProfileDetailTile(
-                    icon: Icons.email_outlined,
-                    label: 'Email',
-                    value: email!,
-                  ),
                 // Código sequencial (só contas por código): é com ele
                 // que o usuário entra, junto com a senha.
                 if (isCodeUser) ...[
@@ -209,9 +197,8 @@ class _ProfileDetailTile extends StatelessWidget {
   }
 }
 
-/// Diálogo para o usuário trocar a própria senha. Contas por código
-/// trocam o hash no Supabase; contas antigas por e-mail trocam via
-/// Firebase (reautentica com a senha atual).
+/// Diálogo para o usuário trocar a própria senha. A troca é feita
+/// no Supabase Auth (reautentica com a senha atual).
 class _ChangePasswordDialog extends StatefulWidget {
   const _ChangePasswordDialog();
 

@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:provider/provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -9,16 +8,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'config/app_theme.dart';
 import 'config/routes.dart';
 import 'config/supabase_config.dart';
-import 'firebase_options.dart';
 import 'l10n/app_localizations.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
-  // Initialize Firebase
-  await Firebase.initializeApp(
-    options: kIsWeb ? defaultFirebaseOptions : null,
-  );
 
   // Initialize Supabase
   await Supabase.initialize(
@@ -41,9 +34,7 @@ class PacotiApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MultiProvider(
-      providers: [
-        ChangeNotifierProvider(create: (_) => AppTheme()),
-      ],
+      providers: [ChangeNotifierProvider(create: (_) => AppTheme())],
       child: Consumer<AppTheme>(
         builder: (context, appTheme, child) {
           return MaterialApp(
@@ -60,10 +51,7 @@ class PacotiApp extends StatelessWidget {
               GlobalWidgetsLocalizations.delegate,
               GlobalCupertinoLocalizations.delegate,
             ],
-            supportedLocales: const [
-              Locale('pt', 'BR'),
-              Locale('en'),
-            ],
+            supportedLocales: const [Locale('pt', 'BR'), Locale('en')],
             onGenerateRoute: (settings) {
               return generateRoute(settings);
             },

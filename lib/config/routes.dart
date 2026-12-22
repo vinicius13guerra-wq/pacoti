@@ -1,5 +1,5 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../constants/app_version.dart';
 import '../config/app_theme.dart';
@@ -53,7 +53,7 @@ Route<dynamic> generateRoute(RouteSettings settings) {
     AppRoutes.admin,
   };
   if (protected.contains(settings.name) &&
-      FirebaseAuth.instance.currentUser == null) {
+      Supabase.instance.client.auth.currentUser == null) {
     return MaterialPageRoute(builder: (_) => const AuthScreen());
   }
   switch (settings.name) {
