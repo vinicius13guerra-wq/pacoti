@@ -339,7 +339,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
         : null;
     // Item 6: registra qual porteiro fez cada encomenda (colunas
     // registrado_por / registrado_por_nome, criadas no Supabase em
-    // 21/12/2026). O uid do Firebase é string, por isso text.
+    // 21/12/2026). O id do usuário (Supabase Auth) é string, por isso text.
     final registrar = supabase.currentUser;
     for (final item in items) {
       await supabase.createPackage({
@@ -349,7 +349,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
         'tipo_entrega_outro': item.tipoEntregaOutro,
         'foto_url': null,
         'destinatario': destinatario,
-        'registrado_por': registrar?.uid,
+        'registrado_por': registrar?.id,
         'registrado_por_nome': registrar?.email,
         // O código de retirada de 6 dígitos nasce aqui, no registro:
         // antes ele só era criado na hora de notificar, e a mensagem

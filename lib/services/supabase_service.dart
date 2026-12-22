@@ -98,7 +98,7 @@ class SupabaseService {
       final response = await Supabase.instance.client
           .from(SupabaseConfig.profilesTable)
           .select()
-          .eq('id', user.uid)
+          .eq('id', user.id)
           .maybeSingle();
 
       if (response == null) {
