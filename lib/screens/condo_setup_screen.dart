@@ -4,15 +4,19 @@ import 'package:flutter/services.dart';
 import '../config/app_theme.dart';
 import '../config/routes.dart';
 import '../services/auth_service.dart';
+import '../services/role_service.dart';
 import '../services/supabase_service.dart';
 
-/// Tela de setup do condomínio: exibida após o login quando o perfil do
-/// porteiro ainda não tem condominio_id. Duas opções:
-/// - "Criar condomínio": informa o nome, o app cria o condomínio com um
-///   código de convite de 6 caracteres e vincula o perfil.
-/// - "Entrar com código": informa o código de convite de um condomínio
-///   existente e vincula o perfil a ele.
-/// Sem condomínio vinculado, o porteiro não entra no app.
+/// Tela de setup do condomínio: exibida após o login quando o perfil
+/// ainda não tem condominio_id (conta antiga, ou cadastro em que a
+/// gravação do condomínio falhou).
+/// - "Entrar com código" (todo mundo): informa o código de convite de
+///   um condomínio existente e vincula o perfil a ele.
+/// - "Criar condomínio" (só admin_master): informa o nome, o app cria
+///   o condomínio com um código de convite de 6 caracteres e vincula o
+///   perfil. Porteiro/morador nunca vê essa opção.
+/// Sem condomínio vinculado, não entra no app (o master é a exceção:
+/// ele nem chega nesta tela — ver MainScreen._checkCondominium).
 class CondoSetupScreen extends StatefulWidget {
   const CondoSetupScreen({super.key});
 
@@ -21,7 +25,7 @@ class CondoSetupScreen extends StatefulWidget {
 }
 
 class _CondoSetupScreenState extends State<CondoSetupScreen> {
-  bool _isCreateMode = true;
+  bool _isCreateMode = false;
   bool _isLoading = false;
   String? _errorMessage;
 
@@ -43,6 +47,13 @@ class _CondoSetupScreenState extends State<CondoSetupScreen> {
     try {
       final supabase = SupabaseService();
       if (_isCreateMode) {
+        // Trava no código: só o master cria condomínio (a opção nem
+        // aparece para os outros papéis).
+        if (!RoleService().canCreateCondominium) {
+          throw Exception(
+            'Somente o administrador master pode criar condomínios.',
+          );
+        }
         final name = _nameController.text.trim();
         if (name.isEmpty) {
           throw ArgumentError('Informe o nome do condomínio');
@@ -67,7 +78,10 @@ class _CondoSetupScreenState extends State<CondoSetupScreen> {
       if (!mounted) return;
       setState(() {
         _isLoading = false;
-        _errorMessage = e.toString().replaceFirst('Invalid argument(s): ', '');
+        _errorMessage = e
+            .toString()
+            .replaceFirst('Invalid argument(s): ', '')
+            .replaceFirst('Exception: ', '');
       });
     }
   }
@@ -117,8 +131,11 @@ class _CondoSetupScreenState extends State<CondoSetupScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Cada condomínio só enxerga os seus moradores e encomendas. '
-                  'Crie o condomínio ou entre com o código de convite.',
+                  RoleService().canCreateCondominium
+                      ? 'Cada condomínio só enxerga os seus moradores e encomendas. '
+                          'Crie o condomínio ou entre com o código de convite.'
+                      : 'Cada condomínio só enxerga os seus moradores e encomendas. '
+                          'Entre com o código de convite do seu condomínio.',
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: Colors.grey.shade600,
@@ -126,29 +143,32 @@ class _CondoSetupScreenState extends State<CondoSetupScreen> {
                 ),
                 const SizedBox(height: 32),
 
-                // Alternador Criar / Entrar com código
-                SegmentedButton<bool>(
-                  segments: const [
-                    ButtonSegment<bool>(
-                      value: true,
-                      icon: Icon(Icons.add_business_rounded, size: 18),
-                      label: Text('Criar condomínio'),
-                    ),
-                    ButtonSegment<bool>(
-                      value: false,
-                      icon: Icon(Icons.key_rounded, size: 18),
-                      label: Text('Entrar com código'),
-                    ),
-                  ],
-                  selected: {_isCreateMode},
-                  onSelectionChanged: (selection) {
-                    setState(() {
-                      _isCreateMode = selection.first;
-                      _errorMessage = null;
-                    });
-                  },
-                ),
-                const SizedBox(height: 24),
+                // Alternador Criar / Entrar com código (criar só
+                // aparece para o admin_master).
+                if (RoleService().canCreateCondominium)
+                  SegmentedButton<bool>(
+                    segments: const [
+                      ButtonSegment<bool>(
+                        value: true,
+                        icon: Icon(Icons.add_business_rounded, size: 18),
+                        label: Text('Criar condomínio'),
+                      ),
+                      ButtonSegment<bool>(
+                        value: false,
+                        icon: Icon(Icons.key_rounded, size: 18),
+                        label: Text('Entrar com código'),
+                      ),
+                    ],
+                    selected: {_isCreateMode},
+                    onSelectionChanged: (selection) {
+                      setState(() {
+                        _isCreateMode = selection.first;
+                        _errorMessage = null;
+                      });
+                    },
+                  ),
+                if (RoleService().canCreateCondominium)
+                  const SizedBox(height: 24),
 
                 if (_isCreateMode) ...[
                   TextField(

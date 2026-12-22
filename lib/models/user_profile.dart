@@ -9,6 +9,11 @@ class UserProfile {
   /// condomínio (precisa passar pela tela de setup do condomínio).
   final String? condominioId;
 
+  /// Papel do usuário: 'admin_master' (dono do app), 'admin_condominio'
+  /// (síndico), 'porteiro' ou 'morador'. Null (perfil antigo) é tratado
+  /// como porteiro — ver UserRole.fromString.
+  final String? papel;
+
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -18,6 +23,7 @@ class UserProfile {
     required this.sobrenome,
     this.avatarUrl,
     this.condominioId,
+    this.papel,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -33,6 +39,7 @@ class UserProfile {
       sobrenome: json['sobrenome'] as String,
       avatarUrl: json['avatar_url'] as String?,
       condominioId: json['condominio_id'] as String?,
+      papel: json['papel'] as String?,
       createdAt: DateTime.parse(json['created_at'] as String),
       updatedAt: DateTime.parse(json['updated_at'] as String),
     );
@@ -44,6 +51,7 @@ class UserProfile {
       'sobrenome': sobrenome,
       'avatar_url': avatarUrl,
       if (condominioId != null) 'condominio_id': condominioId,
+      if (papel != null) 'papel': papel,
     };
   }
 
@@ -53,6 +61,7 @@ class UserProfile {
     String? sobrenome,
     String? avatarUrl,
     String? condominioId,
+    String? papel,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -62,6 +71,7 @@ class UserProfile {
       sobrenome: sobrenome ?? this.sobrenome,
       avatarUrl: avatarUrl ?? this.avatarUrl,
       condominioId: condominioId ?? this.condominioId,
+      papel: papel ?? this.papel,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );

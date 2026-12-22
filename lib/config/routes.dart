@@ -5,6 +5,7 @@ import '../config/app_theme.dart';
 import '../services/auth_service.dart';
 import '../services/supabase_service.dart';
 import '../screens/splash_screen.dart';
+import '../screens/admin_screen.dart';
 import '../screens/auth_screen.dart';
 import '../screens/condo_setup_screen.dart';
 import '../screens/home_screen.dart';
@@ -16,6 +17,7 @@ import '../screens/profile_screen.dart';
 import '../screens/edit_profile_screen.dart';
 import '../screens/privacy_policy_screen.dart';
 import '../screens/whatsapp_settings_screen.dart';
+import '../services/role_service.dart';
 
 class AppRoutes {
   static const String splash = '/';
@@ -30,6 +32,7 @@ class AppRoutes {
   static const String editProfile = '/edit-profile';
   static const String privacyPolicy = '/privacy-policy';
   static const String whatsappSettings = '/whatsapp-settings';
+  static const String admin = '/admin';
 }
 
 Route<dynamic> generateRoute(RouteSettings settings) {
@@ -46,6 +49,7 @@ Route<dynamic> generateRoute(RouteSettings settings) {
     AppRoutes.profile,
     AppRoutes.editProfile,
     AppRoutes.whatsappSettings,
+    AppRoutes.admin,
   };
   if (protected.contains(settings.name) &&
       FirebaseAuth.instance.currentUser == null) {
@@ -80,6 +84,8 @@ Route<dynamic> generateRoute(RouteSettings settings) {
       return MaterialPageRoute(builder: (_) => const PrivacyPolicyScreen());
     case AppRoutes.whatsappSettings:
       return MaterialPageRoute(builder: (_) => WhatsAppSettingsScreen());
+    case AppRoutes.admin:
+      return MaterialPageRoute(builder: (_) => const AdminScreen());
     default:
       return MaterialPageRoute(builder: (_) => const SplashScreen());
   }
@@ -106,6 +112,12 @@ class _MainScreenState extends State<MainScreen> {
   /// carrega ou sem condomínio.
   String? _condoName;
 
+  /// Papel do usuário logado (carregado no _checkCondominium): o
+  /// drawer mostra "Área do master" só para o admin_master e
+  /// "Meu condomínio" só para o admin do condomínio.
+  bool _isMaster = false;
+  bool _isCondoAdmin = false;
+
   @override
   void initState() {
     super.initState();
@@ -118,6 +130,21 @@ class _MainScreenState extends State<MainScreen> {
 
   Future<void> _checkCondominium() async {
     try {
+      // Papel do usuário: o master não tem condomínio e não passa
+      // pelo setup — entra direto. Os demais seguem o fluxo normal.
+      await RoleService().load();
+      if (!mounted) return;
+      if (RoleService().isMaster) {
+        setState(() => _isMaster = true);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Bem-vindo(a) ao Pacoti!'),
+            duration: Duration(seconds: 3),
+          ),
+        );
+        return;
+      }
+      setState(() => _isCondoAdmin = RoleService().isCondoAdmin);
       final condoId =
           await SupabaseService().ensureCurrentCondominiumId();
       if (!mounted) return;
@@ -287,6 +314,29 @@ class _MainScreenState extends State<MainScreen> {
                       subtitle: const Text('Condomínio logado'),
                       dense: true,
                     ),
+                  // Área do master: só o admin_master vê.
+                  if (_isMaster)
+                    ListTile(
+                      leading: const Icon(
+                          Icons.admin_panel_settings_rounded,
+                          color: AppColors.primary),
+                      title: const Text('Área do master'),
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        Navigator.of(context).pushNamed(AppRoutes.admin);
+                      },
+                    ),
+                  // Meu condomínio: só o admin do condomínio vê.
+                  if (_isCondoAdmin)
+                    ListTile(
+                      leading: const Icon(Icons.apartment_rounded,
+                          color: AppColors.primary),
+                      title: const Text('Meu condomínio'),
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        Navigator.of(context).pushNamed(AppRoutes.admin);
+                      },
+                    ),
                   ListTile(
                     leading: const Icon(Icons.tune_rounded),
                     title: const Text('Ajustes'),
@@ -358,6 +408,7 @@ class _MainScreenState extends State<MainScreen> {
     if (confirmed != true) return;
 
     SupabaseService().clearCondominiumCache();
+    RoleService().clear();
     final authService = AuthService();
     await authService.signOut();
 

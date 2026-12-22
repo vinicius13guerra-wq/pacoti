@@ -416,8 +416,11 @@ bool _isValidCpf(String value) {
   return secondCheck == int.parse(digits[10]);
 }
 
-/// Pop-up de cadastro: nome completo, e-mail, CPF, senha + confirmação
-/// e papel (porteiro/morador). Devolve true quando a conta foi criada.
+/// Pop-up de cadastro: nome completo, e-mail, CPF, senha + confirmação,
+/// papel (porteiro/morador) e código do condomínio (obrigatório,
+/// validado contra condominios.codigo_convite ANTES de criar a conta).
+/// Papéis de admin nunca são oferecidos aqui: só o master promove
+/// alguém depois. Devolve true quando a conta foi criada.
 class _SignUpDialog extends StatefulWidget {
   const _SignUpDialog();
 
@@ -432,9 +435,10 @@ class _SignUpDialogState extends State<_SignUpDialog> {
   final _cpfController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
+  final _codeController = TextEditingController();
 
-  // 'porteiro' ou 'morador'. Apenas registrado no perfil por enquanto:
-  // não muda nenhum fluxo do app.
+  // 'porteiro' ou 'morador'. Papéis de admin nunca são oferecidos no
+  // cadastro: só o master promove alguém depois (AdminScreen).
   String? _papel;
   String? _papelError;
 
@@ -450,6 +454,7 @@ class _SignUpDialogState extends State<_SignUpDialog> {
     _cpfController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
+    _codeController.dispose();
     super.dispose();
   }
 
@@ -464,6 +469,20 @@ class _SignUpDialogState extends State<_SignUpDialog> {
       _isLoading = true;
       _errorMessage = null;
     });
+
+    // Código do condomínio: validado ANTES de criar a conta, para
+    // não criar conta sem condomínio vinculado.
+    final condo = await SupabaseService()
+        .getCondominiumByInviteCode(_codeController.text.trim());
+    if (condo == null) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage =
+            'Código de condomínio inválido. Peça o código ao síndico ou ao administrador do condomínio.';
+        _isLoading = false;
+      });
+      return;
+    }
 
     try {
       final authService = AuthService();
@@ -484,16 +503,20 @@ class _SignUpDialogState extends State<_SignUpDialog> {
           sobrenome:
               parts.length > 1 ? parts.sublist(1).join(' ') : '',
         );
-        // CPF e papel: colunas criadas no Supabase em 21/12/2026
-        // (ALTER TABLE profiles ADD cpf/papel). Se a gravação falhar,
-        // não bloqueia o cadastro — a conta já foi criada acima.
+        // CPF, papel e condomínio: colunas criadas no Supabase
+        // (profiles.cpf/papel em 21/12/2026, condominio_id na
+        // migration 001). Se a gravação falhar, não bloqueia o
+        // cadastro — a conta já foi criada acima e a tela de setup
+        // pede o código depois do login.
         try {
           await SupabaseService().updateUserProfile(user.uid, {
             'cpf': _cpfController.text.replaceAll(RegExp(r'\D'), ''),
             'papel': _papel, // 'porteiro' ou 'morador'
+            'condominio_id': condo['id'] as String,
           });
         } catch (_) {
-          // Perfil criado sem CPF/papel; o cadastro segue para /home.
+          // Perfil criado sem CPF/papel/condomínio; o cadastro segue
+          // para /home.
         }
       }
 
@@ -711,6 +734,41 @@ class _SignUpDialogState extends State<_SignUpDialog> {
                 ),
               ),
             ],
+            const SizedBox(height: 16),
+
+            // Código do condomínio (obrigatório): validado contra o
+            // código de convite antes de criar a conta.
+            TextFormField(
+              controller: _codeController,
+              textCapitalization: TextCapitalization.characters,
+              textInputAction: TextInputAction.done,
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9]')),
+                LengthLimitingTextInputFormatter(6),
+              ],
+              decoration: const InputDecoration(
+                labelText: 'Código do condomínio *',
+                hintText: 'Ex: K7M2PQ',
+                prefixIcon: Icon(Icons.key_outlined),
+              ),
+              validator: (value) {
+                final code = value?.trim() ?? '';
+                if (code.isEmpty) {
+                  return 'Informe o código do condomínio';
+                }
+                if (code.length != 6) {
+                  return 'O código tem 6 caracteres';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Peça o código ao síndico ou ao administrador do condomínio.',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Colors.grey.shade600,
+                  ),
+            ),
           ],
         ),
       ),

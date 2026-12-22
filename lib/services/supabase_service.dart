@@ -245,6 +245,12 @@ class SupabaseService {
   /// Cria um condomínio com um código de convite aleatório de 6
   /// caracteres alfanuméricos maiúsculos (sem caracteres ambíguos como
   /// 0/O e 1/I). Em caso de colisão de código, tenta outro.
+  ///
+  /// Só o admin_master chama este método (a trava está nas telas que
+  /// chamam: AdminScreen e CondoSetupScreen — o RLS de INSERT em
+  /// condominios está aberto para anon, então não há trava no banco).
+  /// Grava criado_por com o uid de quem criou (coluna criada em
+  /// 22/12/2026); se ela ainda não existir no banco, tenta sem ela.
   Future<Map<String, dynamic>> createCondominium(String name) async {
     final trimmed = name.trim();
     if (trimmed.isEmpty) throw ArgumentError('Informe o nome do condomínio');
@@ -256,12 +262,27 @@ class SupabaseService {
       try {
         final row = await Supabase.instance.client
             .from('condominios')
-            .insert({'nome': trimmed, 'codigo_convite': code})
+            .insert({
+              'nome': trimmed,
+              'codigo_convite': code,
+              if (currentUser?.uid != null) 'criado_por': currentUser!.uid,
+            })
             .select()
             .single();
         return Map<String, dynamic>.from(row as Map);
       } catch (_) {
-        // Código repetido: tenta gerar outro.
+        // Código repetido ou coluna criado_por ausente: se for a
+        // coluna, tenta sem ela; se for o código, tenta outro.
+        try {
+          final row = await Supabase.instance.client
+              .from('condominios')
+              .insert({'nome': trimmed, 'codigo_convite': code})
+              .select()
+              .single();
+          return Map<String, dynamic>.from(row as Map);
+        } catch (_) {
+          // Código repetido: tenta gerar outro.
+        }
       }
     }
     throw Exception(

@@ -2,6 +2,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
+import 'role_service.dart';
+
 class AuthService {
   static final AuthService _instance = AuthService._internal();
   factory AuthService() => _instance;
@@ -198,6 +200,7 @@ class AuthService {
 
   // Sign Out
   Future<void> signOut() async {
+    RoleService().clear();
     try {
       await _googleSignIn.signOut();
       await _auth.signOut();
