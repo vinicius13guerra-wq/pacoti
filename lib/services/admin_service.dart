@@ -36,7 +36,7 @@ class AdminService {
 
   /// Promove/rebaixa um usuário (só o master chama, pela tela).
   /// [papel] é um dos valores de UserRole ('admin_condominio' para
-  /// promover o síndico, 'morador' para rebaixar de volta).
+  /// promover o síndico, 'porteiro' para remover o admin de volta).
   Future<void> setUserRole(String userId, String papel) async {
     await Supabase.instance.client
         .from('profiles')

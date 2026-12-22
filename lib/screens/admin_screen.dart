@@ -12,10 +12,19 @@ import '../services/supabase_service.dart';
 /// Condomínios, Porteiros ou Síndicos (só o master vê as três).
 enum AdminSection { condominios, porteiros, sindicos }
 
+/// Ids do Supabase Auth são UUIDs. Contas antigas (era Firebase) têm
+/// id texto (ex.: 'xrqzFIdCSy...') e não existem no novo login: para
+/// elas não há redefinição de senha nem login por códigos.
+bool _isSupabaseAccountId(String id) {
+  return RegExp(
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+  ).hasMatch(id);
+}
+
 /// Área de administração (rota /admin, protegida por login):
 /// - admin_master: vê todos os condomínios com os códigos de convite,
 ///   cria condomínio novo e, por condomínio, promove um usuário a
-///   admin_condominio (ou rebaixa de volta a morador). Nas seções
+///   admin_condominio (ou remove o admin, voltando a porteiro). Nas seções
 ///   Porteiros e Síndicos vê todos os usuários daquele papel, cadastra
 ///   porteiro novo e redefine a senha de qualquer usuário por código.
 /// - admin_condominio: vê o código do seu condomínio e a lista de
@@ -237,7 +246,40 @@ class _AdminScreenState extends State<AdminScreen> {
     }
   }
 
+  /// Explica por que não dá para redefinir a senha de uma conta
+  /// antiga (era Firebase): ela não existe no Supabase Auth. A
+  /// pessoa precisa criar uma conta nova no app, com o código do
+  /// condomínio.
+  Future<void> _showLegacyAccountDialog(Map<String, dynamic> user) async {
+    final name =
+        '${(user['nome'] as String? ?? '').trim()} ${(user['sobrenome'] as String? ?? '').trim()}'
+            .trim();
+    final displayName = name.isEmpty ? 'Este usuário' : name;
+    await showDialog<void>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Conta antiga'),
+        content: Text(
+          '$displayName criou a conta antes da mudança para o novo login (por códigos). Essa conta não existe no novo sistema, então não dá para redefinir a senha dela.\n\nPeça para a pessoa criar uma conta nova no app, com o código do condomínio.',
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Entendi'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _showResetPasswordDialog(Map<String, dynamic> user) async {
+    // Defesa extra: nunca abrir o diálogo de reset para conta antiga
+    // (o botão já não aparece, mas o diálogo pode ganhar outro
+    // chamador no futuro).
+    if (!_isSupabaseAccountId(user['id'] as String)) {
+      await _showLegacyAccountDialog(user);
+      return;
+    }
     final name =
         '${(user['nome'] as String? ?? '').trim()} ${(user['sobrenome'] as String? ?? '').trim()}'
             .trim();
@@ -580,23 +622,39 @@ class _AdminScreenState extends State<AdminScreen> {
   }) {
     // O master nunca é rebaixado nem tem a senha redefinida por aqui.
     if (papel == UserRole.adminMaster) return null;
+    final userId = user['id'] as String;
     final actions = <Widget>[];
     if (canResetPassword) {
-      actions.add(
-        IconButton(
-          icon: const Icon(Icons.key_rounded),
-          tooltip: 'Redefinir senha',
-          onPressed: () => _showResetPasswordDialog(user),
-        ),
-      );
+      // Contas antigas (era Firebase) não existem no Supabase Auth:
+      // não há senha para redefinir. Mostra o porquê em vez do botão.
+      if (_isSupabaseAccountId(userId)) {
+        actions.add(
+          IconButton(
+            icon: const Icon(Icons.key_rounded),
+            tooltip: 'Redefinir senha',
+            onPressed: () => _showResetPasswordDialog(user),
+          ),
+        );
+      } else {
+        actions.add(
+          IconButton(
+            icon: const Icon(Icons.person_off_outlined),
+            tooltip: 'Conta antiga',
+            onPressed: () => _showLegacyAccountDialog(user),
+          ),
+        );
+      }
     }
     if (canManageRole) {
-      final userId = user['id'] as String;
       if (papel == UserRole.adminCondominio) {
+        // Remover o admin devolve o papel anterior (porteiro): o
+        // síndico era porteiro antes de ser promovido. Rebaixar para
+        // morador tirava a pessoa de todas as listas (Porteiros e
+        // Síndicos filtram por papel; Moradores é outra tabela).
         actions.add(
           TextButton(
-            onPressed: () => _setRole(userId, UserRole.morador),
-            child: const Text('Voltar a morador'),
+            onPressed: () => _setRole(userId, UserRole.porteiro),
+            child: const Text('Remover admin'),
           ),
         );
       } else {
