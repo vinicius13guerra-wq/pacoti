@@ -30,6 +30,23 @@ class SupabaseService {
 
   SupabaseClient get client => Supabase.instance.client;
 
+  /// Colunas lidas de moradores (sem pin_hash) e de protocolos (sem
+  /// codigo_retirada): o PIN e o código de retirada nunca vêm em
+  /// listagens — a validação é feita no banco por RPC (C3/C4).
+  static const residentColumns =
+      'id, nome, sobrenome, whatsapp, bloco, apartamento, created_at, updated_at';
+  static const packageColumns =
+      'id, morador_id, codigo_encomenda, tipo_entrega_id, tipo_entrega_outro, '
+      'foto_url, status, data_recebimento, data_entrega, observacoes, '
+      'created_at, updated_at, last_notified_at, destinatario, '
+      'retirante_nome, retirante_documento, retirante_tipo, '
+      'retirante_autorizado_por, retirada_metodo, assinatura_url, '
+      'foto_entrega_url, entregue_por, observacao_entrega, '
+      'confirmacao_pendente, contestada_em, contestacao_motivo';
+  static const packageSelect =
+      '$packageColumns, morador:moradores($residentColumns), '
+      'tipo_entrega:tipos_entrega(nome)';
+
   Future<void> initialize() async {
     // Supabase is initialized in main.dart
   }
@@ -134,6 +151,7 @@ class SupabaseService {
     String userId, {
     String? nome,
     String? sobrenome,
+    SupabaseClient? client,
   }) async {
     final now = DateTime.now().toIso8601String();
     final data = {
@@ -144,7 +162,7 @@ class SupabaseService {
       'updated_at': now,
     };
 
-    final response = await Supabase.instance.client
+    final response = await (client ?? Supabase.instance.client)
         .from(SupabaseConfig.profilesTable)
         .upsert(data)
         .select()
@@ -155,11 +173,12 @@ class SupabaseService {
 
   Future<UserProfile> updateUserProfile(
     String userId,
-    Map<String, dynamic> data,
-  ) async {
+    Map<String, dynamic> data, {
+    SupabaseClient? client,
+  }) async {
     data['updated_at'] = DateTime.now().toIso8601String();
 
-    final response = await Supabase.instance.client
+    final response = await (client ?? Supabase.instance.client)
         .from(SupabaseConfig.profilesTable)
         .update(data)
         .eq('id', userId)
@@ -230,17 +249,28 @@ class SupabaseService {
   }
 
   /// Busca um condomínio pelo código de convite (sem diferenciar
-  /// maiúsculas/minúsculas). Null quando não existe.
+  /// maiúsculas/minúsculas). Null quando não existe. A validação é
+  /// feita no banco (RPC validate_invite_code): anônimo não lê mais
+  /// a tabela condominios (C1). Erro claro quando o SQL 005 ainda
+  /// não foi rodado.
   Future<Map<String, dynamic>?> getCondominiumByInviteCode(String code) async {
     final normalized = code.trim().toUpperCase();
     if (normalized.isEmpty) return null;
     try {
-      final row = await Supabase.instance.client
-          .from('condominios')
-          .select()
-          .eq('codigo_convite', normalized)
-          .maybeSingle();
-      return row == null ? null : Map<String, dynamic>.from(row as Map);
+      final rows = await Supabase.instance.client.rpc(
+        'validate_invite_code',
+        params: {'p_codigo': normalized},
+      );
+      final list = rows as List;
+      if (list.isEmpty) return null;
+      return Map<String, dynamic>.from(list.first as Map);
+    } on PostgrestException catch (e) {
+      if (e.message.contains('validate_invite_code')) {
+        throw Exception(
+          'Falta rodar o SQL novo no Supabase (função validate_invite_code).',
+        );
+      }
+      return null;
     } catch (_) {
       return null;
     }
@@ -344,7 +374,7 @@ class SupabaseService {
     final condoId = await ensureCurrentCondominiumId();
     var query = Supabase.instance.client
         .from(SupabaseConfig.residentsTable)
-        .select();
+        .select(residentColumns);
     if (condoId != null) query = query.eq('condominio_id', condoId);
     final response = await query.order('nome');
 
@@ -392,7 +422,7 @@ class SupabaseService {
     final response = await Supabase.instance.client
         .from(SupabaseConfig.residentsTable)
         .insert(data)
-        .select()
+        .select(residentColumns)
         .single();
 
     return Resident.fromJson(response);
@@ -407,7 +437,7 @@ class SupabaseService {
         .update(data)
         .eq('id', id);
     if (condoId != null) query = query.eq('condominio_id', condoId);
-    final response = await query.select().single();
+    final response = await query.select(residentColumns).single();
 
     return Resident.fromJson(response);
   }
@@ -436,7 +466,7 @@ class SupabaseService {
     final condoId = await ensureCurrentCondominiumId();
     var query = Supabase.instance.client
         .from(SupabaseConfig.packagesTable)
-        .select('*, morador:moradores(*), tipo_entrega:tipos_entrega(*)');
+        .select(packageSelect);
     if (condoId != null) query = query.eq('condominio_id', condoId);
     var response = await query.order('data_recebimento', ascending: false);
 
@@ -523,7 +553,7 @@ class SupabaseService {
     final condoId = await ensureCurrentCondominiumId();
     var query = Supabase.instance.client
         .from(SupabaseConfig.packagesTable)
-        .select('*, morador:moradores(*), tipo_entrega:tipos_entrega(*)');
+        .select(packageSelect);
     if (condoId != null) query = query.eq('condominio_id', condoId);
     final response = await query.order('data_recebimento', ascending: false);
 
@@ -545,7 +575,7 @@ class SupabaseService {
     final response = await Supabase.instance.client
         .from(SupabaseConfig.packagesTable)
         .insert(data)
-        .select('*, morador:moradores(*), tipo_entrega:tipos_entrega(*)')
+        .select(packageSelect)
         .single();
 
     return Package.fromJson(response);
@@ -560,9 +590,7 @@ class SupabaseService {
         .update(data)
         .eq('id', id);
     if (condoId != null) query = query.eq('condominio_id', condoId);
-    final response = await query
-        .select('*, morador:moradores(*), tipo_entrega:tipos_entrega(*)')
-        .single();
+    final response = await query.select(packageSelect).single();
 
     return Package.fromJson(response);
   }

@@ -56,6 +56,10 @@ class _DeliverySheetState extends State<DeliverySheet> {
   bool _carregando = true;
   String? _erro;
 
+  // Código de retirada deste pacote, lido sob demanda (C4): a
+  // listagem não traz o código; a folha lê só o deste pacote.
+  String? _codigoPacote;
+
   @override
   void initState() {
     super.initState();
@@ -82,9 +86,13 @@ class _DeliverySheetState extends State<DeliverySheet> {
       // Sugere o PIN se o morador tem PIN cadastrado e o retirante é o morador.
       _usarPin = temPin;
     }
-    // O código de retirada já existe para o pacote se foi notificado.
-    final codigo = widget.package.codigoRetirada;
+    // O código de retirada não vem mais na listagem (C4): lê só o
+    // deste pacote (o RLS restringe a linha ao condomínio do
+    // porteiro). Se o pacote já tem código, não pede para digitar.
+    final pickup = await _service.getPickupCode(widget.package.id);
+    final codigo = pickup?['codigo_retirada'] as String?;
     if (codigo != null && codigo.isNotEmpty) {
+      _codigoPacote = codigo;
       _usarCodigo = false;
     }
     if (!mounted) return;
@@ -373,13 +381,13 @@ class _DeliverySheetState extends State<DeliverySheet> {
                               ),
                             ),
                           ),
-                        if (widget.package.codigoRetirada != null &&
-                            widget.package.codigoRetirada!.isNotEmpty &&
+                        if (_codigoPacote != null &&
+                            _codigoPacote!.isNotEmpty &&
                             !_usarCodigo)
                           Padding(
                             padding: const EdgeInsets.only(bottom: 8),
                             child: Text(
-                              'Código do pacote: ${widget.package.codigoRetirada} (confira com o morador se necessário)',
+                              'Código do pacote: $_codigoPacote (confira com o morador se necessário)',
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
                           ),

@@ -40,6 +40,31 @@ class PackageDetailsSheet extends StatefulWidget {
 class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
   Package get pkg => widget.package;
 
+  // Código de retirada deste pacote, lido sob demanda (C4): a
+  // listagem não traz o código; os detalhes leem só o deste pacote
+  // (o RLS restringe a linha ao condomínio do porteiro).
+  String? _codigoRetirada;
+  DateTime? _codigoRetiradaUsadoEm;
+
+  @override
+  void initState() {
+    super.initState();
+    _carregarCodigoRetirada();
+  }
+
+  Future<void> _carregarCodigoRetirada() async {
+    final pickup = await DeliveryService().getPickupCode(pkg.id);
+    final codigo = pickup?['codigo_retirada'] as String?;
+    if (codigo == null || codigo.isEmpty || !mounted) return;
+    final usado = pickup?['codigo_retirada_usado_em'];
+    setState(() {
+      _codigoRetirada = codigo;
+      _codigoRetiradaUsadoEm = usado == null
+          ? null
+          : DateTime.tryParse(usado.toString());
+    });
+  }
+
   String _fmt(DateTime? d) =>
       d == null ? '—' : DateFormat('dd/MM/yyyy • HH:mm').format(d.toLocal());
 
@@ -207,13 +232,12 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                         label: 'Última notificação (WhatsApp)',
                         value: _fmt(pkg.lastNotifiedAt),
                       ),
-                    if (pkg.codigoRetirada != null &&
-                        pkg.codigoRetirada!.isNotEmpty)
+                    if (_codigoRetirada != null && _codigoRetirada!.isNotEmpty)
                       _InfoRow(
                         label: 'Código de retirada',
-                        value: pkg.codigoRetiradaUsadoEm != null
-                            ? '${pkg.codigoRetirada} (usado em ${_fmt(pkg.codigoRetiradaUsadoEm)})'
-                            : pkg.codigoRetirada!,
+                        value: _codigoRetiradaUsadoEm != null
+                            ? '$_codigoRetirada (usado em ${_fmt(_codigoRetiradaUsadoEm)})'
+                            : _codigoRetirada!,
                       ),
 
                     if (isEntregue) ...[

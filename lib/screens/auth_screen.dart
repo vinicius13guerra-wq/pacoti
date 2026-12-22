@@ -450,9 +450,19 @@ class _SignUpDialogState extends State<_SignUpDialog> {
 
     // Código do condomínio: validado ANTES de criar a conta, para
     // não criar conta sem condomínio vinculado.
-    final condo = await SupabaseService().getCondominiumByInviteCode(
-      _codeController.text.trim(),
-    );
+    Map<String, dynamic>? condo;
+    try {
+      condo = await SupabaseService().getCondominiumByInviteCode(
+        _codeController.text.trim(),
+      );
+    } on Exception catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = e.toString().replaceAll('Exception: ', '');
+        _isLoading = false;
+      });
+      return;
+    }
     if (condo == null) {
       if (!mounted) return;
       setState(() {

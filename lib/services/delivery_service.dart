@@ -1,13 +1,12 @@
-import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:crypto/crypto.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
 import '../models/delivery_proof.dart';
 import '../models/package.dart';
+import 'supabase_service.dart';
 
 /// Regras de segurança da entrega: código de retirada de uso único, PIN do
 /// morador, autorizados, comprovantes (assinatura/foto) e contestação.
@@ -28,7 +27,23 @@ class DeliveryService {
     return List.generate(6, (_) => rnd.nextInt(10)).join();
   }
 
+  /// Chama uma RPC e traduz "função não existe" para o erro claro
+  /// de SQL pendente (mesmo padrão do resto do app).
+  Future<dynamic> _rpc(String fn, Map<String, dynamic> params) async {
+    try {
+      return await _client.rpc(fn, params: params);
+    } on PostgrestException catch (e) {
+      if (e.message.contains(fn)) {
+        throw Exception('Falta rodar o SQL novo no Supabase (função $fn).');
+      }
+      rethrow;
+    }
+  }
+
   /// Garante que o pacote tem um código de retirada; devolve o código.
+  /// Leitura de UMA linha (o RLS restringe ao condomínio do porteiro):
+  /// é o que alimenta o aviso de WhatsApp quando o pacote foi
+  /// registrado sem código. Listagens nunca trazem o código (C4).
   Future<String> ensurePickupCode(String packageId) async {
     final row = await _client
         .from(SupabaseConfig.packagesTable)
@@ -45,52 +60,52 @@ class DeliveryService {
   }
 
   /// Valida o código de retirada contra o pacote (uso único).
+  /// A comparação acontece DENTRO do banco (RPC check_pickup_code):
+  /// o código nunca volta para o app (C4).
   Future<bool> validatePickupCode(String packageId, String code) async {
+    final ok = await _rpc('check_pickup_code', {
+      'p_package': packageId,
+      'p_code': code.trim(),
+    });
+    return ok == true;
+  }
+
+  /// Lê o código de retirada de UM pacote, só para exibir ao porteiro
+  /// do condomínio (detalhes da encomenda / folha de entrega). A
+  /// linha é restrita ao condomínio dele pelo RLS; listagens nunca
+  /// trazem o código e a validação usa check_pickup_code (C4).
+  Future<Map<String, dynamic>?> getPickupCode(String packageId) async {
     final row = await _client
         .from(SupabaseConfig.packagesTable)
         .select('codigo_retirada, codigo_retirada_usado_em')
         .eq('id', packageId)
         .maybeSingle();
-    if (row == null) return false;
-    if (row['codigo_retirada_usado_em'] != null) return false;
-    final expected = (row['codigo_retirada'] ?? '').toString().trim();
-    return expected.isNotEmpty && expected == code.trim();
+    if (row == null) return null;
+    return Map<String, dynamic>.from(row as Map);
   }
 
   // --- PIN do morador ---
 
-  static String _hashPin(String pin) =>
-      sha256.convert(utf8.encode(pin)).toString();
-
+  /// O morador tem PIN cadastrado? Só devolve sim/não — o hash nunca
+  /// volta para o app (RPC has_pin, C3).
   Future<bool> hasPin(String residentId) async {
-    final row = await _client
-        .from(SupabaseConfig.residentsTable)
-        .select('pin_hash')
-        .eq('id', residentId)
-        .maybeSingle();
-    final hash = row?['pin_hash'] as String?;
-    return hash != null && hash.isNotEmpty;
+    final ok = await _rpc('has_pin', {'p_morador': residentId});
+    return ok == true;
   }
 
+  /// Grava o PIN com bcrypt + sal, dentro do banco (RPC set_pin, C3).
   Future<void> savePin(String residentId, String pin) async {
     if (pin.length != 4 || int.tryParse(pin) == null) {
       throw ArgumentError('PIN deve ter 4 dígitos');
     }
-    await _client
-        .from(SupabaseConfig.residentsTable)
-        .update({'pin_hash': _hashPin(pin)}).eq('id', residentId);
+    await _rpc('set_pin', {'p_morador': residentId, 'p_pin': pin});
   }
 
+  /// Valida o PIN dentro do banco (RPC check_pin, C3).
   Future<bool> validatePin(String residentId, String pin) async {
     if (pin.length != 4 || int.tryParse(pin) == null) return false;
-    final row = await _client
-        .from(SupabaseConfig.residentsTable)
-        .select('pin_hash')
-        .eq('id', residentId)
-        .maybeSingle();
-    final hash = row?['pin_hash'] as String?;
-    if (hash == null || hash.isEmpty) return false;
-    return hash == _hashPin(pin);
+    final ok = await _rpc('check_pin', {'p_morador': residentId, 'p_pin': pin});
+    return ok == true;
   }
 
   // --- Autorizados a retirar ---
@@ -246,7 +261,7 @@ class DeliveryService {
         .from(SupabaseConfig.packagesTable)
         .update(data)
         .eq('id', pkg.id)
-        .select('*, morador:moradores(*), tipo_entrega:tipos_entrega(*)')
+        .select(SupabaseService.packageSelect)
         .single();
 
     // 4. Log histórico (tabela existente)

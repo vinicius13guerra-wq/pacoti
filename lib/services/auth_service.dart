@@ -124,16 +124,24 @@ class AuthService {
         }
         try {
           final parts = nome.trim().split(RegExp(r'\s+'));
+          // O perfil é criado com o MESMO cliente da conta: no
+          // cadastro feito pelo síndico/master (cliente secundário),
+          // é a sessão do novo usuário que cria o próprio perfil —
+          // o RLS só permite inserir a própria linha (C1/C2).
+          final profileClient = useSecondaryInstance
+              ? _secondaryAuth()
+              : Supabase.instance.client;
           await SupabaseService().createUserProfile(
             uid,
             nome: parts.first,
             sobrenome: parts.length > 1 ? parts.sublist(1).join(' ') : '',
+            client: profileClient,
           );
           await SupabaseService().updateUserProfile(uid, {
             'papel': papel,
             'condominio_id': condoId,
             'codigo': codigo,
-          });
+          }, client: profileClient);
         } catch (_) {
           // Perfil não foi criado: a conta do Supabase Auth fica
           // órfã (sem perfil, não entra no app) — sem service key
