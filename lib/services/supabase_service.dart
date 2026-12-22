@@ -1,9 +1,11 @@
 import 'dart:math';
 import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
+
 import '../config/supabase_config.dart';
 import '../models/resident.dart';
 import '../models/package.dart';
@@ -130,8 +132,11 @@ class SupabaseService {
     return UserProfile.fromJson(response);
   }
 
-  Future<UserProfile> createUserProfile(String userId,
-      {String? nome, String? sobrenome}) async {
+  Future<UserProfile> createUserProfile(
+    String userId, {
+    String? nome,
+    String? sobrenome,
+  }) async {
     final now = DateTime.now().toIso8601String();
     final data = {
       'id': userId,
@@ -151,7 +156,9 @@ class SupabaseService {
   }
 
   Future<UserProfile> updateUserProfile(
-      String userId, Map<String, dynamic> data) async {
+    String userId,
+    Map<String, dynamic> data,
+  ) async {
     data['updated_at'] = DateTime.now().toIso8601String();
 
     final response = await Supabase.instance.client
@@ -226,8 +233,7 @@ class SupabaseService {
 
   /// Busca um condomínio pelo código de convite (sem diferenciar
   /// maiúsculas/minúsculas). Null quando não existe.
-  Future<Map<String, dynamic>?> getCondominiumByInviteCode(
-      String code) async {
+  Future<Map<String, dynamic>?> getCondominiumByInviteCode(String code) async {
     final normalized = code.trim().toUpperCase();
     if (normalized.isEmpty) return null;
     try {
@@ -239,6 +245,30 @@ class SupabaseService {
       return row == null ? null : Map<String, dynamic>.from(row as Map);
     } catch (_) {
       return null;
+    }
+  }
+
+  /// Aloca o próximo código sequencial do condomínio (1, 2, 3...),
+  /// único dentro do condomínio e compartilhado por porteiros e
+  /// moradores. A alocação é feita pela função next_codigo no banco
+  /// (UPDATE atômico com trava de linha): dois cadastros ao mesmo
+  /// tempo nunca pegam o mesmo número. NÃO calcular max+1 no app.
+  /// Erro claro quando a função ainda não existe (falta rodar o SQL
+  /// novo da migration 002 no Supabase).
+  Future<int> allocateCodigo(String condoId) async {
+    try {
+      final result = await Supabase.instance.client.rpc(
+        'next_codigo',
+        params: {'p_condo': condoId},
+      );
+      return (result as num).toInt();
+    } catch (e) {
+      if (e.toString().contains('next_codigo')) {
+        throw Exception(
+          'Falta rodar o SQL novo no Supabase (função next_codigo).',
+        );
+      }
+      rethrow;
     }
   }
 
@@ -257,8 +287,10 @@ class SupabaseService {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     final rnd = Random.secure();
     for (var attempt = 0; attempt < 5; attempt++) {
-      final code =
-          List.generate(6, (_) => chars[rnd.nextInt(chars.length)]).join();
+      final code = List.generate(
+        6,
+        (_) => chars[rnd.nextInt(chars.length)],
+      ).join();
       try {
         final row = await Supabase.instance.client
             .from('condominios')
@@ -285,8 +317,7 @@ class SupabaseService {
         }
       }
     }
-    throw Exception(
-        'Não foi possível criar o condomínio. Tente novamente.');
+    throw Exception('Não foi possível criar o condomínio. Tente novamente.');
   }
 
   /// IDs dos pacotes que já têm ao menos um registro de notificação
@@ -331,15 +362,18 @@ class SupabaseService {
           .toList();
       results = results.where((json) {
         final fullName = _normalize(
-            '${json['nome'] ?? ''} ${json['sobrenome'] ?? ''}');
+          '${json['nome'] ?? ''} ${json['sobrenome'] ?? ''}',
+        );
         final bloco = _normalize(json['bloco'] ?? '');
         final apartamento = _normalize(json['apartamento'] ?? '');
         final whatsapp = _normalize(json['whatsapp'] ?? '');
-        return words.every((w) =>
-            fullName.contains(w) ||
-            bloco.contains(w) ||
-            apartamento.contains(w) ||
-            whatsapp.contains(w));
+        return words.every(
+          (w) =>
+              fullName.contains(w) ||
+              bloco.contains(w) ||
+              apartamento.contains(w) ||
+              whatsapp.contains(w),
+        );
       }).toList();
     }
 
@@ -424,25 +458,33 @@ class SupabaseService {
       packages = packages.where((p) {
         final dataRecebimento =
             DateTime.tryParse(p['data_recebimento']?.toString() ?? '') ??
-                DateTime.now();
-        return dataRecebimento
-            .isAfter(dateFrom.subtract(const Duration(days: 1)));
+            DateTime.now();
+        return dataRecebimento.isAfter(
+          dateFrom.subtract(const Duration(days: 1)),
+        );
       }).toList();
     }
 
     if (dateTo != null) {
-      final endOfDay =
-          DateTime(dateTo.year, dateTo.month, dateTo.day, 23, 59, 59);
+      final endOfDay = DateTime(
+        dateTo.year,
+        dateTo.month,
+        dateTo.day,
+        23,
+        59,
+        59,
+      );
       packages = packages.where((p) {
         final dataRecebimento =
             DateTime.tryParse(p['data_recebimento']?.toString() ?? '') ??
-                DateTime.now();
+            DateTime.now();
         return dataRecebimento.isBefore(endOfDay.add(const Duration(days: 1)));
       }).toList();
     }
 
-    List<Package> result =
-        packages.map((json) => Package.fromJson(json)).toList();
+    List<Package> result = packages
+        .map((json) => Package.fromJson(json))
+        .toList();
 
     if (searchQuery != null && searchQuery.isNotEmpty) {
       final lowerQuery = searchQuery.toLowerCase();
@@ -545,10 +587,7 @@ class SupabaseService {
   }
 
   Future<Package> markAsReceived(String id) async {
-    return updatePackage(id, {
-      'status': 'recebido',
-      'data_entrega': null,
-    });
+    return updatePackage(id, {'status': 'recebido', 'data_entrega': null});
   }
 
   // --- Delivery Types ---
@@ -581,9 +620,7 @@ class SupabaseService {
     try {
       final response = await Supabase.instance.client
           .from(SupabaseConfig.deliveryTypesTable)
-          .insert({
-            'nome': normalizedName,
-          })
+          .insert({'nome': normalizedName})
           .select()
           .single();
 
@@ -611,18 +648,19 @@ class SupabaseService {
     await Supabase.instance.client
         .from(SupabaseConfig.notificationsTable)
         .insert({
-      'protocolo_id': packageId,
-      'morador_id': residentId,
-      'tipo': tipo,
-      'sucesso': sucesso,
-      'mensagem': mensagem,
-    });
+          'protocolo_id': packageId,
+          'morador_id': residentId,
+          'tipo': tipo,
+          'sucesso': sucesso,
+          'mensagem': mensagem,
+        });
 
     // Update last_notified_at on the package
     try {
       await Supabase.instance.client
           .from(SupabaseConfig.packagesTable)
-          .update({'last_notified_at': now}).eq('id', packageId);
+          .update({'last_notified_at': now})
+          .eq('id', packageId);
     } catch (_) {
       // If column doesn't exist yet, silently ignore
     }
@@ -663,8 +701,11 @@ class SupabaseService {
 
       await Supabase.instance.client.storage
           .from(SupabaseConfig.packagePhotosBucket)
-          .uploadBinary(path, Uint8List.fromList(bytes),
-              fileOptions: const FileOptions(upsert: true));
+          .uploadBinary(
+            path,
+            Uint8List.fromList(bytes),
+            fileOptions: const FileOptions(upsert: true),
+          );
 
       final publicUrl = Supabase.instance.client.storage
           .from(SupabaseConfig.packagePhotosBucket)
@@ -697,8 +738,11 @@ class SupabaseService {
 
       await Supabase.instance.client.storage
           .from(SupabaseConfig.packagePhotosBucket)
-          .uploadBinary(path, Uint8List.fromList(bytes),
-              fileOptions: const FileOptions(upsert: true));
+          .uploadBinary(
+            path,
+            Uint8List.fromList(bytes),
+            fileOptions: const FileOptions(upsert: true),
+          );
 
       final publicUrl = Supabase.instance.client.storage
           .from(SupabaseConfig.packagePhotosBucket)
@@ -715,8 +759,9 @@ class SupabaseService {
   }
 
   String? _extractPathFromUrl(String url, String bucket) {
-    final prefix =
-        Supabase.instance.client.storage.from(bucket).getPublicUrl('');
+    final prefix = Supabase.instance.client.storage
+        .from(bucket)
+        .getPublicUrl('');
     if (url.startsWith(prefix)) {
       return url.substring(prefix.length);
     }

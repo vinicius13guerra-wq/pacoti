@@ -10,12 +10,12 @@ Future<String>? _cachedVersion;
 
 Future<String> getAppVersion() {
   _cachedVersion ??= PackageInfo.fromPlatform().then(
-        (info) => 'v${info.version}+${info.buildNumber}',
-        onError: (_) => 'v$kFallbackAppVersion',
-      );
+    (info) => 'v${info.version}+${info.buildNumber}',
+    onError: (_) => 'v$kFallbackAppVersion',
+  );
   return _cachedVersion!;
 }
 
 /// Último recurso se a leitura da plataforma falhar. Manter igual à
 /// versão do pubspec.
-const String kFallbackAppVersion = '1.0.14+15';
+const String kFallbackAppVersion = '1.0.15+16';

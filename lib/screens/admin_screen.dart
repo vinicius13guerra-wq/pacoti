@@ -1,21 +1,35 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../config/app_theme.dart';
 import '../models/user_role.dart';
 import '../services/admin_service.dart';
+import '../services/auth_service.dart';
 import '../services/role_service.dart';
 import '../services/supabase_service.dart';
+
+/// Seção da área de administração aberta a partir de Ajustes:
+/// Condomínios, Porteiros ou Síndicos (só o master vê as três).
+enum AdminSection { condominios, porteiros, sindicos }
 
 /// Área de administração (rota /admin, protegida por login):
 /// - admin_master: vê todos os condomínios com os códigos de convite,
 ///   cria condomínio novo e, por condomínio, promove um usuário a
-///   admin_condominio (ou rebaixa de volta a morador).
+///   admin_condominio (ou rebaixa de volta a morador). Nas seções
+///   Porteiros e Síndicos vê todos os usuários daquele papel, cadastra
+///   porteiro novo e redefine a senha de qualquer usuário por código.
 /// - admin_condominio: vê o código do seu condomínio e a lista de
-///   usuários dele (somente leitura).
+///   usuários dele, cadastra morador e redefine senhas.
 /// O drawer só mostra o acesso para quem tem o papel; os botões de
-/// ação só existem na visão do master.
+/// ação só existem para quem pode usar. As seções também são
+/// acessadas pela tela de Ajustes.
 class AdminScreen extends StatefulWidget {
-  const AdminScreen({super.key});
+  final AdminSection initialSection;
+
+  const AdminScreen({
+    super.key,
+    this.initialSection = AdminSection.condominios,
+  });
 
   @override
   State<AdminScreen> createState() => _AdminScreenState();
@@ -27,16 +41,24 @@ class _AdminScreenState extends State<AdminScreen> {
   String? _ownCondoName;
   String? _ownCondoCode;
 
+  late AdminSection _section;
+
   List<Map<String, dynamic>> _condos = [];
+  Map<String, String> _condoNames = {};
   String? _selectedCondoId;
   List<Map<String, dynamic>> _users = [];
   bool _loadingUsers = false;
+
+  /// Usuários da seção atual (Porteiros ou Síndicos, só master).
+  List<Map<String, dynamic>> _sectionUsers = [];
+  bool _loadingSectionUsers = false;
 
   final _nameController = TextEditingController();
 
   @override
   void initState() {
     super.initState();
+    _section = widget.initialSection;
     _load();
   }
 
@@ -54,6 +76,11 @@ class _AdminScreenState extends State<AdminScreen> {
     try {
       if (RoleService().isMaster) {
         _condos = await AdminService().getAllCondominiums();
+        _condoNames = {
+          for (final c in _condos)
+            (c['id'] as String): (c['nome'] as String? ?? 'Sem nome'),
+        };
+        await _loadSectionUsers();
       } else if (RoleService().isCondoAdmin) {
         final condo = await SupabaseService().getCurrentCondominium();
         _ownCondoName = condo?['nome'] as String?;
@@ -68,6 +95,31 @@ class _AdminScreenState extends State<AdminScreen> {
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  Future<void> _loadSectionUsers() async {
+    if (!RoleService().isMaster) return;
+    if (_section == AdminSection.condominios) return;
+    setState(() => _loadingSectionUsers = true);
+    try {
+      final papel = _section == AdminSection.porteiros
+          ? 'porteiro'
+          : 'admin_condominio';
+      _sectionUsers = await AdminService().getProfilesByRole(papel);
+    } catch (_) {
+      _sectionUsers = [];
+    } finally {
+      if (mounted) setState(() => _loadingSectionUsers = false);
+    }
+  }
+
+  void _switchSection(AdminSection section) {
+    setState(() {
+      _section = section;
+      _selectedCondoId = null;
+      _users = [];
+    });
+    _loadSectionUsers();
   }
 
   Future<void> _selectCondo(String condoId) async {
@@ -135,11 +187,89 @@ class _AdminScreenState extends State<AdminScreen> {
   Future<void> _setRole(String userId, UserRole role) async {
     try {
       await AdminService().setUserRole(userId, role.value);
-      if (_selectedCondoId != null) await _selectCondo(_selectedCondoId!);
+      if (_selectedCondoId != null) {
+        await _selectCondo(_selectedCondoId!);
+      } else if (RoleService().isMaster &&
+          _section != AdminSection.condominios) {
+        await _loadSectionUsers();
+      } else if (RoleService().isCondoAdmin) {
+        final condoId = RoleService().condominioId;
+        if (condoId != null) {
+          _users = await AdminService().getProfilesByCondominium(condoId);
+        }
+        if (mounted) setState(() {});
+      }
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Não foi possível alterar o papel.')),
+      );
+    }
+  }
+
+  /// Abre o diálogo de cadastro de usuário (síndico/master). O
+  /// usuário criado ganha o próximo código sequencial do condomínio;
+  /// a conta é criada numa instância secundária do Firebase, então a
+  /// sessão de quem cadastra não muda. Devolve o código gerado.
+  Future<void> _showRegisterUserDialog({
+    String? fixedCondoId,
+    String? fixedPapel,
+  }) async {
+    final created = await showDialog<int>(
+      context: context,
+      builder: (_) => _RegisterUserDialog(
+        fixedCondoId: fixedCondoId,
+        fixedPapel: fixedPapel,
+        condos: _condos,
+      ),
+    );
+    if (created != null && mounted) {
+      await _load();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Usuário criado! Código: $created — anote e passe para ele.',
+          ),
+          duration: const Duration(seconds: 6),
+        ),
+      );
+    }
+  }
+
+  Future<void> _showResetPasswordDialog(Map<String, dynamic> user) async {
+    final codigo = user['codigo'] as int?;
+    final condoId = user['condominio_id'] as String?;
+    if (codigo == null || condoId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Conta antiga sem código: a senha só pode ser trocada pelo próprio usuário, no Perfil.',
+          ),
+        ),
+      );
+      return;
+    }
+    final name =
+        '${(user['nome'] as String? ?? '').trim()} ${(user['sobrenome'] as String? ?? '').trim()}'
+            .trim();
+    final done = await showDialog<bool>(
+      context: context,
+      builder: (_) => _ResetPasswordDialog(
+        userId: user['id'] as String,
+        condoId: condoId,
+        codigo: codigo,
+        userName: name.isEmpty ? 'Usuário $codigo' : name,
+      ),
+    );
+    if (done == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Senha temporária definida. Avise o usuário e peça para trocar a senha no Perfil.',
+          ),
+          duration: Duration(seconds: 5),
+        ),
       );
     }
   }
@@ -162,7 +292,51 @@ class _AdminScreenState extends State<AdminScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  if (role == UserRole.adminMaster) ..._masterSection(),
+                  if (role == UserRole.adminMaster) ...[
+                    SegmentedButton<AdminSection>(
+                      segments: const [
+                        ButtonSegment<AdminSection>(
+                          value: AdminSection.condominios,
+                          icon: Icon(Icons.apartment_outlined, size: 18),
+                          label: Text('Condomínios'),
+                        ),
+                        ButtonSegment<AdminSection>(
+                          value: AdminSection.porteiros,
+                          icon: Icon(Icons.security_outlined, size: 18),
+                          label: Text('Porteiros'),
+                        ),
+                        ButtonSegment<AdminSection>(
+                          value: AdminSection.sindicos,
+                          icon: Icon(
+                            Icons.admin_panel_settings_outlined,
+                            size: 18,
+                          ),
+                          label: Text('Síndicos'),
+                        ),
+                      ],
+                      selected: {_section},
+                      onSelectionChanged: (selection) =>
+                          _switchSection(selection.first),
+                    ),
+                    const SizedBox(height: 16),
+                    if (_section == AdminSection.condominios)
+                      ..._masterCondominiosSection(),
+                    if (_section == AdminSection.porteiros)
+                      ..._roleListSection(
+                        title: 'Porteiros',
+                        users: _sectionUsers,
+                        loading: _loadingSectionUsers,
+                        showRegister: true,
+                        fixedPapel: 'porteiro',
+                      ),
+                    if (_section == AdminSection.sindicos)
+                      ..._roleListSection(
+                        title: 'Síndicos',
+                        users: _sectionUsers,
+                        loading: _loadingSectionUsers,
+                        showRegister: false,
+                      ),
+                  ],
                   if (role == UserRole.adminCondominio) ..._condoAdminSection(),
                   if (role != UserRole.adminMaster &&
                       role != UserRole.adminCondominio)
@@ -175,7 +349,7 @@ class _AdminScreenState extends State<AdminScreen> {
     );
   }
 
-  List<Widget> _masterSection() {
+  List<Widget> _masterCondominiosSection() {
     return [
       // Criar condomínio (só o master vê esta tela).
       TextField(
@@ -235,13 +409,73 @@ class _AdminScreenState extends State<AdminScreen> {
         ),
         if (_selectedCondoId == condo['id']) ...[
           const SizedBox(height: 8),
-          _usersSection(canManage: true),
+          _usersSection(canManageRole: true, canResetPassword: true),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () =>
+                _showRegisterUserDialog(fixedCondoId: condo['id'] as String),
+            icon: const Icon(Icons.person_add_outlined, size: 20),
+            label: const Text('Cadastrar usuário neste condomínio'),
+          ),
         ],
       ],
     ];
   }
 
+  /// Lista de usuários de um papel (Porteiros ou Síndicos, só master).
+  List<Widget> _roleListSection({
+    required String title,
+    required List<Map<String, dynamic>> users,
+    required bool loading,
+    required bool showRegister,
+    String? fixedPapel,
+  }) {
+    return [
+      Row(
+        children: [
+          Expanded(
+            child: Text(
+              '$title (${users.length})',
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w700),
+            ),
+          ),
+          if (showRegister)
+            FilledButton.icon(
+              onPressed: () => _showRegisterUserDialog(fixedPapel: fixedPapel),
+              icon: const Icon(Icons.person_add_outlined, size: 20),
+              label: Text(
+                fixedPapel == 'porteiro' ? 'Cadastrar porteiro' : 'Cadastrar',
+              ),
+            ),
+        ],
+      ),
+      const SizedBox(height: 8),
+      if (loading)
+        const Padding(
+          padding: EdgeInsets.all(16),
+          child: Center(child: CircularProgressIndicator()),
+        )
+      else if (users.isEmpty)
+        const Text('Nenhum usuário com este papel ainda.')
+      else
+        Column(
+          children: [
+            for (final user in users)
+              _userTile(user, canManageRole: true, canResetPassword: true),
+          ],
+        ),
+    ];
+  }
+
   List<Widget> _condoAdminSection() {
+    // Quando vem de Ajustes > Porteiros, mostra só os porteiros do
+    // condomínio (com botão de cadastrar porteiro); senão, todos os
+    // usuários (com botão de cadastrar morador).
+    final showingPorteiros = _section == AdminSection.porteiros;
+    final users = showingPorteiros
+        ? _users.where((u) => (u['papel'] as String?) == 'porteiro').toList()
+        : _users;
     return [
       Card(
         child: ListTile(
@@ -254,60 +488,618 @@ class _AdminScreenState extends State<AdminScreen> {
         ),
       ),
       const SizedBox(height: 16),
-      Text(
-        'Usuários do condomínio (${_users.length})',
-        style: Theme.of(context).textTheme.titleMedium
-            ?.copyWith(fontWeight: FontWeight.w700),
+      Row(
+        children: [
+          Expanded(
+            child: Text(
+              showingPorteiros
+                  ? 'Porteiros do condomínio (${users.length})'
+                  : 'Usuários do condomínio (${users.length})',
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w700),
+            ),
+          ),
+          FilledButton.icon(
+            onPressed: () => _showRegisterUserDialog(
+              fixedCondoId: RoleService().condominioId,
+              fixedPapel: showingPorteiros ? 'porteiro' : 'morador',
+            ),
+            icon: const Icon(Icons.person_add_outlined, size: 20),
+            label: Text(
+              showingPorteiros ? 'Cadastrar porteiro' : 'Cadastrar morador',
+            ),
+          ),
+        ],
       ),
       const SizedBox(height: 8),
-      _usersSection(canManage: false),
+      _usersList(users, canManageRole: false, canResetPassword: true),
     ];
   }
 
-  Widget _usersSection({required bool canManage}) {
+  Widget _usersList(
+    List<Map<String, dynamic>> users, {
+    required bool canManageRole,
+    required bool canResetPassword,
+  }) {
     if (_loadingUsers) {
       return const Padding(
         padding: EdgeInsets.all(16),
         child: Center(child: CircularProgressIndicator()),
       );
     }
-    if (_users.isEmpty) {
+    if (users.isEmpty) {
       return const Text('Nenhum usuário vinculado a este condomínio.');
     }
     return Column(
       children: [
-        for (final user in _users)
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.person_outlined),
-              title: Text(
-                '${(user['nome'] as String? ?? '').trim()} ${(user['sobrenome'] as String? ?? '').trim()}'
-                    .trim(),
-              ),
-              subtitle: Text(
-                UserRole.fromString(user['papel'] as String?).label,
-              ),
-              trailing: canManage ? _roleAction(user) : null,
-            ),
+        for (final user in users)
+          _userTile(
+            user,
+            canManageRole: canManageRole,
+            canResetPassword: canResetPassword,
           ),
       ],
     );
   }
 
-  Widget? _roleAction(Map<String, dynamic> user) {
+  Widget _usersSection({
+    required bool canManageRole,
+    required bool canResetPassword,
+  }) {
+    return _usersList(
+      _users,
+      canManageRole: canManageRole,
+      canResetPassword: canResetPassword,
+    );
+  }
+
+  Widget _userTile(
+    Map<String, dynamic> user, {
+    required bool canManageRole,
+    required bool canResetPassword,
+  }) {
     final papel = UserRole.fromString(user['papel'] as String?);
-    final userId = user['id'] as String;
-    // O master nunca é rebaixado por aqui.
+    final name =
+        '${(user['nome'] as String? ?? '').trim()} ${(user['sobrenome'] as String? ?? '').trim()}'
+            .trim();
+    final codigo = user['codigo'] as int?;
+    final condoName = _condoNames[user['condominio_id'] as String?];
+    final subtitle = [
+      papel.label,
+      if (codigo != null) 'Código $codigo',
+      if (condoName != null) condoName,
+    ].join(' • ');
+    return Card(
+      child: ListTile(
+        leading: const Icon(Icons.person_outlined),
+        title: Text(name.isEmpty ? 'Sem nome' : name),
+        subtitle: Text(subtitle),
+        trailing: _userTrailing(
+          user,
+          papel: papel,
+          canManageRole: canManageRole,
+          canResetPassword: canResetPassword,
+        ),
+      ),
+    );
+  }
+
+  Widget? _userTrailing(
+    Map<String, dynamic> user, {
+    required UserRole papel,
+    required bool canManageRole,
+    required bool canResetPassword,
+  }) {
+    // O master nunca é rebaixado nem tem a senha redefinida por aqui.
     if (papel == UserRole.adminMaster) return null;
-    if (papel == UserRole.adminCondominio) {
-      return TextButton(
-        onPressed: () => _setRole(userId, UserRole.morador),
-        child: const Text('Voltar a morador'),
+    final actions = <Widget>[];
+    if (canResetPassword) {
+      actions.add(
+        IconButton(
+          icon: const Icon(Icons.key_rounded),
+          tooltip: 'Redefinir senha',
+          onPressed: () => _showResetPasswordDialog(user),
+        ),
       );
     }
-    return TextButton(
-      onPressed: () => _setRole(userId, UserRole.adminCondominio),
-      child: const Text('Tornar admin'),
+    if (canManageRole) {
+      final userId = user['id'] as String;
+      if (papel == UserRole.adminCondominio) {
+        actions.add(
+          TextButton(
+            onPressed: () => _setRole(userId, UserRole.morador),
+            child: const Text('Voltar a morador'),
+          ),
+        );
+      } else {
+        actions.add(
+          TextButton(
+            onPressed: () => _setRole(userId, UserRole.adminCondominio),
+            child: const Text('Tornar admin'),
+          ),
+        );
+      }
+    }
+    if (actions.isEmpty) return null;
+    return Row(mainAxisSize: MainAxisSize.min, children: actions);
+  }
+}
+
+/// Diálogo para cadastrar um usuário (síndico/master): nome + senha
+/// inicial (+ confirmação). O usuário ganha o próximo código
+/// sequencial do condomínio automaticamente. [fixedCondoId] trava o
+/// condomínio (síndico); sem ele, o master escolhe numa lista.
+/// [fixedPapel] trava o papel; sem ele, mostra os ChoiceChips
+/// porteiro/morador. Devolve o código gerado.
+class _RegisterUserDialog extends StatefulWidget {
+  final String? fixedCondoId;
+  final String? fixedPapel;
+  final List<Map<String, dynamic>> condos;
+
+  const _RegisterUserDialog({
+    this.fixedCondoId,
+    this.fixedPapel,
+    required this.condos,
+  });
+
+  @override
+  State<_RegisterUserDialog> createState() => _RegisterUserDialogState();
+}
+
+class _RegisterUserDialogState extends State<_RegisterUserDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _nameController = TextEditingController();
+  final _passwordController = TextEditingController();
+  final _confirmPasswordController = TextEditingController();
+
+  String? _selectedCondoId;
+  String? _papel;
+  bool _isLoading = false;
+  bool _passwordVisible = false;
+  String? _errorMessage;
+  int? _createdCode;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedCondoId = widget.fixedCondoId;
+    _papel = widget.fixedPapel;
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _passwordController.dispose();
+    _confirmPasswordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    final condoId = _selectedCondoId;
+    if (condoId == null) {
+      setState(() => _errorMessage = 'Escolha o condomínio');
+      return;
+    }
+    if (_papel == null) {
+      setState(() => _errorMessage = 'Escolha se é porteiro ou morador');
+      return;
+    }
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+    try {
+      final codigo = await AuthService().signUpWithCode(
+        condoId: condoId,
+        nome: _nameController.text.trim(),
+        senha: _passwordController.text,
+        papel: _papel!,
+        useSecondaryInstance: true,
+      );
+      if (!mounted) return;
+      setState(() {
+        _createdCode = codigo;
+        _isLoading = false;
+      });
+    } on Exception catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = e.toString().replaceAll('Exception: ', '');
+        _isLoading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final created = _createdCode != null;
+    return AlertDialog(
+      title: Text(created ? 'Usuário criado!' : 'Cadastrar usuário'),
+      scrollable: true,
+      content: created ? _successView() : _formView(),
+      actions: created
+          ? [
+              FilledButton(
+                onPressed: () => Navigator.of(context).pop(_createdCode),
+                child: const Text('Concluir'),
+              ),
+            ]
+          : [
+              TextButton(
+                onPressed: _isLoading
+                    ? null
+                    : () => Navigator.of(context).pop(),
+                child: const Text('Cancelar'),
+              ),
+              FilledButton(
+                onPressed: _isLoading ? null : _submit,
+                child: _isLoading
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Text('Cadastrar'),
+              ),
+            ],
+    );
+  }
+
+  Widget _successView() {
+    final code = _createdCode!;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          'Anote o código do usuário — ele vai entrar com ele, junto com a senha:',
+        ),
+        const SizedBox(height: 16),
+        Center(
+          child: Text(
+            '$code',
+            style: const TextStyle(fontSize: 48, fontWeight: FontWeight.w800),
+          ),
+        ),
+        const SizedBox(height: 16),
+        OutlinedButton.icon(
+          onPressed: () async {
+            await Clipboard.setData(ClipboardData(text: '$code'));
+            if (context.mounted) {
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(const SnackBar(content: Text('Código copiado!')));
+            }
+          },
+          icon: const Icon(Icons.copy_rounded, size: 18),
+          label: const Text('Copiar código'),
+        ),
+      ],
+    );
+  }
+
+  Widget _formView() {
+    return Form(
+      key: _formKey,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_errorMessage != null)
+            Container(
+              padding: const EdgeInsets.all(12),
+              margin: const EdgeInsets.only(bottom: 16),
+              decoration: BoxDecoration(
+                color: AppColors.accentRed.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: AppColors.accentRed.withValues(alpha: 0.3),
+                ),
+              ),
+              child: Text(
+                _errorMessage!,
+                style: const TextStyle(
+                  color: AppColors.accentRed,
+                  fontSize: 13,
+                ),
+              ),
+            ),
+          if (widget.fixedCondoId == null) ...[
+            DropdownButtonFormField<String>(
+              value: _selectedCondoId,
+              decoration: const InputDecoration(
+                labelText: 'Condomínio *',
+                prefixIcon: Icon(Icons.apartment_outlined),
+              ),
+              items: [
+                for (final condo in widget.condos)
+                  DropdownMenuItem<String>(
+                    value: condo['id'] as String,
+                    child: Text((condo['nome'] as String?) ?? 'Sem nome'),
+                  ),
+              ],
+              onChanged: (value) => setState(() => _selectedCondoId = value),
+              validator: (value) =>
+                  value == null ? 'Escolha o condomínio' : null,
+            ),
+            const SizedBox(height: 16),
+          ],
+          TextFormField(
+            controller: _nameController,
+            textCapitalization: TextCapitalization.words,
+            textInputAction: TextInputAction.next,
+            decoration: const InputDecoration(
+              labelText: 'Nome completo *',
+              hintText: 'Ex: João Silva Santos',
+              prefixIcon: Icon(Icons.person_outlined),
+            ),
+            validator: (value) {
+              if (value == null || value.trim().isEmpty) {
+                return 'Informe o nome completo';
+              }
+              return null;
+            },
+          ),
+          const SizedBox(height: 16),
+          TextFormField(
+            controller: _passwordController,
+            obscureText: !_passwordVisible,
+            textInputAction: TextInputAction.next,
+            decoration: InputDecoration(
+              labelText: 'Senha inicial *',
+              hintText: 'Mínimo 6 caracteres',
+              prefixIcon: const Icon(Icons.lock_outlined),
+              suffixIcon: IconButton(
+                icon: Icon(
+                  _passwordVisible
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined,
+                ),
+                onPressed: () =>
+                    setState(() => _passwordVisible = !_passwordVisible),
+              ),
+            ),
+            validator: (value) {
+              if (value == null || value.isEmpty) {
+                return 'Informe uma senha inicial';
+              }
+              if (value.length < 6) {
+                return 'A senha deve ter no mínimo 6 caracteres';
+              }
+              return null;
+            },
+          ),
+          const SizedBox(height: 16),
+          TextFormField(
+            controller: _confirmPasswordController,
+            obscureText: true,
+            textInputAction: TextInputAction.done,
+            onFieldSubmitted: (_) => _submit(),
+            decoration: const InputDecoration(
+              labelText: 'Confirmar senha *',
+              prefixIcon: Icon(Icons.lock_outlined),
+            ),
+            validator: (value) {
+              if (value == null || value.isEmpty) {
+                return 'Confirme a senha';
+              }
+              if (value != _passwordController.text) {
+                return 'As senhas não coincidem';
+              }
+              return null;
+            },
+          ),
+          if (widget.fixedPapel == null) ...[
+            const SizedBox(height: 20),
+            Text(
+              'Papel *',
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: ChoiceChip(
+                    label: const Text('Porteiro'),
+                    avatar: const Icon(Icons.security_outlined, size: 18),
+                    selected: _papel == 'porteiro',
+                    onSelected: (_) => setState(() => _papel = 'porteiro'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ChoiceChip(
+                    label: const Text('Morador'),
+                    avatar: const Icon(Icons.home_outlined, size: 18),
+                    selected: _papel == 'morador',
+                    onSelected: (_) => setState(() => _papel = 'morador'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 8),
+          Text(
+            'O usuário entra com o código gerado + esta senha. Avise os dois a ele.',
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: Colors.grey.shade600),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Diálogo para redefinir a senha de um usuário (síndico/master):
+/// define uma senha temporária — o usuário entra com ela e troca
+/// depois no Perfil. Só funciona para contas por código.
+class _ResetPasswordDialog extends StatefulWidget {
+  final String userId;
+  final String condoId;
+  final int codigo;
+  final String userName;
+
+  const _ResetPasswordDialog({
+    required this.userId,
+    required this.condoId,
+    required this.codigo,
+    required this.userName,
+  });
+
+  @override
+  State<_ResetPasswordDialog> createState() => _ResetPasswordDialogState();
+}
+
+class _ResetPasswordDialogState extends State<_ResetPasswordDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _passwordController = TextEditingController();
+  final _confirmPasswordController = TextEditingController();
+  bool _isLoading = false;
+  bool _passwordVisible = false;
+  String? _errorMessage;
+
+  @override
+  void dispose() {
+    _passwordController.dispose();
+    _confirmPasswordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+    try {
+      await AuthService().resetUserPassword(
+        userId: widget.userId,
+        condoId: widget.condoId,
+        codigo: widget.codigo,
+        newPassword: _passwordController.text,
+      );
+      if (!mounted) return;
+      Navigator.of(context).pop(true);
+    } on Exception catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = e.toString().replaceAll('Exception: ', '');
+        _isLoading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text('Redefinir senha de ${widget.userName}'),
+      scrollable: true,
+      content: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (_errorMessage != null)
+              Container(
+                padding: const EdgeInsets.all(12),
+                margin: const EdgeInsets.only(bottom: 16),
+                decoration: BoxDecoration(
+                  color: AppColors.accentRed.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: AppColors.accentRed.withValues(alpha: 0.3),
+                  ),
+                ),
+                child: Text(
+                  _errorMessage!,
+                  style: const TextStyle(
+                    color: AppColors.accentRed,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+            TextFormField(
+              controller: _passwordController,
+              obscureText: !_passwordVisible,
+              textInputAction: TextInputAction.next,
+              decoration: InputDecoration(
+                labelText: 'Senha temporária *',
+                hintText: 'Mínimo 6 caracteres',
+                prefixIcon: const Icon(Icons.lock_outlined),
+                suffixIcon: IconButton(
+                  icon: Icon(
+                    _passwordVisible
+                        ? Icons.visibility_off_outlined
+                        : Icons.visibility_outlined,
+                  ),
+                  onPressed: () =>
+                      setState(() => _passwordVisible = !_passwordVisible),
+                ),
+              ),
+              validator: (value) {
+                if (value == null || value.isEmpty) {
+                  return 'Informe a senha temporária';
+                }
+                if (value.length < 6) {
+                  return 'A senha deve ter no mínimo 6 caracteres';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _confirmPasswordController,
+              obscureText: true,
+              textInputAction: TextInputAction.done,
+              onFieldSubmitted: (_) => _submit(),
+              decoration: const InputDecoration(
+                labelText: 'Confirmar senha *',
+                prefixIcon: Icon(Icons.lock_outlined),
+              ),
+              validator: (value) {
+                if (value == null || value.isEmpty) {
+                  return 'Confirme a senha';
+                }
+                if (value != _passwordController.text) {
+                  return 'As senhas não coincidem';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Avise a senha ao usuário e peça para ele trocar no Perfil depois.',
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: Colors.grey.shade600),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _isLoading ? null : () => Navigator.of(context).pop(),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          onPressed: _isLoading ? null : _submit,
+          child: _isLoading
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+              : const Text('Redefinir'),
+        ),
+      ],
     );
   }
 }

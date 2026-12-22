@@ -12,10 +12,15 @@ class RoleService {
 
   UserRole _role = UserRole.porteiro;
   String? _condominioId;
+
+  /// Código sequencial do usuário logado dentro do condomínio
+  /// (null para contas antigas por e-mail).
+  int? _codigo;
   bool _loaded = false;
 
   UserRole get role => _role;
   String? get condominioId => _condominioId;
+  int? get codigo => _codigo;
   bool get isLoaded => _loaded;
 
   bool get isMaster => _role == UserRole.adminMaster;
@@ -29,6 +34,7 @@ class RoleService {
     final profile = await SupabaseService().getCurrentUserProfile();
     _role = UserRole.fromString(profile?.papel);
     _condominioId = profile?.condominioId;
+    _codigo = profile?.codigo;
     _loaded = true;
   }
 
@@ -36,6 +42,7 @@ class RoleService {
   void clear() {
     _role = UserRole.porteiro;
     _condominioId = null;
+    _codigo = null;
     _loaded = false;
   }
 }

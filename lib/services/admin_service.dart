@@ -46,4 +46,34 @@ class AdminService {
         })
         .eq('id', userId);
   }
+
+  /// Usuários com um papel em TODOS os condomínios (só o master usa:
+  /// lista de Porteiros e de Síndicos).
+  Future<List<Map<String, dynamic>>> getProfilesByRole(String papel) async {
+    final response = await Supabase.instance.client
+        .from('profiles')
+        .select()
+        .eq('papel', papel)
+        .order('nome');
+    return (response as List)
+        .map((row) => Map<String, dynamic>.from(row as Map))
+        .toList();
+  }
+
+  /// Usuários com um papel dentro de um condomínio (o síndico usa
+  /// para ver os porteiros do condomínio dele).
+  Future<List<Map<String, dynamic>>> getProfilesByCondominiumAndRole(
+    String condoId,
+    String papel,
+  ) async {
+    final response = await Supabase.instance.client
+        .from('profiles')
+        .select()
+        .eq('condominio_id', condoId)
+        .eq('papel', papel)
+        .order('nome');
+    return (response as List)
+        .map((row) => Map<String, dynamic>.from(row as Map))
+        .toList();
+  }
 }

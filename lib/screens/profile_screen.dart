@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+
+import '../services/auth_service.dart';
 import '../services/supabase_service.dart';
 import '../models/user_profile.dart';
+import '../models/user_role.dart';
 import '../config/app_theme.dart';
 import '../config/routes.dart';
 
@@ -12,9 +15,7 @@ class ProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Meu Perfil'),
-      ),
+      appBar: AppBar(title: const Text('Meu Perfil')),
       body: FutureBuilder<UserProfile?>(
         future: SupabaseService().getCurrentUserProfile(),
         builder: (context, snapshot) {
@@ -30,8 +31,11 @@ class ProfileScreen extends StatelessWidget {
                 padding: const EdgeInsets.all(32),
                 child: Column(
                   children: [
-                    Icon(Icons.person_off_outlined,
-                        size: 64, color: Colors.grey.shade400),
+                    Icon(
+                      Icons.person_off_outlined,
+                      size: 64,
+                      color: Colors.grey.shade400,
+                    ),
                     const SizedBox(height: 16),
                     Text(
                       'Perfil não encontrado',
@@ -46,9 +50,12 @@ class ProfileScreen extends StatelessWidget {
             );
           }
 
-          // Email vem do Firebase Auth, nao do Supabase
+          // E-mail vem do Firebase Auth, não do Supabase. Contas por
+          // código usam um e-mail interno sintetizado — nunca mostrar.
           final firebaseUser = FirebaseAuth.instance.currentUser;
           final email = firebaseUser?.email;
+          final showEmail = email != null && !email.endsWith('.pacoti.app');
+          final isCodeUser = profile.codigo != null;
 
           return SingleChildScrollView(
             padding: const EdgeInsets.all(16),
@@ -94,25 +101,36 @@ class ProfileScreen extends StatelessWidget {
                 // Info
                 Text(
                   profile.displayName,
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
+                  style: Theme.of(context).textTheme.headlineSmall
+                      ?.copyWith(fontWeight: FontWeight.bold),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 4),
-                if (email != null)
-                  Text(
-                    email,
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
+                if (showEmail)
+                  Text(email!, style: Theme.of(context).textTheme.bodyMedium),
                 const SizedBox(height: 24),
 
-                if (email != null)
+                if (showEmail)
                   _ProfileDetailTile(
                     icon: Icons.email_outlined,
                     label: 'Email',
-                    value: email,
+                    value: email!,
                   ),
+                // Código sequencial (só contas por código): é com ele
+                // que o usuário entra, junto com a senha.
+                if (isCodeUser) ...[
+                  _ProfileDetailTile(
+                    icon: Icons.badge_outlined,
+                    label: 'Seu código',
+                    value: '${profile.codigo}',
+                  ),
+                  const SizedBox(height: 12),
+                  _ProfileDetailTile(
+                    icon: Icons.security_outlined,
+                    label: 'Papel',
+                    value: UserRole.fromString(profile.papel).label,
+                  ),
+                ],
                 const SizedBox(height: 32),
 
                 FilledButton.icon(
@@ -122,6 +140,20 @@ class ProfileScreen extends StatelessWidget {
                   icon: const Icon(Icons.edit_outlined),
                   label: const Text('Editar Perfil'),
                   style: FilledButton.styleFrom(
+                    minimumSize: const Size(double.infinity, 48),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: () {
+                    showDialog(
+                      context: context,
+                      builder: (_) => const _ChangePasswordDialog(),
+                    );
+                  },
+                  icon: const Icon(Icons.lock_outlined),
+                  label: const Text('Alterar senha'),
+                  style: OutlinedButton.styleFrom(
                     minimumSize: const Size(double.infinity, 48),
                   ),
                 ),
@@ -161,22 +193,198 @@ class _ProfileDetailTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  label,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
+                Text(label, style: Theme.of(context).textTheme.bodySmall),
                 const SizedBox(height: 2),
                 Text(
                   value,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w500,
-                      ),
+                  style: Theme.of(context).textTheme.bodyMedium
+                      ?.copyWith(fontWeight: FontWeight.w500),
                 ),
               ],
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Diálogo para o usuário trocar a própria senha. Contas por código
+/// trocam o hash no Supabase; contas antigas por e-mail trocam via
+/// Firebase (reautentica com a senha atual).
+class _ChangePasswordDialog extends StatefulWidget {
+  const _ChangePasswordDialog();
+
+  @override
+  State<_ChangePasswordDialog> createState() => _ChangePasswordDialogState();
+}
+
+class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _currentController = TextEditingController();
+  final _newController = TextEditingController();
+  final _confirmController = TextEditingController();
+  bool _isLoading = false;
+  bool _currentVisible = false;
+  bool _newVisible = false;
+  String? _errorMessage;
+
+  @override
+  void dispose() {
+    _currentController.dispose();
+    _newController.dispose();
+    _confirmController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+    try {
+      await AuthService().changeOwnPassword(
+        currentPassword: _currentController.text,
+        newPassword: _newController.text,
+      );
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Senha alterada!')));
+    } on Exception catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = e.toString().replaceAll('Exception: ', '');
+        _isLoading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Alterar senha'),
+      scrollable: true,
+      content: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (_errorMessage != null)
+              Container(
+                padding: const EdgeInsets.all(12),
+                margin: const EdgeInsets.only(bottom: 16),
+                decoration: BoxDecoration(
+                  color: AppColors.accentRed.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: AppColors.accentRed.withValues(alpha: 0.3),
+                  ),
+                ),
+                child: Text(
+                  _errorMessage!,
+                  style: const TextStyle(
+                    color: AppColors.accentRed,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+            TextFormField(
+              controller: _currentController,
+              obscureText: !_currentVisible,
+              textInputAction: TextInputAction.next,
+              decoration: InputDecoration(
+                labelText: 'Senha atual *',
+                prefixIcon: const Icon(Icons.lock_outlined),
+                suffixIcon: IconButton(
+                  icon: Icon(
+                    _currentVisible
+                        ? Icons.visibility_off_outlined
+                        : Icons.visibility_outlined,
+                  ),
+                  onPressed: () =>
+                      setState(() => _currentVisible = !_currentVisible),
+                ),
+              ),
+              validator: (value) {
+                if (value == null || value.isEmpty) {
+                  return 'Informe a senha atual';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _newController,
+              obscureText: !_newVisible,
+              textInputAction: TextInputAction.next,
+              decoration: InputDecoration(
+                labelText: 'Nova senha *',
+                hintText: 'Mínimo 6 caracteres',
+                prefixIcon: const Icon(Icons.lock_outlined),
+                suffixIcon: IconButton(
+                  icon: Icon(
+                    _newVisible
+                        ? Icons.visibility_off_outlined
+                        : Icons.visibility_outlined,
+                  ),
+                  onPressed: () => setState(() => _newVisible = !_newVisible),
+                ),
+              ),
+              validator: (value) {
+                if (value == null || value.isEmpty) {
+                  return 'Informe a nova senha';
+                }
+                if (value.length < 6) {
+                  return 'A senha deve ter no mínimo 6 caracteres';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _confirmController,
+              obscureText: true,
+              textInputAction: TextInputAction.done,
+              onFieldSubmitted: (_) => _submit(),
+              decoration: const InputDecoration(
+                labelText: 'Confirmar nova senha *',
+                prefixIcon: Icon(Icons.lock_outlined),
+              ),
+              validator: (value) {
+                if (value == null || value.isEmpty) {
+                  return 'Confirme a nova senha';
+                }
+                if (value != _newController.text) {
+                  return 'As senhas não coincidem';
+                }
+                return null;
+              },
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _isLoading ? null : () => Navigator.of(context).pop(),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          onPressed: _isLoading ? null : _submit,
+          child: _isLoading
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+              : const Text('Alterar'),
+        ),
+      ],
     );
   }
 }

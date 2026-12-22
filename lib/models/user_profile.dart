@@ -14,6 +14,12 @@ class UserProfile {
   /// como porteiro — ver UserRole.fromString.
   final String? papel;
 
+  /// Código sequencial do usuário dentro do condomínio (1, 2, 3...),
+  /// gerado automaticamente no cadastro (função next_codigo no banco).
+  /// Contas antigas (por e-mail) não têm código (null) e continuam
+  /// entrando com e-mail. Único por condomínio.
+  final int? codigo;
+
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -24,6 +30,7 @@ class UserProfile {
     this.avatarUrl,
     this.condominioId,
     this.papel,
+    this.codigo,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -40,6 +47,7 @@ class UserProfile {
       avatarUrl: json['avatar_url'] as String?,
       condominioId: json['condominio_id'] as String?,
       papel: json['papel'] as String?,
+      codigo: json['codigo'] as int?,
       createdAt: DateTime.parse(json['created_at'] as String),
       updatedAt: DateTime.parse(json['updated_at'] as String),
     );
@@ -52,6 +60,7 @@ class UserProfile {
       'avatar_url': avatarUrl,
       if (condominioId != null) 'condominio_id': condominioId,
       if (papel != null) 'papel': papel,
+      if (codigo != null) 'codigo': codigo,
     };
   }
 
@@ -62,6 +71,7 @@ class UserProfile {
     String? avatarUrl,
     String? condominioId,
     String? papel,
+    int? codigo,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -72,6 +82,7 @@ class UserProfile {
       avatarUrl: avatarUrl ?? this.avatarUrl,
       condominioId: condominioId ?? this.condominioId,
       papel: papel ?? this.papel,
+      codigo: codigo ?? this.codigo,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );

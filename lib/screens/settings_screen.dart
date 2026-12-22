@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+
 import '../config/app_theme.dart';
 import '../constants/app_version.dart';
 import '../services/auth_service.dart';
+import '../services/role_service.dart';
 import '../services/supabase_service.dart';
 import '../config/routes.dart';
+import 'admin_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -23,6 +26,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
     super.initState();
     _versionFuture = getAppVersion();
     _condoFuture = SupabaseService().getCurrentCondominium();
+    // Papel do usuário (para mostrar a seção Gestão): o MainScreen já
+    // carrega, mas o Ajustes pode abrir por rota direta.
+    if (!RoleService().isLoaded) {
+      RoleService().load().then((_) {
+        if (mounted) setState(() {});
+      });
+    }
   }
 
   Future<void> _logout(BuildContext context) async {
@@ -38,9 +48,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.accentRed,
-            ),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.accentRed),
             child: const Text('Sair'),
           ),
         ],
@@ -63,9 +71,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final appTheme = context.watch<AppTheme>();
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Ajustes'),
-      ),
+      appBar: AppBar(title: const Text('Ajustes')),
       body: ListView(
         padding: const EdgeInsets.symmetric(vertical: 8),
         children: [
@@ -74,16 +80,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: Text(
               'Aparência',
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
+              style: Theme.of(context).textTheme.labelLarge
+                  ?.copyWith(color: Theme.of(context).colorScheme.primary),
             ),
           ),
           SwitchListTile(
             title: const Text('Tema Escuro'),
-            subtitle: Text(
-              appTheme.isDark ? 'Ativado' : 'Desativado',
-            ),
+            subtitle: Text(appTheme.isDark ? 'Ativado' : 'Desativado'),
             secondary: Icon(
               appTheme.isDark ? Icons.dark_mode : Icons.light_mode,
             ),
@@ -99,9 +102,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             child: Text(
               'Conta',
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
+              style: Theme.of(context).textTheme.labelLarge
+                  ?.copyWith(color: Theme.of(context).colorScheme.primary),
             ),
           ),
           ListTile(
@@ -132,9 +134,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
               return ListTile(
                 leading: const Icon(Icons.apartment_outlined),
                 title: const Text('Condomínio'),
-                subtitle: Text(condo == null
-                    ? 'Nenhum condomínio vinculado'
-                    : '${condo['nome']} • Código: $code'),
+                subtitle: Text(
+                  condo == null
+                      ? 'Nenhum condomínio vinculado'
+                      : '${condo['nome']} • Código: $code',
+                ),
                 trailing: condo == null
                     ? null
                     : const Icon(Icons.copy_rounded, size: 20),
@@ -146,7 +150,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
                               content: Text(
-                                  'Código de convite copiado! Passe aos outros porteiros do condomínio.'),
+                                'Código de convite copiado! Passe aos outros porteiros do condomínio.',
+                              ),
                             ),
                           );
                         }
@@ -156,14 +161,91 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           const Divider(),
 
+          // Gestão (só administradores):
+          // - master: Condomínios, Porteiros e Síndicos (todos).
+          // - admin do condomínio: Porteiros e Moradores do seu
+          //   condomínio. Moradores continua na barra embaixo; aqui
+          //   fica só o atalho para a mesma tela.
+          if (RoleService().isAdmin) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: Text(
+                'Gestão',
+                style: Theme.of(context).textTheme.labelLarge
+                    ?.copyWith(color: Theme.of(context).colorScheme.primary),
+              ),
+            ),
+            if (RoleService().isMaster) ...[
+              ListTile(
+                leading: const Icon(Icons.apartment_outlined),
+                title: const Text('Condomínios'),
+                subtitle: const Text('Criar e ver todos os condomínios'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () {
+                  Navigator.of(context).pushNamed(
+                    AppRoutes.admin,
+                    arguments: AdminSection.condominios,
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.security_outlined),
+                title: const Text('Porteiros'),
+                subtitle: const Text('Ver e cadastrar porteiros'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () {
+                  Navigator.of(context).pushNamed(
+                    AppRoutes.admin,
+                    arguments: AdminSection.porteiros,
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.admin_panel_settings_outlined),
+                title: const Text('Síndicos'),
+                subtitle: const Text('Ver administradores de condomínio'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () {
+                  Navigator.of(context).pushNamed(
+                    AppRoutes.admin,
+                    arguments: AdminSection.sindicos,
+                  );
+                },
+              ),
+            ],
+            if (RoleService().isCondoAdmin) ...[
+              ListTile(
+                leading: const Icon(Icons.security_outlined),
+                title: const Text('Porteiros'),
+                subtitle: const Text('Ver e cadastrar porteiros'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () {
+                  Navigator.of(context).pushNamed(
+                    AppRoutes.admin,
+                    arguments: AdminSection.porteiros,
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.people_outline_rounded),
+                title: const Text('Moradores'),
+                subtitle: const Text('Ver moradores do condomínio'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () {
+                  Navigator.of(context).pushNamed(AppRoutes.residents);
+                },
+              ),
+            ],
+            const Divider(),
+          ],
+
           // App section
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             child: Text(
               'Aplicativo',
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
+              style: Theme.of(context).textTheme.labelLarge
+                  ?.copyWith(color: Theme.of(context).colorScheme.primary),
             ),
           ),
           ListTile(

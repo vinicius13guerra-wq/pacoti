@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+
 import '../constants/app_version.dart';
 import '../config/app_theme.dart';
 import '../services/auth_service.dart';
@@ -64,16 +65,20 @@ Route<dynamic> generateRoute(RouteSettings settings) {
       return MaterialPageRoute(builder: (_) => const CondoSetupScreen());
     case AppRoutes.home:
       return MaterialPageRoute(
-          builder: (_) => const MainScreen(initialIndex: 0));
+        builder: (_) => const MainScreen(initialIndex: 0),
+      );
     case AppRoutes.protocol:
       return MaterialPageRoute(
-          builder: (_) => const MainScreen(initialIndex: 1));
+        builder: (_) => const MainScreen(initialIndex: 1),
+      );
     case AppRoutes.tracking:
       return MaterialPageRoute(
-          builder: (_) => const MainScreen(initialIndex: 2));
+        builder: (_) => const MainScreen(initialIndex: 2),
+      );
     case AppRoutes.residents:
       return MaterialPageRoute(
-          builder: (_) => const MainScreen(initialIndex: 3));
+        builder: (_) => const MainScreen(initialIndex: 3),
+      );
     case AppRoutes.settings:
       return MaterialPageRoute(builder: (_) => const SettingsScreen());
     case AppRoutes.profile:
@@ -85,7 +90,11 @@ Route<dynamic> generateRoute(RouteSettings settings) {
     case AppRoutes.whatsappSettings:
       return MaterialPageRoute(builder: (_) => WhatsAppSettingsScreen());
     case AppRoutes.admin:
-      return MaterialPageRoute(builder: (_) => const AdminScreen());
+      final section = settings.arguments as AdminSection?;
+      return MaterialPageRoute(
+        builder: (_) =>
+            AdminScreen(initialSection: section ?? AdminSection.condominios),
+      );
     default:
       return MaterialPageRoute(builder: (_) => const SplashScreen());
   }
@@ -94,10 +103,7 @@ Route<dynamic> generateRoute(RouteSettings settings) {
 class MainScreen extends StatefulWidget {
   final int initialIndex;
 
-  const MainScreen({
-    super.key,
-    this.initialIndex = 0,
-  });
+  const MainScreen({super.key, this.initialIndex = 0});
 
   @override
   State<MainScreen> createState() => _MainScreenState();
@@ -145,12 +151,10 @@ class _MainScreenState extends State<MainScreen> {
         return;
       }
       setState(() => _isCondoAdmin = RoleService().isCondoAdmin);
-      final condoId =
-          await SupabaseService().ensureCurrentCondominiumId();
+      final condoId = await SupabaseService().ensureCurrentCondominiumId();
       if (!mounted) return;
       if (condoId == null) {
-        Navigator.of(context)
-            .pushReplacementNamed(AppRoutes.condoSetup);
+        Navigator.of(context).pushReplacementNamed(AppRoutes.condoSetup);
         return;
       }
       // Boas-vindas (uma vez por entrada na tela inicial: o
@@ -164,9 +168,11 @@ class _MainScreenState extends State<MainScreen> {
       }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(name != null && name.isNotEmpty
-              ? 'Bem-vindo(a) ao $name!'
-              : 'Bem-vindo(a) ao Pacoti!'),
+          content: Text(
+            name != null && name.isNotEmpty
+                ? 'Bem-vindo(a) ao $name!'
+                : 'Bem-vindo(a) ao Pacoti!',
+          ),
           duration: const Duration(seconds: 3),
         ),
       );
@@ -278,8 +284,11 @@ class _MainScreenState extends State<MainScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(Icons.inventory_2_rounded,
-                            color: Colors.white, size: 40),
+                        const Icon(
+                          Icons.inventory_2_rounded,
+                          color: Colors.white,
+                          size: 40,
+                        ),
                         const SizedBox(height: 12),
                         Text(
                           'Pacoti',
@@ -303,8 +312,10 @@ class _MainScreenState extends State<MainScreen> {
                   // que o drawer abre).
                   if (_condoName != null && _condoName!.isNotEmpty)
                     ListTile(
-                      leading: const Icon(Icons.apartment_rounded,
-                          color: AppColors.primary),
+                      leading: const Icon(
+                        Icons.apartment_rounded,
+                        color: AppColors.primary,
+                      ),
                       title: Text(
                         _condoName!,
                         style: const TextStyle(fontWeight: FontWeight.w600),
@@ -318,8 +329,9 @@ class _MainScreenState extends State<MainScreen> {
                   if (_isMaster)
                     ListTile(
                       leading: const Icon(
-                          Icons.admin_panel_settings_rounded,
-                          color: AppColors.primary),
+                        Icons.admin_panel_settings_rounded,
+                        color: AppColors.primary,
+                      ),
                       title: const Text('Área do master'),
                       onTap: () {
                         Navigator.of(context).pop();
@@ -329,8 +341,10 @@ class _MainScreenState extends State<MainScreen> {
                   // Meu condomínio: só o admin do condomínio vê.
                   if (_isCondoAdmin)
                     ListTile(
-                      leading: const Icon(Icons.apartment_rounded,
-                          color: AppColors.primary),
+                      leading: const Icon(
+                        Icons.apartment_rounded,
+                        color: AppColors.primary,
+                      ),
                       title: const Text('Meu condomínio'),
                       onTap: () {
                         Navigator.of(context).pop();
@@ -358,10 +372,14 @@ class _MainScreenState extends State<MainScreen> {
             ),
             const Divider(height: 1),
             ListTile(
-              leading: const Icon(Icons.logout_rounded,
-                  color: AppColors.accentRed),
-              title: const Text('Sair da conta',
-                  style: TextStyle(color: AppColors.accentRed)),
+              leading: const Icon(
+                Icons.logout_rounded,
+                color: AppColors.accentRed,
+              ),
+              title: const Text(
+                'Sair da conta',
+                style: TextStyle(color: AppColors.accentRed),
+              ),
               onTap: () {
                 Navigator.of(context).pop();
                 _logout(context);
@@ -396,9 +414,7 @@ class _MainScreenState extends State<MainScreen> {
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.accentRed,
-            ),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.accentRed),
             child: const Text('Sair'),
           ),
         ],
@@ -418,4 +434,3 @@ class _MainScreenState extends State<MainScreen> {
     }
   }
 }
-
