@@ -9,6 +9,13 @@ class PackageCard extends StatelessWidget {
   final VoidCallback? onMarkDelivered;
   final bool showActions;
 
+  /// Modo de seleção (Rastreio > excluir): mostra um checkbox no
+  /// card e destaca a seleção. Sem ele, o card se comporta como antes.
+  final bool showSelection;
+  final bool selected;
+  final ValueChanged<bool?>? onSelectionChanged;
+  final VoidCallback? onLongPress;
+
   const PackageCard({
     super.key,
     required this.package,
@@ -16,6 +23,10 @@ class PackageCard extends StatelessWidget {
     this.onNotify,
     this.onMarkDelivered,
     this.showActions = true,
+    this.showSelection = false,
+    this.selected = false,
+    this.onSelectionChanged,
+    this.onLongPress,
   });
 
   Color _getStatusColor() {
@@ -51,8 +62,15 @@ class PackageCard extends StatelessWidget {
     final statusColor = _getStatusColor();
 
     return Card(
+      // No modo de seleção, o card selecionado ganha destaque.
+      color: showSelection && selected
+          ? Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.35)
+          : null,
       child: InkWell(
-        onTap: onTap,
+        onTap: showSelection
+            ? () => onSelectionChanged?.call(!selected)
+            : onTap,
+        onLongPress: onLongPress,
         borderRadius: BorderRadius.circular(16),
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -61,6 +79,12 @@ class PackageCard extends StatelessWidget {
             children: [
               Row(
                 children: [
+                  if (showSelection)
+                    Checkbox(
+                      value: selected,
+                      onChanged: onSelectionChanged,
+                      visualDensity: VisualDensity.compact,
+                    ),
                   Container(
                     width: 48,
                     height: 48,
@@ -145,7 +169,10 @@ class PackageCard extends StatelessWidget {
                       size: 14, color: Colors.grey.shade600),
                   const SizedBox(width: 4),
                   Text(
-                    'Recebido em ${dateFormat.format(package.receivedAt)} às ${timeFormat.format(package.receivedAt)}',
+                    // data_recebimento é TIMESTAMPTZ: o parse vem em
+                    // UTC e precisa de .toLocal() para exibir a hora
+                    // certa (sem ele, 3h a menos no Brasil).
+                    'Recebido em ${dateFormat.format(package.receivedAt.toLocal())} às ${timeFormat.format(package.receivedAt.toLocal())}',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ],
@@ -158,7 +185,7 @@ class PackageCard extends StatelessWidget {
                         size: 14, color: const Color(0xFF25D366)),
                     const SizedBox(width: 4),
                     Text(
-                      'Notificado em ${dateFormat.format(package.lastNotifiedAt!)} às ${timeFormat.format(package.lastNotifiedAt!)}',
+                      'Notificado em ${dateFormat.format(package.lastNotifiedAt!.toLocal())} às ${timeFormat.format(package.lastNotifiedAt!.toLocal())}',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             color: const Color(0xFF25D366),
                           ),
@@ -175,7 +202,7 @@ class PackageCard extends StatelessWidget {
                         size: 14, color: Colors.green.shade700),
                     const SizedBox(width: 4),
                     Text(
-                      'Entregue em ${dateFormat.format(package.deliveredAt!)} às ${timeFormat.format(package.deliveredAt!)}',
+                      'Entregue em ${dateFormat.format(package.deliveredAt!.toLocal())} às ${timeFormat.format(package.deliveredAt!.toLocal())}',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             color: Colors.green.shade700,
                           ),

@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../config/app_theme.dart';
+import '../config/supabase_config.dart';
+import '../services/audit_service.dart';
 import '../services/supabase_service.dart';
 import '../services/resident_notifier.dart';
 import '../models/package.dart';
@@ -28,6 +30,12 @@ class _TrackingScreenState extends State<TrackingScreen> {
   Map<String, dynamic> _filters = {};
   bool _hasActiveFilters = false;
   String _statusFilter = 'todos';
+
+  /// Modo de seleção para excluir protocolos: entra pela ação da
+  /// AppBar ou por long-press num card. A seleção é por protocolo
+  /// individual — nunca o grupo inteiro de um morador.
+  bool _selectionMode = false;
+  final Set<String> _selectedIds = {};
 
   @override
   void initState() {
@@ -73,6 +81,11 @@ class _TrackingScreenState extends State<TrackingScreen> {
       if (!mounted) return;
       setState(() {
         _packages = packages;
+        // A seleção só vale para o que está carregado: descarta ids
+        // que sumiram (ex.: após excluir ou mudar o filtro).
+        _selectedIds.removeWhere(
+          (id) => !packages.any((p) => p.id == id),
+        );
         _isLoading = false;
         final hasResidentName =
             (_filters['residentName']?.toString().isNotEmpty ?? false);
@@ -167,7 +180,14 @@ class _TrackingScreenState extends State<TrackingScreen> {
   Widget _individualCard(Package pkg) {
     return PackageCard(
       package: pkg,
-      showActions: pkg.status == 'recebido',
+      showActions: !_selectionMode && pkg.status == 'recebido',
+      showSelection: _selectionMode,
+      selected: _selectedIds.contains(pkg.id),
+      onSelectionChanged: (_) => _toggleSelection(pkg),
+      onLongPress:
+          _selectionMode ? null : () => _enterSelectionMode(pkg),
+      // No modo de seleção o toque no card alterna a seleção
+      // (o PackageCard trata isso); fora dele, abre os detalhes.
       onTap: () => PackageDetailsSheet.show(
         context,
         pkg,
@@ -175,6 +195,108 @@ class _TrackingScreenState extends State<TrackingScreen> {
       ),
       onNotify: () => _notifyResident(pkg),
       onMarkDelivered: () => _markDelivered(pkg),
+    );
+  }
+
+  void _toggleSelection(Package pkg) {
+    setState(() {
+      if (_selectedIds.contains(pkg.id)) {
+        _selectedIds.remove(pkg.id);
+      } else {
+        _selectedIds.add(pkg.id);
+      }
+    });
+  }
+
+  void _enterSelectionMode(Package pkg) {
+    setState(() {
+      _selectionMode = true;
+      _selectedIds.add(pkg.id);
+    });
+  }
+
+  void _exitSelectionMode() {
+    setState(() {
+      _selectionMode = false;
+      _selectedIds.clear();
+    });
+  }
+
+  /// Exclui os protocolos selecionados. Caminho client-side (ver
+  /// 005_seguranca_criticos.sql §6): a política "protocolos_tenant"
+  /// é FOR ALL, então o DELETE via deletePackage funciona para o
+  /// próprio condomínio/master. Antes de cada protocolo, apaga as
+  /// notificações dele: notificacoes.protocolo_id NÃO tem ON DELETE
+  /// CASCADE (001), então o DELETE falharia por FK; já
+  /// confirmacoes_entrega tem cascade e não precisa de nada. Cada
+  /// exclusão é registrada na auditoria (a RPC não é usada aqui).
+  Future<void> _deleteSelected() async {
+    final count = _selectedIds.length;
+    if (count == 0) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Excluir encomendas'),
+        content: Text(
+          'Excluir $count ${count == 1 ? 'encomenda' : 'encomendas'}? '
+          'Esta ação não pode ser desfeita. As notificações dessas '
+          'encomendas também serão apagadas.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.error,
+            ),
+            child: const Text('Excluir'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    final ids = _selectedIds.toList();
+    var deleted = 0;
+    var failed = 0;
+    for (final id in ids) {
+      try {
+        await SupabaseService().client
+            .from(SupabaseConfig.notificationsTable)
+            .delete()
+            .eq('protocolo_id', id);
+        await SupabaseService().deletePackage(id);
+        await AuditService.logAction(
+          acao: 'excluir_protocolo',
+          entidade: 'protocolo',
+          entidadeId: id,
+        );
+        deleted++;
+      } catch (_) {
+        failed++;
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _selectionMode = false;
+      _selectedIds.clear();
+    });
+    await _loadPackages();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          failed == 0
+              ? deleted == 1
+                  ? '1 encomenda excluída'
+                  : '$deleted encomendas excluídas'
+              : '$deleted excluídas, $failed falharam. Tente novamente.',
+        ),
+        backgroundColor: failed == 0 ? Colors.green : AppColors.error,
+      ),
     );
   }
 
@@ -208,6 +330,9 @@ class _TrackingScreenState extends State<TrackingScreen> {
           resident: resident,
           packages: pkgs,
           onTap: () => _openResidentPackages(resident, pkgs),
+          selectionMode: _selectionMode,
+          selectedIds: _selectedIds,
+          onToggleSelection: _toggleSelection,
         ));
       }
     }
@@ -222,18 +347,60 @@ class _TrackingScreenState extends State<TrackingScreen> {
           onPressed: widget.onOpenDrawer,
           tooltip: "Menu",
         ),
-        title: const Text('Rastreio de Encomendas'),
+        title: _selectionMode
+            ? Text(
+                _selectedIds.isEmpty
+                    ? 'Selecionar encomendas'
+                    : '${_selectedIds.length} selecionadas',
+              )
+            : const Text('Rastreio de Encomendas'),
         actions: [
-          IconButton(
-            onPressed: _showFilters,
-            icon: Badge(
-              isLabelVisible: _hasActiveFilters,
-              child: const Icon(Icons.filter_list_rounded),
+          if (_selectionMode)
+            IconButton(
+              onPressed: _exitSelectionMode,
+              icon: const Icon(Icons.close_rounded),
+              tooltip: 'Cancelar seleção',
+            )
+          else ...[
+            IconButton(
+              onPressed: () {
+                setState(() => _selectionMode = true);
+              },
+              icon: const Icon(Icons.delete_outline_rounded),
+              tooltip: 'Excluir encomendas',
             ),
-            tooltip: 'Filtros',
-          ),
+            IconButton(
+              onPressed: _showFilters,
+              icon: Badge(
+                isLabelVisible: _hasActiveFilters,
+                child: const Icon(Icons.filter_list_rounded),
+              ),
+              tooltip: 'Filtros',
+            ),
+          ],
         ],
       ),
+      bottomNavigationBar: _selectionMode
+          ? SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: FilledButton.icon(
+                  onPressed:
+                      _selectedIds.isEmpty ? null : _deleteSelected,
+                  icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                  label: Text(
+                    _selectedIds.isEmpty
+                        ? 'Excluir'
+                        : 'Excluir (${_selectedIds.length})',
+                  ),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.error,
+                    minimumSize: const Size(double.infinity, 52),
+                  ),
+                ),
+              ),
+            )
+          : null,
       body: Column(
         children: [
           SingleChildScrollView(
@@ -334,14 +501,118 @@ class _ResidentGroupCard extends StatelessWidget {
   final List<Package> packages;
   final VoidCallback onTap;
 
+  /// Modo de seleção (excluir): mostra um checkbox por encomenda
+  /// dentro do grupo — a seleção é sempre individual, nunca o
+  /// grupo inteiro.
+  final bool selectionMode;
+  final Set<String> selectedIds;
+  final ValueChanged<Package>? onToggleSelection;
+
   const _ResidentGroupCard({
     required this.resident,
     required this.packages,
     required this.onTap,
+    this.selectionMode = false,
+    this.selectedIds = const {},
+    this.onToggleSelection,
   });
+
+  /// Grupo no modo de seleção: cabeçalho do morador + uma linha
+  /// com checkbox por encomenda. Tocar numa linha alterna só
+  /// aquela encomenda; não há "selecionar o grupo".
+  Widget _buildSelectionCard(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                CircleAvatar(
+                  radius: 20,
+                  backgroundColor: AppColors.primary,
+                  child: Text(
+                    resident.name.isNotEmpty
+                        ? resident.name[0].toUpperCase()
+                        : '?',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 18,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        resident.fullName,
+                        style: Theme.of(context)
+                            .textTheme
+                            .titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                      Text(
+                        'Bloco ${resident.block}, Apto ${resident.apartment}',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+                Text(
+                  packages.length == 1
+                      ? '1 pendente'
+                      : '${packages.length} pendentes',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Colors.orange,
+                        fontWeight: FontWeight.w600,
+                      ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            const Divider(height: 1),
+            for (final pkg in packages)
+              InkWell(
+                onTap: () => onToggleSelection?.call(pkg),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Row(
+                    children: [
+                      Checkbox(
+                        value: selectedIds.contains(pkg.id),
+                        onChanged: (_) => onToggleSelection?.call(pkg),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      Expanded(
+                        child: Text(
+                          pkg.packageCode ?? 'Sem código',
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodyMedium
+                              ?.copyWith(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                      Text(
+                        pkg.deliveryTypeName,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    if (selectionMode) return _buildSelectionCard(context);
     final codes = packages
         .map((p) => p.packageCode ?? '')
         .where((c) => c.isNotEmpty)

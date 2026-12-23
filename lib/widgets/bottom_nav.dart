@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+
 import '../config/app_theme.dart';
 
 class CustomBottomNav extends StatelessWidget {
@@ -14,7 +14,9 @@ class CustomBottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = context.watch<AppTheme>().isDark;
+    // Brilho efetivo (não o modo salvo): com ThemeMode.system o
+    // AppTheme.isDark é falso mesmo com o sistema em escuro.
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return BottomNavigationBar(
       currentIndex: currentIndex,

@@ -84,16 +84,44 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ?.copyWith(color: Theme.of(context).colorScheme.primary),
             ),
           ),
-          SwitchListTile(
-            title: const Text('Tema Escuro'),
-            subtitle: Text(appTheme.isDark ? 'Ativado' : 'Desativado'),
-            secondary: Icon(
-              appTheme.isDark ? Icons.dark_mode : Icons.light_mode,
+          // Seletor de tema: Sistema (segue o aparelho), Claro ou
+          // Escuro. O valor reflete o modo salvo — inclusive system.
+          ListTile(
+            leading: Icon(
+              switch (appTheme.themeMode) {
+                ThemeMode.dark => Icons.dark_mode,
+                ThemeMode.light => Icons.light_mode,
+                ThemeMode.system => Icons.brightness_auto,
+              },
             ),
-            value: appTheme.isDark,
-            onChanged: (value) {
-              appTheme.toggleTheme();
-            },
+            title: const Text('Tema'),
+            subtitle: const Text('Aparência do aplicativo'),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: SegmentedButton<ThemeMode>(
+              segments: const [
+                ButtonSegment<ThemeMode>(
+                  value: ThemeMode.system,
+                  icon: Icon(Icons.brightness_auto, size: 18),
+                  label: Text('Sistema'),
+                ),
+                ButtonSegment<ThemeMode>(
+                  value: ThemeMode.light,
+                  icon: Icon(Icons.light_mode, size: 18),
+                  label: Text('Claro'),
+                ),
+                ButtonSegment<ThemeMode>(
+                  value: ThemeMode.dark,
+                  icon: Icon(Icons.dark_mode, size: 18),
+                  label: Text('Escuro'),
+                ),
+              ],
+              selected: {appTheme.themeMode},
+              onSelectionChanged: (selection) {
+                appTheme.setThemeMode(selection.first);
+              },
+            ),
           ),
           const Divider(),
 

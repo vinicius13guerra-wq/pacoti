@@ -5,7 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 class AppTheme extends ChangeNotifier {
   static const String _themeKey = 'app_theme_mode';
 
-  ThemeMode _themeMode = ThemeMode.light;
+  ThemeMode _themeMode = ThemeMode.system;
 
   ThemeMode get themeMode => _themeMode;
 

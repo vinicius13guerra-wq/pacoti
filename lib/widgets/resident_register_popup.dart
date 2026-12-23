@@ -132,7 +132,6 @@ class _ResidentRegisterPopupState extends State<ResidentRegisterPopup> {
                         decoration: const InputDecoration(
                           labelText: 'Nome *',
                           hintText: 'João',
-                          prefixIcon: Icon(Icons.person_outline),
                         ),
                         validator: _validateRequired,
                         textInputAction: TextInputAction.next,
@@ -146,7 +145,6 @@ class _ResidentRegisterPopupState extends State<ResidentRegisterPopup> {
                         decoration: const InputDecoration(
                           labelText: 'Sobrenome *',
                           hintText: 'Silva',
-                          prefixIcon: Icon(Icons.person_outline),
                         ),
                         validator: _validateRequired,
                         textInputAction: TextInputAction.next,
@@ -164,7 +162,6 @@ class _ResidentRegisterPopupState extends State<ResidentRegisterPopup> {
                         decoration: const InputDecoration(
                           labelText: 'Bloco *',
                           hintText: 'A',
-                          prefixIcon: Icon(Icons.apartment_outlined),
                         ),
                         validator: _validateRequired,
                         textInputAction: TextInputAction.next,
@@ -178,7 +175,6 @@ class _ResidentRegisterPopupState extends State<ResidentRegisterPopup> {
                         decoration: const InputDecoration(
                           labelText: 'Apartamento *',
                           hintText: '101',
-                          prefixIcon: Icon(Icons.door_front_door_outlined),
                         ),
                         validator: _validateRequired,
                         textInputAction: TextInputAction.next,
@@ -200,7 +196,13 @@ class _ResidentRegisterPopupState extends State<ResidentRegisterPopup> {
                     prefixIcon: Icon(Icons.phone),
                   ),
                   onChanged: (value) {
-                    final digits = value.replaceAll(RegExp(r'[^\d]'), '');
+                    // Corta em 11 dígitos (DDD + 9 dígitos): 11 dígitos
+                    // formatados são '(00) 00000-0000', 15 caracteres —
+                    // o LengthLimiting(15) acima passa a ser exato.
+                    var digits = value.replaceAll(RegExp(r'[^\d]'), '');
+                    if (digits.length > 11) {
+                      digits = digits.substring(0, 11);
+                    }
                     String formatted;
                     if (digits.length <= 2) {
                       formatted = '($digits';

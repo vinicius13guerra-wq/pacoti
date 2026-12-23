@@ -18,6 +18,7 @@ import '../screens/profile_screen.dart';
 import '../screens/edit_profile_screen.dart';
 import '../screens/privacy_policy_screen.dart';
 import '../screens/whatsapp_settings_screen.dart';
+import '../screens/reports_screen.dart';
 import '../services/role_service.dart';
 
 class AppRoutes {
@@ -34,6 +35,7 @@ class AppRoutes {
   static const String privacyPolicy = '/privacy-policy';
   static const String whatsappSettings = '/whatsapp-settings';
   static const String admin = '/admin';
+  static const String reports = '/reports';
 }
 
 Route<dynamic> generateRoute(RouteSettings settings) {
@@ -51,6 +53,7 @@ Route<dynamic> generateRoute(RouteSettings settings) {
     AppRoutes.editProfile,
     AppRoutes.whatsappSettings,
     AppRoutes.admin,
+    AppRoutes.reports,
   };
   if (protected.contains(settings.name) &&
       Supabase.instance.client.auth.currentUser == null) {
@@ -95,6 +98,8 @@ Route<dynamic> generateRoute(RouteSettings settings) {
         builder: (_) =>
             AdminScreen(initialSection: section ?? AdminSection.condominios),
       );
+    case AppRoutes.reports:
+      return MaterialPageRoute(builder: (_) => const ReportsScreen());
     default:
       return MaterialPageRoute(builder: (_) => const SplashScreen());
   }
@@ -349,6 +354,20 @@ class _MainScreenState extends State<MainScreen> {
                       onTap: () {
                         Navigator.of(context).pop();
                         Navigator.of(context).pushNamed(AppRoutes.admin);
+                      },
+                    ),
+                  // Relatórios: só o master e o admin do condomínio
+                  // veem (mesmo padrão de resolução de papel acima).
+                  if (_isMaster || _isCondoAdmin)
+                    ListTile(
+                      leading: const Icon(
+                        Icons.bar_chart_rounded,
+                        color: AppColors.primary,
+                      ),
+                      title: const Text('Relatórios'),
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        Navigator.of(context).pushNamed(AppRoutes.reports);
                       },
                     ),
                   ListTile(

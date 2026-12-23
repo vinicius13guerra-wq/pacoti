@@ -165,7 +165,7 @@ class _ResidentPackagesSheetState extends State<ResidentPackagesSheet> {
                       subtitle: Text(
                         '${pkg.deliveryTypeName.isEmpty ? 'Tipo não informado' : pkg.deliveryTypeName}'
                         '${pkg.customDeliveryType != null && pkg.customDeliveryType!.isNotEmpty ? ' (${pkg.customDeliveryType})' : ''}'
-                        ' • Recebido em ${dateFormat.format(pkg.receivedAt)}',
+                        ' • Recebido em ${dateFormat.format(pkg.receivedAt.toLocal())}',
                       ),
                     );
                   },

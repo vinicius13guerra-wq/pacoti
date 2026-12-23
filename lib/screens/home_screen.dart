@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../services/supabase_service.dart';
 import '../models/package.dart';
+import '../models/user_profile.dart';
 import '../widgets/package_card.dart';
 import '../config/app_theme.dart';
 
@@ -27,6 +28,7 @@ class _HomeScreenState extends State<HomeScreen> {
   int _deliveredCount = 0;
   int _residentsCount = 0;
   bool _isLoading = true;
+  String? _firstName;
 
   @override
   void initState() {
@@ -55,10 +57,16 @@ class _HomeScreenState extends State<HomeScreen> {
       final results = await Future.wait([
         supabase.getPackages(),
         supabase.getResidents(),
+        supabase.getCurrentUserProfile(),
       ]);
 
       final allPackages = results[0] as List<Package>;
       final residents = results[1] as List;
+      final profile = results[2] as UserProfile?;
+      // Só o primeiro nome; sem nome no perfil, saudação genérica.
+      final nome = profile?.nome.trim() ?? '';
+      final greetingName =
+          nome.isEmpty ? null : nome.split(RegExp(r'\s+')).first;
 
       final pending = allPackages.where((p) => p.status == 'recebido').toList();
       final delivered =
@@ -70,6 +78,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _deliveredCount = delivered.length;
         _residentsCount = residents.length;
         _recentPackages = allPackages.take(5).toList();
+        _firstName = greetingName;
         _isLoading = false;
       });
     } catch (e) {
@@ -127,6 +136,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     // Hero Welcome Banner
                     _HeroBanner(
                       pendingCount: _pendingCount,
+                      firstName: _firstName,
                       onQuickRegister: () => widget.onNavigateToTab?.call(1),
                     ),
                     const SizedBox(height: 20),
@@ -304,10 +314,12 @@ class _HomeScreenState extends State<HomeScreen> {
 
 class _HeroBanner extends StatelessWidget {
   final int pendingCount;
+  final String? firstName;
   final VoidCallback onQuickRegister;
 
   const _HeroBanner({
     required this.pendingCount,
+    this.firstName,
     required this.onQuickRegister,
   });
 
@@ -396,9 +408,9 @@ class _HeroBanner extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 14),
-                const Text(
-                  'Olá, Porteiro!',
-                  style: TextStyle(
+                Text(
+                  firstName == null ? 'Olá!' : 'Olá, $firstName!',
+                  style: const TextStyle(
                     color: Colors.white,
                     fontSize: 22,
                     fontWeight: FontWeight.w800,

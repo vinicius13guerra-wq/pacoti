@@ -216,6 +216,91 @@ class _AdminScreenState extends State<AdminScreen> {
     }
   }
 
+  /// Recarrega a lista de usuários da visão atual (condomínio
+  /// expandido, seção Porteiros/Síndicos ou condomínio do síndico).
+  Future<void> _reloadUsers() async {
+    if (_selectedCondoId != null) {
+      await _selectCondo(_selectedCondoId!);
+    } else if (RoleService().isMaster &&
+        _section != AdminSection.condominios) {
+      await _loadSectionUsers();
+    } else if (RoleService().isCondoAdmin) {
+      final condoId = RoleService().condominioId;
+      if (condoId != null) {
+        _users = await AdminService().getProfilesByCondominium(condoId);
+      }
+      if (mounted) setState(() {});
+    }
+  }
+
+  /// Exclusão de condomínio (só master): o diálogo mostra o que
+  /// será apagado e exige digitar CONFIRMAR. A exclusão é feita
+  /// pela RPC delete_condominio (SECURITY DEFINER, já registra na
+  /// auditoria — nada é logado no cliente) e apaga o condomínio
+  /// E todos os dados dele.
+  Future<void> _showDeleteCondominiumDialog(
+    Map<String, dynamic> condo,
+  ) async {
+    final deleted = await showDialog<bool>(
+      context: context,
+      builder: (_) => _DeleteCondominiumDialog(
+        condoId: condo['id'] as String,
+        condoName: (condo['nome'] as String?) ?? 'Sem nome',
+      ),
+    );
+    if (deleted != true) return;
+    // O condomínio excluído podia estar expandido: limpa a seleção.
+    if (_selectedCondoId == condo['id']) {
+      _selectedCondoId = null;
+      _users = [];
+    }
+    await _load();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Condomínio excluído.'),
+        backgroundColor: Colors.green,
+      ),
+    );
+  }
+
+  /// Exclusão de porteiro (só porteiros têm excluir aqui): o
+  /// diálogo exige digitar CONFIRMAR. A exclusão é feita pela RPC
+  /// delete_usuario (SECURITY DEFINER, já registra na auditoria —
+  /// nada é logado no cliente) e apaga só o perfil/login; o
+  /// histórico de encomendas fica (entregue_por é o nome gravado
+  /// na encomenda, não um join — a exibição não quebra).
+  Future<void> _showDeleteUserDialog(Map<String, dynamic> user) async {
+    final name =
+        '${(user['nome'] as String? ?? '').trim()} ${(user['sobrenome'] as String? ?? '').trim()}'
+            .trim();
+    final deleted = await showDialog<bool>(
+      context: context,
+      builder: (_) => _DeleteUserDialog(
+        userId: user['id'] as String,
+        userName: name.isEmpty
+            ? 'Usuário ${user['codigo'] as int? ?? ''}'
+            : name,
+      ),
+    );
+    if (deleted != true) return;
+    try {
+      await _reloadUsers();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Porteiro excluído.'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Não foi possível recarregar a lista.')),
+      );
+    }
+  }
+
   /// Abre o diálogo de cadastro de usuário (síndico/master). O
   /// usuário criado ganha o próximo código sequencial do condomínio;
   /// a conta é criada num cliente Supabase separado, então a
@@ -418,10 +503,41 @@ class _AdminScreenState extends State<AdminScreen> {
             subtitle: Text(
               'Código: ${(condo['codigo_convite'] as String?) ?? '-'}',
             ),
-            trailing: Icon(
-              _selectedCondoId == condo['id']
-                  ? Icons.expand_less_rounded
-                  : Icons.expand_more_rounded,
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.copy_rounded, size: 20),
+                  tooltip: 'Copiar código de convite',
+                  onPressed: () async {
+                    final code =
+                        (condo['codigo_convite'] as String?) ?? '';
+                    if (code.isEmpty) return;
+                    await Clipboard.setData(ClipboardData(text: code));
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Código $code copiado!'),
+                        ),
+                      );
+                    }
+                  },
+                ),
+                IconButton(
+                  icon: const Icon(
+                    Icons.delete_outline_rounded,
+                    size: 20,
+                    color: AppColors.error,
+                  ),
+                  tooltip: 'Excluir condomínio',
+                  onPressed: () => _showDeleteCondominiumDialog(condo),
+                ),
+                Icon(
+                  _selectedCondoId == condo['id']
+                      ? Icons.expand_less_rounded
+                      : Icons.expand_more_rounded,
+                ),
+              ],
             ),
             selected: _selectedCondoId == condo['id'],
             onTap: () {
@@ -599,29 +715,70 @@ class _AdminScreenState extends State<AdminScreen> {
       if (codigo != null) 'Código $codigo',
       if (condoName != null) condoName,
     ].join(' • ');
+    final actions = _userActions(
+      user,
+      papel: papel,
+      canManageRole: canManageRole,
+      canResetPassword: canResetPassword,
+    );
+    // Nome + subtítulo com largura total em cima; ações numa linha
+    // abaixo (Wrap), sem coluna estreita de trailing — com a fonte
+    // aumentada o nome não quebra mais letra por letra.
     return Card(
-      child: ListTile(
-        leading: const Icon(Icons.person_outlined),
-        title: Text(name.isEmpty ? 'Sem nome' : name),
-        subtitle: Text(subtitle),
-        trailing: _userTrailing(
-          user,
-          papel: papel,
-          canManageRole: canManageRole,
-          canResetPassword: canResetPassword,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.person_outlined),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        name.isEmpty ? 'Sem nome' : name,
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            if (actions.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 4,
+                runSpacing: 4,
+                children: actions,
+              ),
+            ],
+          ],
         ),
       ),
     );
   }
 
-  Widget? _userTrailing(
+  /// Ações do card de usuário: redefinir senha, Tornar admin /
+  /// Remover admin e excluir (só porteiro). Devolve a lista de
+  /// widgets para a linha de ações abaixo do nome.
+  List<Widget> _userActions(
     Map<String, dynamic> user, {
     required UserRole papel,
     required bool canManageRole,
     required bool canResetPassword,
   }) {
-    // O master nunca é rebaixado nem tem a senha redefinida por aqui.
-    if (papel == UserRole.adminMaster) return null;
+    // O master nunca é rebaixado, não tem a senha redefinida por
+    // aqui nem é excluído por aqui.
+    if (papel == UserRole.adminMaster) return [];
     final userId = user['id'] as String;
     final actions = <Widget>[];
     if (canResetPassword) {
@@ -666,8 +823,22 @@ class _AdminScreenState extends State<AdminScreen> {
         );
       }
     }
-    if (actions.isEmpty) return null;
-    return Row(mainAxisSize: MainAxisSize.min, children: actions);
+    // Excluir: só porteiros (síndicos e master não têm excluir
+    // aqui; moradores, nunca). Só quem pode gerenciar papéis vê o
+    // botão — a RPC também barra quem não é master, mas o botão não
+    // deve aparecer para o síndico. Apaga só o perfil/login; o
+    // histórico de encomendas fica.
+    if (canManageRole && papel == UserRole.porteiro) {
+      actions.add(
+        TextButton.icon(
+          onPressed: () => _showDeleteUserDialog(user),
+          icon: const Icon(Icons.delete_outline_rounded, size: 18),
+          label: const Text('Excluir'),
+          style: TextButton.styleFrom(foregroundColor: AppColors.error),
+        ),
+      );
+    }
+    return actions;
   }
 }
 
@@ -1135,6 +1306,277 @@ class _ResetPasswordDialogState extends State<_ResetPasswordDialog> {
                   ),
                 )
               : const Text('Redefinir'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Diálogo de exclusão de condomínio (só master): busca as
+/// contagens pela RPC contagem_condominio (jsonb {moradores,
+/// protocolos, usuarios, notificacoes}), mostra o que será apagado
+/// e exige digitar CONFIRMAR. Ao confirmar, chama a RPC
+/// delete_condominio, que apaga o condomínio e todos os dados dele
+/// e já registra na auditoria (nada é logado no cliente).
+/// Devolve true quando excluiu.
+class _DeleteCondominiumDialog extends StatefulWidget {
+  final String condoId;
+  final String condoName;
+
+  const _DeleteCondominiumDialog({
+    required this.condoId,
+    required this.condoName,
+  });
+
+  @override
+  State<_DeleteCondominiumDialog> createState() =>
+      _DeleteCondominiumDialogState();
+}
+
+class _DeleteCondominiumDialogState extends State<_DeleteCondominiumDialog> {
+  final _confirmController = TextEditingController();
+  bool _loadingCounts = true;
+  bool _deleting = false;
+  Map<String, dynamic>? _counts;
+  String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCounts();
+  }
+
+  @override
+  void dispose() {
+    _confirmController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadCounts() async {
+    try {
+      final raw = await SupabaseService().client.rpc(
+        'contagem_condominio',
+        params: {'p_condominio_id': widget.condoId},
+      );
+      final map = raw is Map<String, dynamic>
+          ? raw
+          : raw is Map
+              ? Map<String, dynamic>.from(raw)
+              : <String, dynamic>{};
+      if (!mounted) return;
+      setState(() {
+        _counts = map;
+        _loadingCounts = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage =
+            'Não foi possível carregar o que será apagado. Tente novamente.';
+        _loadingCounts = false;
+      });
+    }
+  }
+
+  int _count(String key) =>
+      (_counts?[key] as num?)?.toInt() ?? 0;
+
+  Future<void> _delete() async {
+    setState(() {
+      _deleting = true;
+      _errorMessage = null;
+    });
+    try {
+      await SupabaseService().client.rpc(
+        'delete_condominio',
+        params: {'p_condominio_id': widget.condoId},
+      );
+      if (!mounted) return;
+      Navigator.of(context).pop(true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = 'Não foi possível excluir o condomínio.';
+        _deleting = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final confirmed = _confirmController.text == 'CONFIRMAR';
+    return AlertDialog(
+      title: const Text('Excluir condomínio'),
+      scrollable: true,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Excluir "${widget.condoName}" apagará o condomínio e '
+            'TODOS os dados dele. Esta ação não pode ser desfeita.',
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 16),
+          if (_loadingCounts)
+            const Center(child: CircularProgressIndicator())
+          else if (_counts != null) ...[
+            Text('• ${_count('moradores')} moradores'),
+            Text('• ${_count('protocolos')} encomendas'),
+            Text('• ${_count('usuarios')} usuários'),
+            Text('• ${_count('notificacoes')} notificações'),
+          ],
+          if (_errorMessage != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              _errorMessage!,
+              style: const TextStyle(color: AppColors.error, fontSize: 13),
+            ),
+          ],
+          const SizedBox(height: 16),
+          TextField(
+            controller: _confirmController,
+            textCapitalization: TextCapitalization.characters,
+            decoration: const InputDecoration(
+              labelText: 'Digite CONFIRMAR para excluir',
+              hintText: 'CONFIRMAR',
+            ),
+            onChanged: (_) => setState(() {}),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed:
+              _deleting ? null : () => Navigator.of(context).pop(false),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          onPressed: _deleting || _loadingCounts || !confirmed
+              ? null
+              : _delete,
+          style: FilledButton.styleFrom(
+            backgroundColor: AppColors.error,
+          ),
+          child: _deleting
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+              : const Text('Excluir condomínio'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Diálogo de exclusão de porteiro: exige digitar CONFIRMAR. Ao
+/// confirmar, chama a RPC delete_usuario, que apaga só o
+/// perfil/login (o histórico de encomendas fica) e já registra na
+/// auditoria (nada é logado no cliente). Devolve true quando excluiu.
+class _DeleteUserDialog extends StatefulWidget {
+  final String userId;
+  final String userName;
+
+  const _DeleteUserDialog({required this.userId, required this.userName});
+
+  @override
+  State<_DeleteUserDialog> createState() => _DeleteUserDialogState();
+}
+
+class _DeleteUserDialogState extends State<_DeleteUserDialog> {
+  final _confirmController = TextEditingController();
+  bool _deleting = false;
+  String? _errorMessage;
+
+  @override
+  void dispose() {
+    _confirmController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _delete() async {
+    setState(() {
+      _deleting = true;
+      _errorMessage = null;
+    });
+    try {
+      await SupabaseService().client.rpc(
+        'delete_usuario',
+        params: {'p_user_id': widget.userId},
+      );
+      if (!mounted) return;
+      Navigator.of(context).pop(true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = 'Não foi possível excluir o porteiro.';
+        _deleting = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final confirmed = _confirmController.text == 'CONFIRMAR';
+    return AlertDialog(
+      title: const Text('Excluir porteiro'),
+      scrollable: true,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Excluir "${widget.userName}" apagará o perfil e o login '
+            'dele. O histórico de encomendas fica registrado.',
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 8),
+          const Text('Esta ação não pode ser desfeita.'),
+          if (_errorMessage != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              _errorMessage!,
+              style: const TextStyle(color: AppColors.error, fontSize: 13),
+            ),
+          ],
+          const SizedBox(height: 16),
+          TextField(
+            controller: _confirmController,
+            textCapitalization: TextCapitalization.characters,
+            decoration: const InputDecoration(
+              labelText: 'Digite CONFIRMAR para excluir',
+              hintText: 'CONFIRMAR',
+            ),
+            onChanged: (_) => setState(() {}),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed:
+              _deleting ? null : () => Navigator.of(context).pop(false),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          onPressed: _deleting || !confirmed ? null : _delete,
+          style: FilledButton.styleFrom(
+            backgroundColor: AppColors.error,
+          ),
+          child: _deleting
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+              : const Text('Excluir porteiro'),
         ),
       ],
     );

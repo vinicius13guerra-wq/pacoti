@@ -784,7 +784,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                     const SizedBox(height: 4),
                     Text(
                       'Preencha se a encomenda está em nome de outra pessoa '
-                      'que não o morador responsável (ex.: um parente).',
+                      'que não seja o morador responsável (ex.: um parente).',
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                     const SizedBox(height: 12),
