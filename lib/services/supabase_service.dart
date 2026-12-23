@@ -34,7 +34,7 @@ class SupabaseService {
   /// codigo_retirada): o PIN e o código de retirada nunca vêm em
   /// listagens — a validação é feita no banco por RPC (C3/C4).
   static const residentColumns =
-      'id, nome, sobrenome, whatsapp, bloco, apartamento, created_at, updated_at';
+      'id, nome, sobrenome, whatsapp, bloco, apartamento, link_token, created_at, updated_at';
   static const packageColumns =
       'id, morador_id, codigo_encomenda, tipo_entrega_id, tipo_entrega_outro, '
       'foto_url, status, data_recebimento, data_entrega, observacoes, '

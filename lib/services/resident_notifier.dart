@@ -17,7 +17,12 @@ import 'supabase_service.dart';
 /// com a mensagem pronta.
 class ResidentNotifier {
   static const defaultMessageTemplate =
-      'Olá {nome}, sua encomenda {tipo} ({codigo}) chegou na portaria! Código de retirada: {codigo_retirada}';
+      'Olá {nome}, sua encomenda chegou na portaria! Veja sua encomenda e o código de retirada aqui: {link}';
+
+  /// Página do morador (link secreto por morador). Trocar para o
+  /// domínio próprio do Pacoti quando existir — é só trocar esta base.
+  static const moradorPageBaseUrl =
+      'https://muse.ai/s/pagina-do-morador-pacoti-xmc6xcxwrxb2xfie/Cv-cblw4pCyMaLz-EhAWU7_4GLJOCpO4lwd2fjvD8oo';
 
   /// Nome do tipo de entrega para exibição: o nome personalizado
   /// (tipo "Outros") tem prioridade sobre o nome do tipo.
@@ -80,8 +85,21 @@ class ResidentNotifier {
       }
       final settings = await supabase.getWhatsAppSettings();
       final portariaPhone = settings['whatsapp_portaria'] ?? '';
-      final messageTemplate =
+      final savedTemplate =
           settings['whatsapp_mensagem'] ?? defaultMessageTemplate;
+      // Link secreto do morador (SQL 006): a mensagem leva o link em
+      // vez da encomenda e do código. Se o modelo salvo não tem {link}
+      // (modelo antigo, feito para encomenda + código), usa o modelo
+      // novo — o antigo não dá para converter de forma limpa. Sem
+      // token (não deve acontecer após o backfill), mantém o
+      // comportamento antigo.
+      final token = (resident.linkToken ?? '').trim();
+      final link = token.isEmpty ? '' : '$moradorPageBaseUrl?m=$token';
+      final messageTemplate = link.isEmpty
+          ? savedTemplate
+          : (savedTemplate.contains('{link}')
+              ? savedTemplate
+              : defaultMessageTemplate);
 
       if (portariaPhone.isEmpty) {
         if (!context.mounted) return false;
@@ -108,7 +126,8 @@ class ResidentNotifier {
           .replaceAll('{codigos}', codes.join(', '))
           .replaceAll('{quantidade}', packages.length.toString())
           .replaceAll('{tipo}', tipoValue)
-          .replaceAll('{codigo_retirada}', pickupCodes.join(', '));
+          .replaceAll('{codigo_retirada}', pickupCodes.join(', '))
+          .replaceAll('{link}', link);
       if (packages.length > 1) {
         // Singular -> plural no texto final (vale para o modelo padrão
         // e para modelos personalizados escritos no mesmo formato).
@@ -117,12 +136,14 @@ class ResidentNotifier {
             .replaceAll('Sua encomenda', 'Suas encomendas')
             .replaceAll('chegou na portaria', 'chegaram na portaria')
             .replaceAll('uma encomenda', 'encomendas')
-            .replaceAll('Código de retirada', 'Códigos de retirada');
+            .replaceAll('Código de retirada', 'Códigos de retirada')
+            .replaceAll('o código de retirada', 'os códigos de retirada');
       }
       // Garante que o código de retirada sempre vai na mensagem, mesmo
       // que a mensagem salva em Ajustes seja a antiga, sem o
-      // placeholder {codigo_retirada}.
-      if (!messageTemplate.contains('{codigo_retirada}')) {
+      // placeholder {codigo_retirada} — só quando NÃO há link: com
+      // link, o código fica na página, não na mensagem.
+      if (link.isEmpty && !messageTemplate.contains('{codigo_retirada}')) {
         message +=
             '\nCódigo${packages.length > 1 ? 's' : ''} de retirada: ${pickupCodes.join(', ')}';
       }

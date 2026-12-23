@@ -3,6 +3,7 @@ class Resident {
   final String name;
   final String surname;
   final String? whatsapp;
+  final String? linkToken;
   final String block;
   final String apartment;
   final DateTime createdAt;
@@ -13,6 +14,7 @@ class Resident {
     required this.name,
     required this.surname,
     this.whatsapp,
+    this.linkToken,
     required this.block,
     required this.apartment,
     required this.createdAt,
@@ -30,6 +32,7 @@ class Resident {
       name: (json['nome'] ?? '').toString(),
       surname: (json['sobrenome'] ?? '').toString(),
       whatsapp: json['whatsapp']?.toString(),
+      linkToken: json['link_token']?.toString(),
       block: (json['bloco'] ?? '').toString(),
       apartment: (json['apartamento'] ?? '').toString(),
       createdAt:
@@ -54,6 +57,7 @@ class Resident {
     String? name,
     String? surname,
     String? whatsapp,
+    String? linkToken,
     String? block,
     String? apartment,
     DateTime? createdAt,
@@ -64,6 +68,7 @@ class Resident {
       name: name ?? this.name,
       surname: surname ?? this.surname,
       whatsapp: whatsapp ?? this.whatsapp,
+      linkToken: linkToken ?? this.linkToken,
       block: block ?? this.block,
       apartment: apartment ?? this.apartment,
       createdAt: createdAt ?? this.createdAt,

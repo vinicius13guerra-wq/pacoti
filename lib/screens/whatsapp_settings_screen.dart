@@ -16,7 +16,7 @@ class _WhatsAppSettingsScreenState extends State<WhatsAppSettingsScreen> {
   bool _isSaving = false;
 
   static const _defaultMessage =
-      'Olá {nome}, sua encomenda {tipo} ({codigo}) chegou na portaria! Código de retirada: {codigo_retirada}';
+      'Olá {nome}, sua encomenda chegou na portaria! Veja sua encomenda e o código de retirada aqui: {link}';
 
   @override
   void initState() {
@@ -107,8 +107,7 @@ class _WhatsAppSettingsScreenState extends State<WhatsAppSettingsScreen> {
                   controller: _messageController,
                   decoration: const InputDecoration(
                     labelText: 'Mensagem de Notificação',
-                    hintText:
-                        'Use {nome}, {tipo}, {codigo} e {codigo_retirada}',
+                    hintText: 'Use {nome} e {link}',
                     prefixIcon: Icon(Icons.message_outlined),
                     border: OutlineInputBorder(),
                   ),
@@ -116,7 +115,7 @@ class _WhatsAppSettingsScreenState extends State<WhatsAppSettingsScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Variáveis disponíveis: {nome} (nome do morador), {codigo} (código da encomenda — ou os códigos separados por vírgula, quando o morador tiver mais de uma), {codigos} (mesmo que {codigo}), {quantidade} (quantidade de encomendas pendentes), {tipo} (tipo de entrega), {codigo_retirada} (código de retirada de uso único para terceiros). Quando o morador tiver mais de uma encomenda pendente, a mensagem vai no plural automaticamente.',
+                  'Variáveis disponíveis: {nome} (nome do morador), {link} (link da página do morador, com as encomendas e o código de retirada). Variáveis antigas, só usadas quando o morador ainda não tem link: {codigo} (código da encomenda — ou os códigos separados por vírgula, quando o morador tiver mais de uma), {codigos} (mesmo que {codigo}), {quantidade} (quantidade de encomendas pendentes), {tipo} (tipo de entrega), {codigo_retirada} (código de retirada de uso único para terceiros). Quando o morador tiver mais de uma encomenda pendente, a mensagem vai no plural automaticamente.',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: Colors.grey,
                       ),
@@ -192,7 +191,9 @@ class _WhatsAppSettingsScreenState extends State<WhatsAppSettingsScreen> {
         .replaceAll('{codigos}', 'BR12345')
         .replaceAll('{quantidade}', '1')
         .replaceAll('{tipo}', 'Correios')
-        .replaceAll('{codigo_retirada}', '482913');
+        .replaceAll('{codigo_retirada}', '482913')
+        .replaceAll('{link}',
+            'https://muse.ai/s/pagina-do-morador-pacoti-xmc6xcxwrxb2xfie/Cv-cblw4pCyMaLz-EhAWU7_4GLJOCpO4lwd2fjvD8oo?m=exemplo-de-token');
   }
 }
 
