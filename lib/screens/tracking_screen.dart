@@ -31,6 +31,11 @@ class _TrackingScreenState extends State<TrackingScreen> {
   bool _hasActiveFilters = false;
   String _statusFilter = 'todos';
 
+  /// Filtro de aviso: 'todos' | 'nao_avisadas' | 'avisadas'.
+  /// Combina com o filtro de status. Avisada = lastNotifiedAt != null
+  /// (o notifier grava a data quando avisa o morador).
+  String _notifyFilter = 'todos';
+
   /// Modo de seleção para excluir protocolos: entra pela ação da
   /// AppBar ou por long-press num card. A seleção é por protocolo
   /// individual — nunca o grupo inteiro de um morador.
@@ -300,11 +305,30 @@ class _TrackingScreenState extends State<TrackingScreen> {
     );
   }
 
+  /// Avisada = já recebeu o WhatsApp (lastNotifiedAt preenchido pelo
+  /// notifier). Vale para todos os status: uma entregue que nunca foi
+  /// avisada continua como não avisada.
+  bool _matchesNotify(Package pkg) {
+    switch (_notifyFilter) {
+      case 'nao_avisadas':
+        return pkg.lastNotifiedAt == null;
+      case 'avisadas':
+        return pkg.lastNotifiedAt != null;
+      default:
+        return true;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final filteredPackages = _statusFilter == 'todos'
+    // Os dois filtros combinam. As contagens de cada linha são
+    // calculadas sobre a outra dimensão, para o chip selecionado
+    // sempre bater com a lista visível.
+    final byStatus = _statusFilter == 'todos'
         ? _packages
         : _packages.where((p) => p.status == _statusFilter).toList();
+    final byNotify = _packages.where(_matchesNotify).toList();
+    final filteredPackages = byStatus.where(_matchesNotify).toList();
 
     // Pendentes agrupadas por morador: um card por morador, com a
     // lista de encomendas e seleção na hora da retirada. Encomendas
@@ -409,7 +433,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
             child: Row(
               children: [
                 _StatusFilterChip(
-                  label: 'Todas (${_packages.length})',
+                  label: 'Todas (${byNotify.length})',
                   icon: Icons.all_inbox_rounded,
                   selected: _statusFilter == 'todos',
                   onSelected: () => setState(() => _statusFilter = 'todos'),
@@ -417,7 +441,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
                 const SizedBox(width: 8),
                 _StatusFilterChip(
                   label:
-                      'Pendentes (${_packages.where((p) => p.status == 'recebido').length})',
+                      'Pendentes (${byNotify.where((p) => p.status == 'recebido').length})',
                   icon: Icons.schedule_rounded,
                   selected: _statusFilter == 'recebido',
                   onSelected: () => setState(() => _statusFilter = 'recebido'),
@@ -425,10 +449,49 @@ class _TrackingScreenState extends State<TrackingScreen> {
                 const SizedBox(width: 8),
                 _StatusFilterChip(
                   label:
-                      'Entregues (${_packages.where((p) => p.status == 'entregue').length})',
+                      'Entregues (${byNotify.where((p) => p.status == 'entregue').length})',
                   icon: Icons.check_circle_rounded,
                   selected: _statusFilter == 'entregue',
                   onSelected: () => setState(() => _statusFilter = 'entregue'),
+                ),
+              ],
+            ),
+          ),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+            child: Row(
+              children: [
+                Text(
+                  'Aviso:',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                ),
+                const SizedBox(width: 8),
+                _StatusFilterChip(
+                  label: 'Todos (${byStatus.length})',
+                  icon: Icons.notifications_rounded,
+                  selected: _notifyFilter == 'todos',
+                  onSelected: () => setState(() => _notifyFilter = 'todos'),
+                ),
+                const SizedBox(width: 8),
+                _StatusFilterChip(
+                  label:
+                      'Não avisadas (${byStatus.where((p) => p.lastNotifiedAt == null).length})',
+                  icon: Icons.notification_important_rounded,
+                  selected: _notifyFilter == 'nao_avisadas',
+                  onSelected: () =>
+                      setState(() => _notifyFilter = 'nao_avisadas'),
+                ),
+                const SizedBox(width: 8),
+                _StatusFilterChip(
+                  label:
+                      'Avisadas (${byStatus.where((p) => p.lastNotifiedAt != null).length})',
+                  icon: Icons.notifications_active_rounded,
+                  selected: _notifyFilter == 'avisadas',
+                  onSelected: () =>
+                      setState(() => _notifyFilter = 'avisadas'),
                 ),
               ],
             ),
@@ -466,7 +529,9 @@ class _TrackingScreenState extends State<TrackingScreen> {
                               ),
                               const SizedBox(height: 8),
                               Text(
-                                _hasActiveFilters || _statusFilter != 'todos'
+                                _hasActiveFilters ||
+                                    _statusFilter != 'todos' ||
+                                    _notifyFilter != 'todos'
                                     ? 'Tente ajustar os filtros'
                                     : 'Registre uma nova encomenda na aba Protocolo',
                                 textAlign: TextAlign.center,
@@ -491,6 +556,18 @@ class _TrackingScreenState extends State<TrackingScreen> {
       ),
     );
   }
+}
+
+/// "2 pendentes • 1 não avisada" — quando todas foram avisadas,
+/// mostra só a quantidade de pendentes.
+String _pendingCountLabel(List<Package> packages) {
+  final pending = packages.length == 1
+      ? '1 pendente'
+      : '${packages.length} pendentes';
+  final notNotified =
+      packages.where((p) => p.lastNotifiedAt == null).length;
+  if (notNotified == 0) return pending;
+  return '$pending • $notNotified ${notNotified == 1 ? 'não avisada' : 'não avisadas'}';
 }
 
 /// Um card por morador com as suas encomendas pendentes: nome,
@@ -563,9 +640,7 @@ class _ResidentGroupCard extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  packages.length == 1
-                      ? '1 pendente'
-                      : '${packages.length} pendentes',
+                  _pendingCountLabel(packages),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: Colors.orange,
                         fontWeight: FontWeight.w600,
@@ -596,6 +671,19 @@ class _ResidentGroupCard extends StatelessWidget {
                               ?.copyWith(fontWeight: FontWeight.w600),
                         ),
                       ),
+                      if (pkg.lastNotifiedAt == null) ...[
+                        const SizedBox(width: 6),
+                        Text(
+                          'não avisada',
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(
+                                color: Colors.orange.shade700,
+                                fontWeight: FontWeight.w600,
+                              ),
+                        ),
+                      ],
                       Text(
                         pkg.deliveryTypeName,
                         style: Theme.of(context).textTheme.bodySmall,
@@ -682,9 +770,7 @@ class _ResidentGroupCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
-                  packages.length == 1
-                      ? '1 pendente'
-                      : '${packages.length} pendentes',
+                  _pendingCountLabel(packages),
                   style: const TextStyle(
                     color: Colors.orange,
                     fontSize: 12,

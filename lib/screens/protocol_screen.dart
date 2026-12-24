@@ -5,6 +5,7 @@ import '../config/supabase_config.dart';
 import '../models/resident.dart';
 import '../models/delivery_type.dart';
 import '../services/supabase_service.dart';
+import '../services/barcode_service.dart';
 import '../services/delivery_service.dart';
 import '../services/resident_notifier.dart';
 import '../widgets/resident_register_popup.dart';
@@ -94,15 +95,18 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
   Future<void> _scanBarcode([int? index]) async {
     final code = await BarcodeScannerWidget.showPicker(context);
     if (code != null && code.isNotEmpty) {
+      // Última garantia: se o escaneado for um JSON (ex. QR de
+      // logística {"id":"...","t":"lm"}), salva só o id como código.
+      final cleanCode = BarcodeService.extractTrackingCode(code);
       // Sem índice: bipa na primeira linha vazia, ou cria uma nova.
       final target = index ?? _firstEmptyOrNewRow();
       setState(() {
-        _codeControllers[target].text = code;
+        _codeControllers[target].text = cleanCode;
       });
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Código lido: $code'),
+            content: Text('Código lido: $cleanCode'),
             backgroundColor: Colors.green,
           ),
         );

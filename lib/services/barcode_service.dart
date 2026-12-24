@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:google_mlkit_barcode_scanning/google_mlkit_barcode_scanning.dart';
 import 'package:image_picker/image_picker.dart';
@@ -9,6 +10,26 @@ class BarcodeService {
   BarcodeService._internal();
 
   final ImagePicker _picker = ImagePicker();
+
+  /// Alguns códigos (ex.: etiquetas de logística com QR) devolvem um
+  /// JSON em vez do código de rastreio — ex.:
+  /// `{"id":"48898933679","t":"lm"}`. Nesse caso salva só o "id";
+  /// qualquer outro valor volta intacto (digitação manual não passa
+  /// por aqui e não muda).
+  static String extractTrackingCode(String raw) {
+    final value = raw.trim();
+    if (!value.startsWith('{')) return value;
+    try {
+      final decoded = jsonDecode(value);
+      if (decoded is Map<String, dynamic>) {
+        final id = decoded['id'];
+        if (id is String && id.trim().isNotEmpty) return id.trim();
+      }
+    } catch (_) {
+      // Não é JSON válido: devolve o valor original.
+    }
+    return value;
+  }
 
   late final BarcodeScanner _barcodeScanner = BarcodeScanner(
     formats: [
@@ -49,7 +70,7 @@ class BarcodeService {
       for (final barcode in barcodes) {
         final rawValue = barcode.rawValue;
         if (rawValue != null && rawValue.isNotEmpty) {
-          return rawValue;
+          return extractTrackingCode(rawValue);
         }
       }
 
@@ -74,7 +95,7 @@ class BarcodeService {
       for (final barcode in barcodes) {
         final rawValue = barcode.rawValue;
         if (rawValue != null && rawValue.isNotEmpty) {
-          return rawValue;
+          return extractTrackingCode(rawValue);
         }
       }
 

@@ -192,6 +192,24 @@ class PackageCard extends StatelessWidget {
                     ),
                   ],
                 ),
+              ] else ...[
+                // Ainda não avisada: vale para todos os status — uma
+                // entregue que nunca foi avisada continua aqui.
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Icon(Icons.notification_important_rounded,
+                        size: 14, color: Colors.orange.shade700),
+                    const SizedBox(width: 4),
+                    Text(
+                      'Não avisada ainda',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: Colors.orange.shade700,
+                            fontWeight: FontWeight.w600,
+                          ),
+                    ),
+                  ],
+                ),
               ],
               if (package.status == 'entregue' &&
                   package.deliveredAt != null) ...[

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import '../services/barcode_service.dart';
 
 /// Scanner de câmera AO VIVO: assim que a câmera abre, cada código
 /// detectado é devolvido via `Navigator.pop(code)` e o campo de código
@@ -103,7 +104,8 @@ class _LiveBarcodeScannerScreenState extends State<LiveBarcodeScannerScreen>
         } catch (_) {}
         _controller.stop();
         if (mounted) {
-          Navigator.of(context).pop(raw);
+          // Etiquetas com QR de logística devolvem JSON: salva só o id.
+          Navigator.of(context).pop(BarcodeService.extractTrackingCode(raw));
         }
         return;
       }
