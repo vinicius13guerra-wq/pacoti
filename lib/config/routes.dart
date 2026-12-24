@@ -445,7 +445,7 @@ class _MainScreenState extends State<MainScreen> {
                 Icons.logout_rounded,
                 color: AppColors.error,
               ),
-              title: const Text(
+              title: Text(
                 'Sair da conta',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.error),
               ),

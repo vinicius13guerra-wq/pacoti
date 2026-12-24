@@ -301,7 +301,7 @@ class _LiveBarcodeScannerScreenState extends State<LiveBarcodeScannerScreen>
                         ),
                       ),
                       const SizedBox(height: 8),
-                      const Text(
+                      Text(
                         'A leitura é automática — não precisa tirar foto',
                         textAlign: TextAlign.center,
                         style: TextStyle(
