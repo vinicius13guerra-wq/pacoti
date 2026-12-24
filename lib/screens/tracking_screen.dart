@@ -182,7 +182,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Entrega registrada com comprovante'),
-          backgroundColor: Colors.green,
+          backgroundColor: AppColors.marrom,
         ),
       );
       _loadPackages();
@@ -205,7 +205,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text('Retirada registrada'),
-              backgroundColor: Colors.green,
+              backgroundColor: AppColors.marrom,
             ),
           );
         }
@@ -269,8 +269,8 @@ class _TrackingScreenState extends State<TrackingScreen> {
 
   void _exitSelectionMode() {
     setState(() {
-      _selectionMode = false;
       _selectedIds.clear();
+      _selectionMode = false;
     });
   }
 
@@ -294,6 +294,9 @@ class _TrackingScreenState extends State<TrackingScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.azul,
+            ),
             child: const Text('Cancelar'),
           ),
           FilledButton(
@@ -335,7 +338,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
                   : '$deleted encomendas excluídas'
               : '$deleted excluídas, $failed falharam. Tente novamente.',
         ),
-        backgroundColor: failed == 0 ? Colors.green : AppColors.error,
+        backgroundColor: failed == 0 ? AppColors.marrom : AppColors.error,
       ),
     );
   }
@@ -491,7 +494,10 @@ class _TrackingScreenState extends State<TrackingScreen> {
     }
 
     return Scaffold(
+      backgroundColor: AppColors.background,
       appBar: AppBar(
+        backgroundColor: AppColors.background,
+        foregroundColor: AppColors.marrom,
         leading: IconButton(
           icon: const Icon(Icons.menu_rounded),
           onPressed: widget.onOpenDrawer,
@@ -523,6 +529,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
               onPressed: _showFilters,
               icon: Badge(
                 isLabelVisible: _hasActiveFilters,
+                backgroundColor: AppColors.azul,
                 child: const Icon(Icons.filter_list_rounded),
               ),
               tooltip: 'Filtros',
@@ -592,6 +599,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
                 Text(
                   'Aviso:',
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: AppColors.marrom,
                         fontWeight: FontWeight.w600,
                       ),
                 ),
@@ -625,7 +633,9 @@ class _TrackingScreenState extends State<TrackingScreen> {
           ),
           Expanded(
             child: _isLoading
-                ? const Center(child: CircularProgressIndicator())
+                ? const Center(
+                    child: CircularProgressIndicator(color: AppColors.azul),
+                  )
                 : _loadError
                     ? LoadErrorState(
                         message:
@@ -642,15 +652,14 @@ class _TrackingScreenState extends State<TrackingScreen> {
                             children: [
                               Container(
                                 padding: const EdgeInsets.all(20),
-                                decoration: BoxDecoration(
-                                  color:
-                                      AppColors.primary.withValues(alpha: 0.1),
+                                decoration: const BoxDecoration(
+                                  color: AppColors.marrom10,
                                   shape: BoxShape.circle,
                                 ),
                                 child: const Icon(
                                   Icons.search_off_rounded,
                                   size: 48,
-                                  color: AppColors.primary,
+                                  color: AppColors.marrom,
                                 ),
                               ),
                               const SizedBox(height: 16),
@@ -659,7 +668,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
                                 style: Theme.of(context)
                                     .textTheme
                                     .titleMedium
-                                    ?.copyWith(fontWeight: FontWeight.w600),
+                                    ?.copyWith(color: AppColors.marrom),
                               ),
                               const SizedBox(height: 8),
                               Text(
@@ -669,10 +678,10 @@ class _TrackingScreenState extends State<TrackingScreen> {
                                     ? 'Tente ajustar os filtros'
                                     : 'Registre uma nova encomenda na aba Protocolo',
                                 textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  color: Colors.grey.shade500,
-                                ),
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodyMedium
+                                    ?.copyWith(color: AppColors.marrom70),
                               ),
                             ],
                           ),
@@ -680,6 +689,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
                       )
                     : RefreshIndicator(
                         onRefresh: _loadPackages,
+                        color: AppColors.azul,
                         child: ListView(
                           padding: const EdgeInsets.symmetric(vertical: 8),
                           children: items,
@@ -732,7 +742,9 @@ class _ResidentGroupCard extends StatelessWidget {
   /// com checkbox por encomenda. Tocar numa linha alterna só
   /// aquela encomenda; não há "selecionar o grupo".
   Widget _buildSelectionCard(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
     return Card(
+      color: AppColors.cardLight,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -742,15 +754,13 @@ class _ResidentGroupCard extends StatelessWidget {
               children: [
                 CircleAvatar(
                   radius: 20,
-                  backgroundColor: AppColors.primary,
+                  backgroundColor: AppColors.marrom10,
                   child: Text(
                     resident.name.isNotEmpty
                         ? resident.name[0].toUpperCase()
                         : '?',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 18,
+                    style: textTheme.titleMedium?.copyWith(
+                      color: AppColors.marrom,
                     ),
                   ),
                 ),
@@ -761,29 +771,37 @@ class _ResidentGroupCard extends StatelessWidget {
                     children: [
                       Text(
                         resident.fullName,
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w600),
+                        style: textTheme.titleMedium?.copyWith(
+                          color: AppColors.marrom,
+                        ),
                       ),
                       Text(
                         'Bloco ${resident.block}, Apto ${resident.apartment}',
-                        style: Theme.of(context).textTheme.bodySmall,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: AppColors.marrom70,
+                        ),
                       ),
                     ],
                   ),
                 ),
-                Text(
-                  _pendingCountLabel(packages),
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Colors.orange,
-                        fontWeight: FontWeight.w600,
-                      ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: AppColors.pendingContainer,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    _pendingCountLabel(packages),
+                    style: textTheme.labelMedium?.copyWith(
+                      color: AppColors.pending,
+                    ),
+                  ),
                 ),
               ],
             ),
             const SizedBox(height: 8),
-            const Divider(height: 1),
+            const Divider(height: 1, color: AppColors.marrom20),
             for (final pkg in packages)
               InkWell(
                 onTap: () => onToggleSelection?.call(pkg),
@@ -799,28 +817,34 @@ class _ResidentGroupCard extends StatelessWidget {
                       Expanded(
                         child: Text(
                           pkg.packageCode ?? 'Sem código',
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodyMedium
-                              ?.copyWith(fontWeight: FontWeight.w600),
+                          style: textTheme.bodyMedium?.copyWith(
+                            color: AppColors.marrom,
+                          ),
                         ),
                       ),
                       if (pkg.lastNotifiedAt == null) ...[
                         const SizedBox(width: 6),
-                        Text(
-                          'não avisada',
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodySmall
-                              ?.copyWith(
-                                color: Colors.orange.shade700,
-                                fontWeight: FontWeight.w600,
-                              ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: AppColors.pendingContainer,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            'não avisada',
+                            style: textTheme.labelMedium?.copyWith(
+                              color: AppColors.pending,
+                            ),
+                          ),
                         ),
                       ],
+                      const SizedBox(width: 6),
                       Text(
                         pkg.deliveryTypeName,
-                        style: Theme.of(context).textTheme.bodySmall,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: AppColors.marrom70,
+                        ),
                       ),
                     ],
                   ),
@@ -835,6 +859,7 @@ class _ResidentGroupCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (selectionMode) return _buildSelectionCard(context);
+    final textTheme = Theme.of(context).textTheme;
     final codes = packages
         .map((p) => p.packageCode ?? '')
         .where((c) => c.isNotEmpty)
@@ -843,6 +868,7 @@ class _ResidentGroupCard extends StatelessWidget {
         (codes.length > 2 ? ' +${codes.length - 2}' : '');
 
     return Card(
+      color: AppColors.cardLight,
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
@@ -852,15 +878,13 @@ class _ResidentGroupCard extends StatelessWidget {
             children: [
               CircleAvatar(
                 radius: 24,
-                backgroundColor: AppColors.primary,
+                backgroundColor: AppColors.marrom10,
                 child: Text(
                   resident.name.isNotEmpty
                       ? resident.name[0].toUpperCase()
                       : '?',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 20,
+                  style: textTheme.titleMedium?.copyWith(
+                    color: AppColors.marrom,
                   ),
                 ),
               ),
@@ -871,15 +895,16 @@ class _ResidentGroupCard extends StatelessWidget {
                   children: [
                     Text(
                       resident.fullName,
-                      style: Theme.of(context)
-                          .textTheme
-                          .titleMedium
-                          ?.copyWith(fontWeight: FontWeight.w600),
+                      style: textTheme.titleMedium?.copyWith(
+                        color: AppColors.marrom,
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       'Bloco ${resident.block}, Apto ${resident.apartment}',
-                      style: Theme.of(context).textTheme.bodySmall,
+                      style: textTheme.bodySmall?.copyWith(
+                        color: AppColors.marrom70,
+                      ),
                     ),
                     if (preview.isNotEmpty) ...[
                       const SizedBox(height: 2),
@@ -887,9 +912,9 @@ class _ResidentGroupCard extends StatelessWidget {
                         preview,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: Colors.grey.shade600,
-                            ),
+                        style: textTheme.bodySmall?.copyWith(
+                          color: AppColors.marrom70,
+                        ),
                       ),
                     ],
                   ],
@@ -900,19 +925,20 @@ class _ResidentGroupCard extends StatelessWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: Colors.orange.withValues(alpha: 0.12),
+                  color: AppColors.pendingContainer,
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
                   _pendingCountLabel(packages),
-                  style: const TextStyle(
-                    color: Colors.orange,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
+                  style: textTheme.labelMedium?.copyWith(
+                    color: AppColors.pending,
                   ),
                 ),
               ),
-              const Icon(Icons.chevron_right_rounded),
+              const Icon(
+                Icons.chevron_right_rounded,
+                color: AppColors.marrom70,
+              ),
             ],
           ),
         ),
@@ -940,18 +966,19 @@ class _StatusFilterChip extends StatelessWidget {
       avatar: Icon(
         icon,
         size: 16,
-        color: selected ? Colors.white : AppColors.primary,
+        color: selected ? AppColors.cardLight : AppColors.marrom,
       ),
       label: Text(label),
       selected: selected,
       onSelected: (_) => onSelected(),
-      selectedColor: AppColors.primary,
-      labelStyle: TextStyle(
-        color: selected ? Colors.white : null,
-        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-        fontSize: 13,
+      selectedColor: AppColors.azul,
+      backgroundColor: AppColors.cardLight,
+      side: BorderSide(
+        color: selected ? AppColors.azul : AppColors.marrom20,
       ),
+      labelStyle: Theme.of(context).textTheme.labelMedium?.copyWith(
+            color: selected ? AppColors.cardLight : AppColors.marrom,
+          ),
     );
   }
 }
-

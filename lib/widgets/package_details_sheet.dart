@@ -84,13 +84,13 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
   Color statusColor() {
     switch (pkg.status) {
       case 'recebido':
-        return Colors.orange;
+        return AppColors.pending;
       case 'entregue':
-        return Colors.green;
+        return AppColors.marrom70;
       case 'cancelado':
-        return Colors.red;
+        return AppColors.error;
       default:
-        return Colors.grey;
+        return AppColors.marrom70;
     }
   }
 
@@ -107,8 +107,8 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
       builder: (context, scrollController) {
         return Container(
           decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surface,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            color: AppColors.cardLight,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
           ),
           child: Column(
             children: [
@@ -119,7 +119,7 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: Colors.grey.shade400,
+                    color: AppColors.marrom20,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -135,10 +135,7 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                         children: [
                           Text(
                             pkg.packageCode ?? 'Sem código',
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleLarge
-                                ?.copyWith(fontWeight: FontWeight.bold),
+                            style: Theme.of(context).textTheme.titleLarge,
                           ),
                           const SizedBox(height: 2),
                           Text(
@@ -159,11 +156,10 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                       ),
                       child: Text(
                         statusLabel(),
-                        style: TextStyle(
-                          color: statusColor(),
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
+                        style: Theme.of(context)
+                            .textTheme
+                            .labelMedium
+                            ?.copyWith(color: statusColor()),
                       ),
                     ),
                     IconButton(
@@ -202,7 +198,7 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                       const SizedBox(height: 4),
                       _HighlightBox(
                         icon: Icons.local_shipping_outlined,
-                        color: Colors.blue,
+                        color: AppColors.azul,
                         text: 'Destinatário no rótulo: ${pkg.destinatario}',
                       ),
                     ],
@@ -331,7 +327,7 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                         const SizedBox(height: 16),
                         _HighlightBox(
                           icon: Icons.hourglass_bottom_rounded,
-                          color: Colors.orange,
+                          color: AppColors.pending,
                           text:
                               'Aguardando confirmação do morador (janela de 24h). '
                               'Avise no WhatsApp se o morador disser que não recebeu.',
@@ -342,6 +338,11 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                             Expanded(
                               child: OutlinedButton.icon(
                                 onPressed: () => _confirmarRecebimento(context),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: AppColors.marrom,
+                                  side: const BorderSide(
+                                      color: AppColors.marrom),
+                                ),
                                 icon: const Icon(
                                     Icons.check_circle_outline_rounded),
                                 label: const Text('Morador confirmou'),
@@ -367,7 +368,7 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                       const SizedBox(height: 16),
                       _HighlightBox(
                         icon: Icons.info_outline,
-                        color: Colors.orange,
+                        color: AppColors.pending,
                         text:
                             'Encomenda ainda na portaria. Para registrar a entrega, use o botão "Entregar" no card.',
                       ),
@@ -382,7 +383,10 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                         child: OutlinedButton.icon(
                           onPressed: _shareReceipt,
                           style: OutlinedButton.styleFrom(
-                            minimumSize: const Size(double.infinity, 46),
+                            foregroundColor: AppColors.marrom,
+                            side:
+                                const BorderSide(color: AppColors.marrom),
+                            minimumSize: const Size(double.infinity, 48),
                           ),
                           icon: const Icon(Icons.picture_as_pdf_outlined),
                           label: const Text('Compartilhar recibo em PDF'),
@@ -466,7 +470,10 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.error,
+              foregroundColor: Colors.white,
+            ),
             child: const Text('Registrar contestação'),
           ),
         ],
@@ -498,14 +505,11 @@ class _SectionTitle extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
         children: [
-          Icon(icon, size: 18, color: AppColors.primary),
+          Icon(icon, size: 18, color: AppColors.marrom),
           const SizedBox(width: 6),
           Text(
-            title,
-            style: Theme.of(context)
-                .textTheme
-                .titleSmall
-                ?.copyWith(fontWeight: FontWeight.bold),
+            title.toUpperCase(),
+            style: Theme.of(context).textTheme.titleSmall,
           ),
         ],
       ),
@@ -530,7 +534,7 @@ class _InfoRow extends StatelessWidget {
             child: Text(
               label,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Colors.grey.shade600,
+                    color: AppColors.marrom70,
                   ),
             ),
           ),
@@ -600,14 +604,14 @@ class _ProofThumb extends StatelessWidget {
       child: Container(
         height: 90,
         decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+          color: AppColors.marrom10,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: Theme.of(context).dividerColor),
+          border: Border.all(color: AppColors.marrom20),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 28, color: AppColors.primary),
+            Icon(icon, size: 28, color: AppColors.marrom),
             const SizedBox(height: 4),
             Text(label, style: Theme.of(context).textTheme.bodySmall),
           ],
@@ -640,17 +644,14 @@ class _LgpdBox extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Theme.of(context)
-            .colorScheme
-            .surfaceContainerHighest
-            .withValues(alpha: 0.5),
+        color: AppColors.marrom10,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Icon(Icons.privacy_tip_outlined,
-              size: 16, color: AppColors.primary),
+              size: 16, color: AppColors.marrom),
           const SizedBox(width: 8),
           Expanded(
             child: Text(

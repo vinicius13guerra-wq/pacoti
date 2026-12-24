@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import '../services/supabase_service.dart';
 import '../models/package.dart';
 import '../models/user_profile.dart';
@@ -121,44 +122,35 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
+      backgroundColor: AppColors.background,
       appBar: AppBar(
+        backgroundColor: AppColors.background,
+        foregroundColor: AppColors.marrom,
         leading: IconButton(
           icon: const Icon(Icons.menu_rounded),
           onPressed: widget.onOpenDrawer,
           tooltip: 'Menu',
         ),
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [AppColors.primary, Color(0xFF00BFA5)],
-                ),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Icon(
-                Icons.inventory_2_rounded,
-                color: Colors.white,
-                size: 18,
-              ),
-            ),
-            const SizedBox(width: 8),
-            const Text(
-              'Pacoti',
-              style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 0.3),
-            ),
-          ],
+        // Logo colorida sobre fundo claro.
+        title: SvgPicture.asset(
+          'assets/images/logo.svg',
+          height: 28,
+          placeholderBuilder: (_) => const Text(
+            'Pacoti',
+            style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 0.3),
+          ),
         ),
       ),
       body: RefreshIndicator(
         onRefresh: _loadData,
+        color: AppColors.azul,
         child: _isLoading
-            ? const Center(child: CircularProgressIndicator())
+            ? const Center(
+                child: CircularProgressIndicator(color: AppColors.azul),
+              )
             : _loadError
                 ? ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
@@ -196,7 +188,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             icon: Icons.inventory_2_rounded,
                             label: 'Pendentes',
                             value: _pendingCount,
-                            color: AppColors.accentOrange,
+                            color: AppColors.pending,
                             onTap: () => widget.onNavigateToTab?.call(2),
                           ),
                         ),
@@ -206,7 +198,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             icon: Icons.verified_rounded,
                             label: 'Entregues',
                             value: _deliveredCount,
-                            color: const Color(0xFF10B981),
+                            color: AppColors.marrom70,
                             onTap: () => widget.onNavigateToTab?.call(2),
                           ),
                         ),
@@ -216,7 +208,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             icon: Icons.groups_rounded,
                             label: 'Moradores',
                             value: _residentsCount,
-                            color: AppColors.accentBlue,
+                            color: AppColors.azul,
                             onTap: () => widget.onNavigateToTab?.call(3),
                           ),
                         ),
@@ -227,9 +219,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     // Quick actions
                     Text(
                       'Ações Rápidas',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
+                      style: textTheme.titleMedium?.copyWith(
+                        color: AppColors.marrom,
+                      ),
                     ),
                     const SizedBox(height: 12),
                     Row(
@@ -239,7 +231,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             icon: Icons.visibility_rounded,
                             label: 'Pendentes',
                             subtitle: 'Aguardando retirada',
-                            color: AppColors.accentOrange,
+                            color: AppColors.pending,
                             onTap: () => widget.onNavigateToTab?.call(2),
                           ),
                         ),
@@ -249,7 +241,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             icon: Icons.notifications_active_rounded,
                             label: 'Notificar',
                             subtitle: 'Avisar morador',
-                            color: AppColors.whatsappGreen,
+                            color: AppColors.azul,
                             onTap: () => widget.onNavigateToTab?.call(2),
                           ),
                         ),
@@ -263,13 +255,15 @@ class _HomeScreenState extends State<HomeScreen> {
                       children: [
                         Text(
                           'Encomendas Recentes',
-                          style:
-                              Theme.of(context).textTheme.titleMedium?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                  ),
+                          style: textTheme.titleMedium?.copyWith(
+                            color: AppColors.marrom,
+                          ),
                         ),
                         TextButton.icon(
                           onPressed: () => widget.onNavigateToTab?.call(2),
+                          style: TextButton.styleFrom(
+                            foregroundColor: AppColors.azul,
+                          ),
                           icon:
                               const Icon(Icons.arrow_forward_rounded, size: 16),
                           label: const Text('Ver todas'),
@@ -282,43 +276,38 @@ class _HomeScreenState extends State<HomeScreen> {
                         width: double.infinity,
                         padding: const EdgeInsets.all(28),
                         decoration: BoxDecoration(
-                          color:
-                              isDark ? AppColors.cardDark : AppColors.cardLight,
-                          borderRadius: BorderRadius.circular(20),
+                          color: AppColors.cardLight,
+                          borderRadius: BorderRadius.circular(16),
                           border: Border.all(
-                            color: isDark
-                                ? Colors.white.withValues(alpha: 0.08)
-                                : Colors.grey.shade200,
+                            color: AppColors.marrom20,
                           ),
                         ),
                         child: Column(
                           children: [
                             Container(
                               padding: const EdgeInsets.all(16),
-                              decoration: BoxDecoration(
-                                color: AppColors.primary.withValues(alpha: 0.1),
+                              decoration: const BoxDecoration(
+                                color: AppColors.marrom10,
                                 shape: BoxShape.circle,
                               ),
                               child: const Icon(
                                 Icons.inbox_rounded,
                                 size: 40,
-                                color: AppColors.primary,
+                                color: AppColors.marrom,
                               ),
                             ),
                             const SizedBox(height: 14),
                             Text(
                               'Nenhuma encomenda registrada',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleSmall
-                                  ?.copyWith(fontWeight: FontWeight.w600),
+                              style: textTheme.titleSmall?.copyWith(
+                                color: AppColors.marrom,
+                              ),
                             ),
                             const SizedBox(height: 4),
                             Text(
                               'Toque em Novo Protocolo para começar',
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: Colors.grey.shade500,
+                              style: textTheme.bodySmall?.copyWith(
+                                color: AppColors.marrom70,
                               ),
                             ),
                           ],
@@ -372,26 +361,13 @@ class _HeroBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color(0xFF00695C),
-            AppColors.primary,
-            Color(0xFF00BFA5),
-          ],
-        ),
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.32),
-            blurRadius: 20,
-            offset: const Offset(0, 10),
-          ),
-        ],
+        color: AppColors.marrom,
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Stack(
         children: [
@@ -403,7 +379,7 @@ class _HeroBanner extends StatelessWidget {
               height: 120,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: Colors.white.withValues(alpha: 0.1),
+                color: AppColors.papelao.withValues(alpha: 0.08),
               ),
             ),
           ),
@@ -415,7 +391,7 @@ class _HeroBanner extends StatelessWidget {
               height: 84,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: Colors.white.withValues(alpha: 0.08),
+                color: AppColors.papelao.withValues(alpha: 0.06),
               ),
             ),
           ),
@@ -430,23 +406,21 @@ class _HeroBanner extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 10, vertical: 5),
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.2),
+                        color: AppColors.papelao.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           const Icon(Icons.bolt_rounded,
-                              color: Colors.amberAccent, size: 15),
+                              color: AppColors.papelao, size: 15),
                           const SizedBox(width: 4),
                           Text(
                             pendingCount == 0
                                 ? 'Tudo em dia'
                                 : '$pendingCount aguardando retirada',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
+                            style: textTheme.labelMedium?.copyWith(
+                              color: AppColors.papelao,
                             ),
                           ),
                         ],
@@ -457,37 +431,30 @@ class _HeroBanner extends StatelessWidget {
                 const SizedBox(height: 14),
                 Text(
                   firstName == null ? 'Olá!' : 'Olá, $firstName!',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.3,
+                  style: textTheme.titleLarge?.copyWith(
+                    color: AppColors.cardLight,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   'Controle inteligente das encomendas do condomínio',
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.9),
-                    fontSize: 13.5,
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: AppColors.papelao.withValues(alpha: 0.85),
                   ),
                 ),
                 const SizedBox(height: 16),
-                ElevatedButton.icon(
+                FilledButton.icon(
                   onPressed: onQuickRegister,
                   icon: const Icon(Icons.add_box_rounded, size: 18),
-                  label: const Text('Registrar Encomenda'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: const Color(0xFF00695C),
+                  label: const Text('+ Registrar Encomenda'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.azul,
+                    foregroundColor: AppColors.cardLight,
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 10),
+                        horizontal: 16, vertical: 12),
+                    minimumSize: const Size(0, 48),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    textStyle: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 13,
+                      borderRadius: BorderRadius.circular(13),
                     ),
                   ),
                 ),
@@ -517,22 +484,20 @@ class _StatCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final textTheme = Theme.of(context).textTheme;
 
     return Material(
-      color: isDark ? AppColors.cardDark : AppColors.cardLight,
-      borderRadius: BorderRadius.circular(18),
+      color: AppColors.cardLight,
+      borderRadius: BorderRadius.circular(16),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.08)
-                  : Colors.grey.shade200,
+              color: AppColors.marrom20,
             ),
           ),
           child: Column(
@@ -541,14 +506,7 @@ class _StatCard extends StatelessWidget {
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      color.withValues(alpha: 0.22),
-                      color.withValues(alpha: 0.08),
-                    ],
-                  ),
+                  color: color.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(icon, color: color, size: 22),
@@ -560,9 +518,9 @@ class _StatCard extends StatelessWidget {
                 builder: (context, animatedValue, _) {
                   return Text(
                     animatedValue.toString(),
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w800,
-                        ),
+                    style: textTheme.titleLarge?.copyWith(
+                      color: AppColors.marrom,
+                    ),
                   );
                 },
               ),
@@ -571,11 +529,9 @@ class _StatCard extends StatelessWidget {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color:
-                          isDark ? Colors.grey.shade400 : Colors.grey.shade600,
-                      fontWeight: FontWeight.w500,
-                    ),
+                style: textTheme.bodySmall?.copyWith(
+                  color: AppColors.marrom70,
+                ),
               ),
             ],
           ),
@@ -602,49 +558,31 @@ class _QuickActionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final textTheme = Theme.of(context).textTheme;
 
     return Material(
-      color: isDark ? AppColors.cardDark : AppColors.cardLight,
-      borderRadius: BorderRadius.circular(18),
+      color: AppColors.cardLight,
+      borderRadius: BorderRadius.circular(16),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: color.withValues(alpha: 0.25),
+              color: AppColors.marrom20,
             ),
-            boxShadow: [
-              BoxShadow(
-                color: color.withValues(alpha: 0.08),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-            ],
           ),
           child: Row(
             children: [
               Container(
                 padding: const EdgeInsets.all(11),
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [color, color.withValues(alpha: 0.78)],
-                  ),
+                  color: color.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(14),
-                  boxShadow: [
-                    BoxShadow(
-                      color: color.withValues(alpha: 0.3),
-                      blurRadius: 8,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
                 ),
-                child: Icon(icon, size: 22, color: Colors.white),
+                child: Icon(icon, size: 22, color: color),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -655,20 +593,17 @@ class _QuickActionCard extends StatelessWidget {
                       label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
+                      style: textTheme.titleSmall?.copyWith(
+                        color: AppColors.marrom,
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       subtitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: isDark
-                            ? Colors.grey.shade400
-                            : Colors.grey.shade600,
+                      style: textTheme.bodySmall?.copyWith(
+                        color: AppColors.marrom70,
                       ),
                     ),
                   ],

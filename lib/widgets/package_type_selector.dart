@@ -1,6 +1,12 @@
 import 'package:flutter/material.dart';
+import '../config/app_theme.dart';
 import '../models/delivery_type.dart';
 
+/// Seletor de tipo de entrega (tela 04): dropdown Topic Menu Default —
+/// itens com ícone, selecionado com marca azul. A seleção e o "Outros"
+/// (tipo customizado) são preservados; o campo customizado continua
+/// sendo tratado pelo chamador via [showCustomInput] /
+/// [onCustomTypeConfirmed], como antes.
 class PackageTypeSelector extends StatelessWidget {
   final String selectedType;
   final ValueChanged<String> onTypeSelected;
@@ -17,29 +23,62 @@ class PackageTypeSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // O valor precisa existir nos itens do menu; qualquer outro valor
+    // (ex.: seleção antiga) mostra o hint em vez de quebrar o dropdown.
+    final validValue = DeliveryType.defaults.any((t) => t.id == selectedType)
+        ? selectedType
+        : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Tipo de Entrega',
+          'TIPO DE ENTREGA',
           style: Theme.of(context).textTheme.titleSmall,
         ),
         const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: DeliveryType.defaults.map((type) {
+        DropdownButtonFormField<String>(
+          value: validValue,
+          isExpanded: true,
+          hint: Text(
+            'Selecione o tipo de entrega',
+            style: Theme.of(context)
+                .textTheme
+                .bodyMedium
+                ?.copyWith(color: AppColors.marrom70),
+          ),
+          decoration: const InputDecoration(
+            prefixIcon: Icon(
+              Icons.local_shipping_outlined,
+              color: AppColors.marrom70,
+            ),
+          ),
+          items: DeliveryType.defaults.map((type) {
             final isSelected = selectedType == type.id;
-            return FilterChip(
-              label: Text('${type.iconEmoji} ${type.name}'),
-              selected: isSelected,
-              onSelected: (selected) {
-                onTypeSelected(selected ? type.id : '');
-              },
-              selectedColor: type.color.withValues(alpha: 0.2),
-              checkmarkColor: type.color,
+            return DropdownMenuItem<String>(
+              value: type.id,
+              child: Row(
+                children: [
+                  Text(type.iconEmoji),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      type.name,
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                  ),
+                  if (isSelected)
+                    const Icon(
+                      Icons.check_rounded,
+                      color: AppColors.azul,
+                      size: 20,
+                    ),
+                ],
+              ),
             );
           }).toList(),
+          onChanged: (value) {
+            if (value != null) onTypeSelected(value);
+          },
         ),
       ],
     );

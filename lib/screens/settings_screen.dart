@@ -48,7 +48,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            style: FilledButton.styleFrom(backgroundColor: AppColors.accentRed),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
             child: const Text('Sair'),
           ),
         ],
@@ -79,9 +79,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: Text(
-              'Aparência',
-              style: Theme.of(context).textTheme.labelLarge
-                  ?.copyWith(color: Theme.of(context).colorScheme.primary),
+              'APARÊNCIA',
+              style: Theme.of(context).textTheme.titleSmall
+                  ?.copyWith(color: AppColors.marrom70),
             ),
           ),
           // Seletor de tema: Sistema (segue o aparelho), Claro ou
@@ -117,6 +117,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   label: Text('Escuro'),
                 ),
               ],
+              style: SegmentedButton.styleFrom(
+                backgroundColor: AppColors.cardLight,
+                foregroundColor: AppColors.marrom,
+                selectedBackgroundColor: AppColors.azul,
+                selectedForegroundColor: Colors.white,
+                side: const BorderSide(color: AppColors.marrom20),
+              ),
               selected: {appTheme.themeMode},
               onSelectionChanged: (selection) {
                 appTheme.setThemeMode(selection.first);
@@ -129,9 +136,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             child: Text(
-              'Conta',
-              style: Theme.of(context).textTheme.labelLarge
-                  ?.copyWith(color: Theme.of(context).colorScheme.primary),
+              'CONTA',
+              style: Theme.of(context).textTheme.titleSmall
+                  ?.copyWith(color: AppColors.marrom70),
             ),
           ),
           ListTile(
@@ -198,7 +205,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
               child: Text(
-                'Gestão',
+                'GESTÃO',
                 style: Theme.of(context).textTheme.labelLarge
                     ?.copyWith(color: Theme.of(context).colorScheme.primary),
               ),
@@ -271,9 +278,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             child: Text(
-              'Aplicativo',
-              style: Theme.of(context).textTheme.labelLarge
-                  ?.copyWith(color: Theme.of(context).colorScheme.primary),
+              'APLICATIVO',
+              style: Theme.of(context).textTheme.titleSmall
+                  ?.copyWith(color: AppColors.marrom70),
             ),
           ),
           ListTile(
@@ -312,7 +319,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               icon: const Icon(Icons.logout),
               label: const Text('Sair da Conta'),
               style: FilledButton.styleFrom(
-                backgroundColor: AppColors.accentRed,
+                backgroundColor: AppColors.error,
                 minimumSize: const Size(double.infinity, 48),
               ),
             ),

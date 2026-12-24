@@ -3,6 +3,8 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import '../config/app_theme.dart';
+
 /// Pad de assinatura: captura o traço com o dedo e devolve PNG (Uint8List).
 class SignaturePadController extends ChangeNotifier {
   final List<List<Offset>> _strokes = [];
@@ -38,7 +40,7 @@ class SignaturePadController extends ChangeNotifier {
     final canvas = Canvas(recorder);
     canvas.scale(pixelRatio);
     final paint = Paint()
-      ..color = Colors.black
+      ..color = AppColors.marrom
       ..strokeWidth = 2.5
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
@@ -76,9 +78,9 @@ class SignaturePad extends StatelessWidget {
     return Container(
       height: height,
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade300),
+        color: AppColors.cardLight,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.marrom20),
       ),
       clipBehavior: Clip.antiAlias,
       child: LayoutBuilder(
@@ -106,7 +108,7 @@ class _SignaturePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = Colors.black
+      ..color = AppColors.marrom
       ..strokeWidth = 2.5
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round

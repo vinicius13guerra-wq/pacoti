@@ -86,9 +86,10 @@ class _ResidentRegisterPopupState extends State<ResidentRegisterPopup> {
   @override
   Widget build(BuildContext context) {
     return Dialog(
+      backgroundColor: AppColors.cardLight,
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: SingleChildScrollView(
         child: Padding(
@@ -103,24 +104,29 @@ class _ResidentRegisterPopupState extends State<ResidentRegisterPopup> {
                   children: [
                     Icon(
                       Icons.person_add_rounded,
-                      color: AppColors.primary,
+                      color: AppColors.marrom,
                       size: 28,
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        'Cadastrar Morador',
-                        style: Theme.of(context)
-                            .textTheme
-                            .headlineSmall
-                            ?.copyWith(fontWeight: FontWeight.bold),
+                        'Cadastrar morador',
+                        style: Theme.of(context).textTheme.titleLarge,
                       ),
                     ),
                     IconButton(
                       onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.close),
+                      icon: const Icon(Icons.close, color: AppColors.marrom70),
                     ),
                   ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Preencha os dados para vincular futuras encomendas.',
+                  style: Theme.of(context)
+                      .textTheme
+                      .bodyMedium
+                      ?.copyWith(color: AppColors.marrom70),
                 ),
                 const SizedBox(height: 20),
                 Row(
@@ -193,7 +199,8 @@ class _ResidentRegisterPopupState extends State<ResidentRegisterPopup> {
                   decoration: const InputDecoration(
                     labelText: 'WhatsApp (opcional)',
                     hintText: '(00) 00000-0000',
-                    prefixIcon: Icon(Icons.phone),
+                    prefixIcon:
+                        Icon(Icons.phone, color: AppColors.marrom70),
                   ),
                   onChanged: (value) {
                     // Corta em 11 dígitos (DDD + 9 dígitos): 11 dígitos
@@ -225,6 +232,14 @@ class _ResidentRegisterPopupState extends State<ResidentRegisterPopup> {
                   width: double.infinity,
                   child: FilledButton(
                     onPressed: _isLoading ? null : _submit,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.azul,
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size(double.infinity, 48),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(13),
+                      ),
+                    ),
                     child: _isLoading
                         ? const SizedBox(
                             height: 20,

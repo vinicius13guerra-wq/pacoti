@@ -100,15 +100,7 @@ class _CondoSetupScreenState extends State<CondoSetupScreen> {
 
     return Scaffold(
       body: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: isDark
-                ? [const Color(0xFF0D1B2A), const Color(0xFF1B2838)]
-                : [const Color(0xFFE0F2F1), const Color(0xFFB2DFDB)],
-          ),
-        ),
+        color: isDark ? AppColors.marrom : AppColors.papelao,
         child: SafeArea(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
@@ -119,15 +111,13 @@ class _CondoSetupScreenState extends State<CondoSetupScreen> {
                 const Icon(
                   Icons.apartment_rounded,
                   size: 64,
-                  color: AppColors.primary,
+                  color: AppColors.azul,
                 ),
                 const SizedBox(height: 16),
                 Text(
                   'Seu condomínio',
                   textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
+                  style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 8),
                 Text(
@@ -138,7 +128,7 @@ class _CondoSetupScreenState extends State<CondoSetupScreen> {
                           'Entre com o código de convite do seu condomínio.',
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Colors.grey.shade600,
+                        color: AppColors.marrom70,
                       ),
                 ),
                 const SizedBox(height: 32),
@@ -159,6 +149,13 @@ class _CondoSetupScreenState extends State<CondoSetupScreen> {
                         label: Text('Entrar com código'),
                       ),
                     ],
+                    style: SegmentedButton.styleFrom(
+                      backgroundColor: AppColors.cardLight,
+                      foregroundColor: AppColors.marrom,
+                      selectedBackgroundColor: AppColors.azul,
+                      selectedForegroundColor: Colors.white,
+                      side: const BorderSide(color: AppColors.marrom20),
+                    ),
                     selected: {_isCreateMode},
                     onSelectionChanged: (selection) {
                       setState(() {
@@ -187,7 +184,7 @@ class _CondoSetupScreenState extends State<CondoSetupScreen> {
                     'Você receberá um código de convite de 6 letras e números '
                     'para passar aos outros porteiros do condomínio.',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Colors.grey.shade600,
+                          color: AppColors.marrom70,
                         ),
                   ),
                 ] else ...[
@@ -211,7 +208,7 @@ class _CondoSetupScreenState extends State<CondoSetupScreen> {
                   Text(
                     'Peça o código ao síndico ou a outro porteiro do condomínio.',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Colors.grey.shade600,
+                          color: AppColors.marrom70,
                         ),
                   ),
                 ],
@@ -221,24 +218,23 @@ class _CondoSetupScreenState extends State<CondoSetupScreen> {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: AppColors.accentRed.withValues(alpha: 0.1),
+                      color: AppColors.errorContainer,
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: AppColors.accentRed.withValues(alpha: 0.3),
+                        color: AppColors.error.withValues(alpha: 0.3),
                       ),
                     ),
                     child: Row(
                       children: [
                         const Icon(Icons.error_outline,
-                            color: AppColors.accentRed, size: 20),
+                            color: AppColors.error, size: 20),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             _errorMessage!,
-                            style: const TextStyle(
-                              color: AppColors.accentRed,
-                              fontSize: 13,
-                            ),
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                  color: AppColors.error,
+                                ),
                           ),
                         ),
                       ],
@@ -249,7 +245,7 @@ class _CondoSetupScreenState extends State<CondoSetupScreen> {
                 FilledButton(
                   onPressed: _isLoading ? null : _submit,
                   style: FilledButton.styleFrom(
-                    minimumSize: const Size(double.infinity, 52),
+                    minimumSize: const Size(double.infinity, 48),
                   ),
                   child: _isLoading
                       ? const SizedBox(

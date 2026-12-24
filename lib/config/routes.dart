@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../constants/app_version.dart';
@@ -281,7 +282,7 @@ class _MainScreenState extends State<MainScreen> {
         decoration: BoxDecoration(
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.06),
+              color: AppColors.marrom.withValues(alpha: isDark ? 0.35 : 0.06),
               blurRadius: 16,
               offset: const Offset(0, -4),
             ),
@@ -320,6 +321,7 @@ class _MainScreenState extends State<MainScreen> {
       // meio, que não funciona dentro de lista rolável e empurrava a
       // versão para fora da área visível.
       drawer: Drawer(
+        backgroundColor: AppColors.cardLight,
         child: Column(
           children: [
             Expanded(
@@ -327,36 +329,25 @@ class _MainScreenState extends State<MainScreen> {
                 padding: EdgeInsets.zero,
                 children: [
                   DrawerHeader(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [AppColors.primary, Color(0xFF00BFA5)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
+                    decoration: const BoxDecoration(
+                      color: AppColors.cardLight,
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(
-                          Icons.inventory_2_rounded,
-                          color: Colors.white,
-                          size: 40,
+                        // Logo colorida sobre fundo claro (manual, p. 3).
+                        SvgPicture.asset(
+                          'assets/images/logo.svg',
+                          height: 44,
                         ),
                         const SizedBox(height: 12),
                         Text(
-                          'Pacoti',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 24,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        Text(
                           'Gerenciamento de Encomendas',
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.8),
-                            fontSize: 13,
-                          ),
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(color: AppColors.marrom70),
                         ),
                       ],
                     ),
@@ -367,7 +358,7 @@ class _MainScreenState extends State<MainScreen> {
                     ListTile(
                       leading: const Icon(
                         Icons.apartment_rounded,
-                        color: AppColors.primary,
+                        color: AppColors.marrom70,
                       ),
                       title: Text(
                         _condoName!,
@@ -383,7 +374,7 @@ class _MainScreenState extends State<MainScreen> {
                     ListTile(
                       leading: const Icon(
                         Icons.admin_panel_settings_rounded,
-                        color: AppColors.primary,
+                        color: AppColors.marrom70,
                       ),
                       title: const Text('Área do master'),
                       onTap: () {
@@ -396,7 +387,7 @@ class _MainScreenState extends State<MainScreen> {
                     ListTile(
                       leading: const Icon(
                         Icons.apartment_rounded,
-                        color: AppColors.primary,
+                        color: AppColors.marrom70,
                       ),
                       title: const Text('Meu condomínio'),
                       onTap: () {
@@ -410,7 +401,7 @@ class _MainScreenState extends State<MainScreen> {
                     ListTile(
                       leading: const Icon(
                         Icons.bar_chart_rounded,
-                        color: AppColors.primary,
+                        color: AppColors.marrom70,
                       ),
                       title: const Text('Relatórios'),
                       onTap: () {
@@ -419,7 +410,15 @@ class _MainScreenState extends State<MainScreen> {
                       },
                     ),
                   ListTile(
-                    leading: const Icon(Icons.tune_rounded),
+                    selected: _currentIndex == 4,
+                    selectedColor: AppColors.azul,
+                    selectedTileColor: AppColors.azulContainer,
+                    leading: Icon(
+                      Icons.tune_rounded,
+                      color: _currentIndex == 4
+                          ? AppColors.azul
+                          : AppColors.marrom70,
+                    ),
                     title: const Text('Ajustes'),
                     onTap: () {
                       Navigator.of(context).pop();
@@ -427,7 +426,10 @@ class _MainScreenState extends State<MainScreen> {
                     },
                   ),
                   ListTile(
-                    leading: const Icon(Icons.person_rounded),
+                    leading: const Icon(
+                      Icons.person_rounded,
+                      color: AppColors.marrom70,
+                    ),
                     title: const Text('Perfil'),
                     onTap: () {
                       Navigator.of(context).pop();
@@ -441,11 +443,11 @@ class _MainScreenState extends State<MainScreen> {
             ListTile(
               leading: const Icon(
                 Icons.logout_rounded,
-                color: AppColors.accentRed,
+                color: AppColors.error,
               ),
               title: const Text(
                 'Sair da conta',
-                style: TextStyle(color: AppColors.accentRed),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.error),
               ),
               onTap: () {
                 Navigator.of(context).pop();
@@ -458,7 +460,9 @@ class _MainScreenState extends State<MainScreen> {
                 enabled: false,
                 title: Text(
                   'Versão ${snapshot.data ?? '...'}',
-                  style: const TextStyle(color: Colors.grey, fontSize: 12),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppColors.marrom70,
+                      ),
                 ),
               ),
             ),
@@ -481,7 +485,7 @@ class _MainScreenState extends State<MainScreen> {
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            style: FilledButton.styleFrom(backgroundColor: AppColors.accentRed),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
             child: const Text('Sair'),
           ),
         ],

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/app_theme.dart';
@@ -141,214 +142,193 @@ class _AuthScreenState extends State<AuthScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
-      body: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: isDark
-                ? [const Color(0xFF0D1B2A), const Color(0xFF1B2838)]
-                : [const Color(0xFFE0F2F1), const Color(0xFFB2DFDB)],
-          ),
-        ),
-        child: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const SizedBox(height: 16),
+      backgroundColor: AppColors.background,
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(height: 16),
 
-                  // Logo
-                  Center(
-                    child: Container(
-                      width: 88,
-                      height: 88,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(22),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppColors.primary.withValues(alpha: 0.3),
-                            blurRadius: 24,
-                            offset: const Offset(0, 8),
-                          ),
-                        ],
+                // Hero marrom com a logo mono clara (a colorida
+                // nunca vai sobre fundo escuro).
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.fromLTRB(24, 32, 24, 28),
+                  decoration: BoxDecoration(
+                    color: AppColors.marrom,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Column(
+                    children: [
+                      SvgPicture.asset(
+                        'assets/images/logo_mono_claro.svg',
+                        width: 180,
+                        placeholderBuilder: (_) => const SizedBox(
+                          width: 180,
+                          height: 64,
+                        ),
                       ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(22),
-                        child: Image.asset(
-                          'assets/images/logo.png',
-                          fit: BoxFit.contain,
-                          errorBuilder: (context, error, stackTrace) {
-                            return Container(
-                              width: 88,
-                              height: 88,
-                              decoration: BoxDecoration(
-                                gradient: const LinearGradient(
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                  colors: [
-                                    AppColors.primary,
-                                    Color(0xFF00BFA5),
-                                  ],
+                      const SizedBox(height: 20),
+                      Text(
+                        'Gerenciamento de encomendas',
+                        textAlign: TextAlign.center,
+                        style: textTheme.titleMedium?.copyWith(
+                          color: AppColors.papelao,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Para condomínios',
+                        textAlign: TextAlign.center,
+                        style: textTheme.bodyMedium?.copyWith(
+                          color: AppColors.papelao.withValues(alpha: 0.75),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 24),
+
+                // Card branco "Acesse sua conta"
+                Card(
+                  margin: EdgeInsets.zero,
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          'Acesse sua conta',
+                          style: textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 20),
+
+                        // Mensagem de erro
+                        if (_errorMessage != null)
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            margin: const EdgeInsets.only(bottom: 16),
+                            decoration: BoxDecoration(
+                              color: AppColors.errorContainer,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: AppColors.error.withValues(alpha: 0.3),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.error_outline,
+                                  color: AppColors.error,
+                                  size: 20,
                                 ),
-                                borderRadius: BorderRadius.circular(22),
-                              ),
-                              child: const Icon(
-                                Icons.inventory_2_rounded,
-                                size: 44,
-                                color: Colors.white,
-                              ),
-                            );
-                          },
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    _errorMessage!,
+                                    style: textTheme.bodyMedium?.copyWith(
+                                      color: AppColors.error,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+
+                        ..._codeLoginFields(),
+
+                        const SizedBox(height: 24),
+
+                        // Entrar (ação primária da tela)
+                        FilledButton(
+                          onPressed: _isLoading ? null : _signInWithCode,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppColors.azul,
+                            foregroundColor: AppColors.cardLight,
+                            minimumSize: const Size(double.infinity, 48),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(13),
+                            ),
+                          ),
+                          child: _isLoading
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: AppColors.cardLight,
+                                  ),
+                                )
+                              : Text(
+                                  'Entrar',
+                                  style: textTheme.labelLarge?.copyWith(
+                                    color: AppColors.cardLight,
+                                  ),
+                                ),
                         ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
+                        const SizedBox(height: 8),
 
-                  Text(
-                    'Pacoti',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                      color: isDark ? Colors.white : AppColors.onSurface,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1.2,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Gerenciamento de Encomendas',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: isDark
-                          ? Colors.grey.shade400
-                          : Colors.grey.shade600,
-                    ),
-                  ),
-                  Text(
-                    'Para condomínios',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: Colors.grey.shade500),
-                  ),
-                  const SizedBox(height: 32),
-
-                  // Mensagem de erro
-                  if (_errorMessage != null)
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      margin: const EdgeInsets.only(bottom: 16),
-                      decoration: BoxDecoration(
-                        color: AppColors.accentRed.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: AppColors.accentRed.withValues(alpha: 0.3),
+                        // U1: esqueceu a senha — pede ao síndico, que aprova
+                        // na área do admin e define uma senha temporária.
+                        Center(
+                          child: TextButton(
+                            onPressed:
+                                _isLoading ? null : _showForgotPasswordDialog,
+                            style: TextButton.styleFrom(
+                              foregroundColor: AppColors.azul,
+                            ),
+                            child: const Text('Esqueci a senha'),
+                          ),
                         ),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.error_outline,
-                            color: AppColors.accentRed,
-                            size: 20,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              _errorMessage!,
-                              style: const TextStyle(
-                                color: AppColors.accentRed,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ),
-                        ],
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                // Criar conta (botão de texto azul)
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      'Ainda não tem conta?',
+                      style: textTheme.bodyMedium?.copyWith(
+                        color: AppColors.marrom70,
                       ),
                     ),
-
-                  ..._codeLoginFields(),
-
-                  const SizedBox(height: 24),
-
-                  // Entrar
-                  FilledButton(
-                    onPressed: _isLoading ? null : _signInWithCode,
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(double.infinity, 54),
-                    ),
-                    child: _isLoading
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : const Text(
-                            'Entrar',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // U1: esqueceu a senha — pede ao síndico, que aprova
-                  // na área do admin e define uma senha temporária.
-                  TextButton(
-                    onPressed: _isLoading ? null : _showForgotPasswordDialog,
-                    child: const Text('Esqueci a senha'),
-                  ),
-                  const SizedBox(height: 8),
-
-                  // Criar conta (botão separado)
-                  Text(
-                    'Ainda não tem conta?',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: Colors.grey.shade600),
-                  ),
-                  const SizedBox(height: 8),
-                  OutlinedButton(
-                    onPressed: _isLoading ? null : _showSignUpDialog,
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(double.infinity, 54),
-                      side: BorderSide(
-                        color: AppColors.primary.withValues(alpha: 0.6),
+                    TextButton(
+                      onPressed: _isLoading ? null : _showSignUpDialog,
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColors.azul,
                       ),
+                      child: const Text('Criar conta'),
                     ),
-                    child: const Text(
-                      'Criar conta',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
+                  ],
+                ),
+                const SizedBox(height: 8),
 
-                  const SizedBox(height: 24),
-
-                  // Política de privacidade
-                  Center(
-                    child: TextButton.icon(
-                      onPressed: () {
-                        Navigator.of(context)
-                            .pushNamed(AppRoutes.privacyPolicy);
-                      },
-                      icon: const Icon(Icons.privacy_tip_outlined, size: 18),
-                      label: const Text('Política de Privacidade'),
+                // Política de privacidade
+                Center(
+                  child: TextButton.icon(
+                    onPressed: () {
+                      Navigator.of(context)
+                          .pushNamed(AppRoutes.privacyPolicy);
+                    },
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.azul,
                     ),
+                    icon: const Icon(Icons.privacy_tip_outlined, size: 18),
+                    label: const Text('Política de Privacidade'),
                   ),
-                  const SizedBox(height: 16),
-                ],
-              ),
+                ),
+                const SizedBox(height: 16),
+              ],
             ),
           ),
         ),
@@ -523,6 +503,10 @@ class _SignUpDialogState extends State<_SignUpDialog> {
           ? [
               FilledButton(
                 onPressed: () => Navigator.of(context).pop(true),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.azul,
+                  foregroundColor: AppColors.cardLight,
+                ),
                 child: const Text('Entrar no app'),
               ),
             ]
@@ -531,17 +515,24 @@ class _SignUpDialogState extends State<_SignUpDialog> {
                 onPressed: _isLoading
                     ? null
                     : () => Navigator.of(context).pop(),
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.azul,
+                ),
                 child: const Text('Cancelar'),
               ),
               FilledButton(
                 onPressed: _isLoading ? null : _submit,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.azul,
+                  foregroundColor: AppColors.cardLight,
+                ),
                 child: _isLoading
                     ? const SizedBox(
                         width: 18,
                         height: 18,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: AppColors.cardLight,
                         ),
                       )
                     : const Text('Criar conta'),
@@ -565,7 +556,9 @@ class _SignUpDialogState extends State<_SignUpDialog> {
         Center(
           child: Text(
             '$code',
-            style: const TextStyle(fontSize: 48, fontWeight: FontWeight.w800),
+            style: Theme.of(context).textTheme.displayLarge?.copyWith(
+                  color: AppColors.marrom,
+                ),
           ),
         ),
         const SizedBox(height: 16),
@@ -597,18 +590,17 @@ class _SignUpDialogState extends State<_SignUpDialog> {
               padding: const EdgeInsets.all(12),
               margin: const EdgeInsets.only(bottom: 16),
               decoration: BoxDecoration(
-                color: AppColors.accentRed.withValues(alpha: 0.1),
+                color: AppColors.errorContainer,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: AppColors.accentRed.withValues(alpha: 0.3),
+                  color: AppColors.error.withValues(alpha: 0.3),
                 ),
               ),
               child: Text(
                 _errorMessage!,
-                style: const TextStyle(
-                  color: AppColors.accentRed,
-                  fontSize: 13,
-                ),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: AppColors.error,
+                    ),
               ),
             ),
 
@@ -708,6 +700,7 @@ class _SignUpDialogState extends State<_SignUpDialog> {
                   label: const Text('Porteiro'),
                   avatar: const Icon(Icons.security_outlined, size: 18),
                   selected: _papel == 'porteiro',
+                  selectedColor: AppColors.azulContainer,
                   onSelected: (_) => setState(() {
                     _papel = 'porteiro';
                     _papelError = null;
@@ -720,6 +713,7 @@ class _SignUpDialogState extends State<_SignUpDialog> {
                   label: const Text('Morador'),
                   avatar: const Icon(Icons.home_outlined, size: 18),
                   selected: _papel == 'morador',
+                  selectedColor: AppColors.azulContainer,
                   onSelected: (_) => setState(() {
                     _papel = 'morador';
                     _papelError = null;
@@ -770,7 +764,7 @@ class _SignUpDialogState extends State<_SignUpDialog> {
           Text(
             'Peça o código ao síndico ou ao administrador do condomínio.',
             style: Theme.of(context).textTheme.bodySmall
-                ?.copyWith(color: Colors.grey.shade600),
+                ?.copyWith(color: AppColors.marrom70),
           ),
         ],
       ),
@@ -854,6 +848,10 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
           ? [
               FilledButton(
                 onPressed: () => Navigator.of(context).pop(),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.azul,
+                  foregroundColor: AppColors.cardLight,
+                ),
                 child: const Text('Entendi'),
               ),
             ]
@@ -861,17 +859,24 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
               TextButton(
                 onPressed:
                     _isLoading ? null : () => Navigator.of(context).pop(),
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.azul,
+                ),
                 child: const Text('Cancelar'),
               ),
               FilledButton(
                 onPressed: _isLoading ? null : _submit,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.azul,
+                  foregroundColor: AppColors.cardLight,
+                ),
                 child: _isLoading
                     ? const SizedBox(
                         width: 18,
                         height: 18,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: AppColors.cardLight,
                         ),
                       )
                     : const Text('Enviar pedido'),
@@ -910,18 +915,17 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
               padding: const EdgeInsets.all(12),
               margin: const EdgeInsets.only(bottom: 16),
               decoration: BoxDecoration(
-                color: AppColors.accentRed.withValues(alpha: 0.1),
+                color: AppColors.errorContainer,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: AppColors.accentRed.withValues(alpha: 0.3),
+                  color: AppColors.error.withValues(alpha: 0.3),
                 ),
               ),
               child: Text(
                 _errorMessage!,
-                style: const TextStyle(
-                  color: AppColors.accentRed,
-                  fontSize: 13,
-                ),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: AppColors.error,
+                    ),
               ),
             ),
           const Text(

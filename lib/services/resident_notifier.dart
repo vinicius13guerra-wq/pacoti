@@ -107,7 +107,7 @@ class ResidentNotifier {
           const SnackBar(
             content: Text(
                 'Configure o WhatsApp da portaria em Ajustes antes de notificar.'),
-            backgroundColor: Colors.orange,
+            backgroundColor: AppColors.pending,
           ),
         );
         return false;
@@ -164,7 +164,7 @@ class ResidentNotifier {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Morador não possui WhatsApp cadastrado.'),
-            backgroundColor: Colors.orange,
+            backgroundColor: AppColors.pending,
           ),
         );
         return false;
@@ -190,7 +190,7 @@ class ResidentNotifier {
               'Não foi possível abrir o WhatsApp. '
               'Nada foi marcado como avisado.',
             ),
-            backgroundColor: Colors.orange,
+            backgroundColor: AppColors.pending,
           ),
         );
         return false;
@@ -247,7 +247,6 @@ class ResidentNotifier {
           content: Text(packages.length == 1
               ? '${resident.fullName} avisado!'
               : '${resident.fullName} avisado (${packages.length} encomendas)!'),
-          backgroundColor: AppColors.whatsappGreen,
         ),
       );
       return true;

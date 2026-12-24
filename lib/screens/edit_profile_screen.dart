@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../config/app_theme.dart';
 import '../services/auth_service.dart';
 import '../services/supabase_service.dart';
 
@@ -63,7 +64,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Perfil atualizado!'),
-            backgroundColor: Colors.green,
+            backgroundColor: AppColors.marrom,
           ),
         );
         setState(() => _isLoading = false);

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../config/app_theme.dart';
+
 class FilterBottomSheet extends StatefulWidget {
   final Map<String, dynamic> initialFilters;
   final Function(Map<String, dynamic>) onApplyFilters;
@@ -109,9 +111,9 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
         maxHeight: MediaQuery.of(context).size.height * 0.7,
       ),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
+        color: AppColors.cardLight,
         borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(24),
+          top: Radius.circular(16),
         ),
       ),
       padding: EdgeInsets.only(
@@ -124,15 +126,29 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: AppColors.marrom20,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
           Row(
             children: [
               Text(
                 'Filtros',
-                style: Theme.of(context).textTheme.headlineSmall,
+                style: Theme.of(context).textTheme.titleLarge,
               ),
               const Spacer(),
               TextButton.icon(
                 onPressed: _clear,
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.azul,
+                ),
                 icon: const Icon(Icons.clear_all, size: 18),
                 label: const Text('Limpar'),
               ),
@@ -143,7 +159,8 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
             controller: _residentNameController,
             decoration: const InputDecoration(
               labelText: 'Nome do Morador',
-              prefixIcon: Icon(Icons.person_search_outlined),
+              prefixIcon: Icon(Icons.person_search_outlined,
+                  color: AppColors.marrom70),
             ),
           ),
           const SizedBox(height: 12),
@@ -155,7 +172,8 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
                   textCapitalization: TextCapitalization.characters,
                   decoration: const InputDecoration(
                     labelText: 'Bloco',
-                    prefixIcon: Icon(Icons.apartment_outlined),
+                    prefixIcon: Icon(Icons.apartment_outlined,
+                        color: AppColors.marrom70),
                   ),
                 ),
               ),
@@ -165,7 +183,8 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
                   controller: _apartmentController,
                   decoration: const InputDecoration(
                     labelText: 'Apto',
-                    prefixIcon: Icon(Icons.door_front_door_outlined),
+                    prefixIcon: Icon(Icons.door_front_door_outlined,
+                        color: AppColors.marrom70),
                   ),
                 ),
               ),
@@ -176,7 +195,8 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
             controller: _deliveryTypeController,
             decoration: const InputDecoration(
               labelText: 'Tipo de Entrega',
-              prefixIcon: Icon(Icons.local_shipping_outlined),
+              prefixIcon: Icon(Icons.local_shipping_outlined,
+                  color: AppColors.marrom70),
             ),
           ),
           const SizedBox(height: 12),
@@ -189,7 +209,8 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
                   child: InputDecorator(
                     decoration: const InputDecoration(
                       labelText: 'Data Início',
-                      prefixIcon: Icon(Icons.calendar_today_outlined),
+                      prefixIcon: Icon(Icons.calendar_today_outlined,
+                          color: AppColors.marrom70),
                     ),
                     child: Text(
                       _dateFrom != null
@@ -207,7 +228,8 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
                   child: InputDecorator(
                     decoration: const InputDecoration(
                       labelText: 'Data Fim',
-                      prefixIcon: Icon(Icons.calendar_today_outlined),
+                      prefixIcon: Icon(Icons.calendar_today_outlined,
+                          color: AppColors.marrom70),
                     ),
                     child: Text(
                       _dateTo != null
@@ -224,6 +246,14 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
             width: double.infinity,
             child: FilledButton(
               onPressed: _apply,
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.azul,
+                foregroundColor: Colors.white,
+                minimumSize: const Size(double.infinity, 48),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(13),
+                ),
+              ),
               child: const Text('Aplicar Filtros'),
             ),
           ),

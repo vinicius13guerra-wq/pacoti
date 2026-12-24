@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../config/app_theme.dart';
-
 class CustomBottomNav extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;
@@ -14,18 +12,13 @@ class CustomBottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Brilho efetivo (não o modo salvo): com ThemeMode.system o
-    // AppTheme.isDark é falso mesmo com o sistema em escuro.
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
+    // Cores, elevação e estilos de rótulo vêm do
+    // BottomNavigationBarThemeData em LightTheme/DarkTheme
+    // (fundo branco / #2C2015, ativo azul, inativo marrom70 / #B9A98F).
     return BottomNavigationBar(
       currentIndex: currentIndex,
       onTap: onTap,
       type: BottomNavigationBarType.fixed,
-      elevation: 8,
-      backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-      selectedItemColor: AppColors.primary,
-      unselectedItemColor: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
       items: const [
         BottomNavigationBarItem(
           icon: Icon(Icons.home_outlined),

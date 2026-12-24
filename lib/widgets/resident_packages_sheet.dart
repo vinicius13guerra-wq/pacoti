@@ -70,8 +70,8 @@ class _ResidentPackagesSheetState extends State<ResidentPackagesSheet> {
 
     return Container(
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        color: AppColors.cardLight,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
       ),
       child: SafeArea(
         top: false,
@@ -86,7 +86,7 @@ class _ResidentPackagesSheetState extends State<ResidentPackagesSheet> {
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: Colors.grey.shade400,
+                    color: AppColors.marrom20,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -96,15 +96,15 @@ class _ResidentPackagesSheetState extends State<ResidentPackagesSheet> {
                 children: [
                   CircleAvatar(
                     radius: 22,
-                    backgroundColor: AppColors.primary,
+                    backgroundColor: AppColors.marrom10,
                     child: Text(
                       resident.name.isNotEmpty
                           ? resident.name[0].toUpperCase()
                           : '?',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleMedium
+                          ?.copyWith(color: AppColors.marrom),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -114,10 +114,7 @@ class _ResidentPackagesSheetState extends State<ResidentPackagesSheet> {
                       children: [
                         Text(
                           resident.fullName,
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleLarge
-                              ?.copyWith(fontWeight: FontWeight.bold),
+                          style: Theme.of(context).textTheme.titleLarge,
                         ),
                         Text(
                           'Bloco ${resident.block}, Apto ${resident.apartment} • ${widget.packages.length} pendente(s)',
@@ -156,16 +153,19 @@ class _ResidentPackagesSheetState extends State<ResidentPackagesSheet> {
                           }
                         });
                       },
+                      activeColor: AppColors.azul,
+                      checkColor: Colors.white,
                       contentPadding: EdgeInsets.zero,
                       controlAffinity: ListTileControlAffinity.leading,
                       title: Text(
                         pkg.packageCode ?? 'Sem código',
-                        style: const TextStyle(fontWeight: FontWeight.w600),
+                        style: Theme.of(context).textTheme.titleMedium,
                       ),
                       subtitle: Text(
                         '${pkg.deliveryTypeName.isEmpty ? 'Tipo não informado' : pkg.deliveryTypeName}'
                         '${pkg.customDeliveryType != null && pkg.customDeliveryType!.isNotEmpty ? ' (${pkg.customDeliveryType})' : ''}'
                         ' • Recebido em ${dateFormat.format(pkg.receivedAt.toLocal())}',
+                        style: Theme.of(context).textTheme.bodySmall,
                       ),
                     );
                   },
@@ -183,9 +183,9 @@ class _ResidentPackagesSheetState extends State<ResidentPackagesSheet> {
                           size: 18),
                       label: const Text('Notificar'),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFF25D366),
-                        side: const BorderSide(color: Color(0xFF25D366)),
-                        minimumSize: const Size(double.infinity, 52),
+                        foregroundColor: AppColors.marrom,
+                        side: const BorderSide(color: AppColors.marrom),
+                        minimumSize: const Size(double.infinity, 48),
                       ),
                     ),
                   ),
@@ -215,7 +215,12 @@ class _ResidentPackagesSheetState extends State<ResidentPackagesSheet> {
                       label: Text(
                           'Confirmar retirada (${_selected.length})'),
                       style: FilledButton.styleFrom(
-                        minimumSize: const Size(double.infinity, 52),
+                        backgroundColor: AppColors.azul,
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size(double.infinity, 48),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(13),
+                        ),
                       ),
                     ),
                   ),

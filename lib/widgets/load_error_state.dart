@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../config/app_theme.dart';
+
 /// Estado de erro de carregamento (R5): quando a rede falha, a tela
 /// mostra uma mensagem clara e um botão "Tentar novamente" em vez
 /// de uma lista vazia que parece não ter dados. Usado na Home, no
@@ -25,22 +27,32 @@ class LoadErrorState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
+            const Icon(
               Icons.cloud_off_outlined,
               size: 48,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              color: AppColors.error,
             ),
             const SizedBox(height: 16),
             Text(
               message,
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyLarge,
+              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                    color: AppColors.marrom,
+                  ),
             ),
             const SizedBox(height: 16),
             FilledButton.icon(
               onPressed: onRetry,
               icon: const Icon(Icons.refresh_rounded, size: 20),
               label: const Text('Tentar novamente'),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.azul,
+                foregroundColor: AppColors.cardLight,
+                minimumSize: const Size(0, 48),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(13),
+                ),
+              ),
             ),
           ],
         ),

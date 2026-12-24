@@ -121,8 +121,8 @@ class _BatchDeliverySheetState extends State<BatchDeliverySheet> {
 
     return Container(
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        color: AppColors.cardLight,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
       ),
       child: SafeArea(
         top: false,
@@ -143,7 +143,7 @@ class _BatchDeliverySheetState extends State<BatchDeliverySheet> {
                     width: 40,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: Colors.grey.shade400,
+                      color: AppColors.marrom20,
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -151,10 +151,7 @@ class _BatchDeliverySheetState extends State<BatchDeliverySheet> {
                 const SizedBox(height: 12),
                 Text(
                   'Confirmar retirada',
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleLarge
-                      ?.copyWith(fontWeight: FontWeight.bold),
+                  style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -165,7 +162,7 @@ class _BatchDeliverySheetState extends State<BatchDeliverySheet> {
                 Text(
                   'Informe o código de retirada de cada encomenda (o código de 6 dígitos enviado no WhatsApp).',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Colors.grey.shade600,
+                        color: AppColors.marrom70,
                       ),
                 ),
                 const SizedBox(height: 16),
@@ -187,8 +184,8 @@ class _BatchDeliverySheetState extends State<BatchDeliverySheet> {
                             Expanded(
                               child: Text(
                                 pkg.packageCode ?? 'Sem código',
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w600),
+                                style:
+                                    Theme.of(context).textTheme.titleMedium,
                               ),
                             ),
                             Text(
@@ -205,8 +202,8 @@ class _BatchDeliverySheetState extends State<BatchDeliverySheet> {
                                     : Icons.error_outline_rounded,
                                 size: 20,
                                 color: delivered
-                                    ? Colors.green
-                                    : AppColors.accentRed,
+                                    ? AppColors.marrom70
+                                    : AppColors.error,
                               ),
                             ],
                           ],
@@ -241,8 +238,9 @@ class _BatchDeliverySheetState extends State<BatchDeliverySheet> {
                     width: double.infinity,
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: (failed.isEmpty ? Colors.green : Colors.orange)
-                          .withValues(alpha: 0.1),
+                      color: failed.isEmpty
+                          ? AppColors.marrom10
+                          : AppColors.pendingContainer,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
@@ -250,12 +248,14 @@ class _BatchDeliverySheetState extends State<BatchDeliverySheet> {
                           ? '$deliveredCount de ${widget.packages.length} encomenda(s) entregue(s).'
                           : '$deliveredCount de ${widget.packages.length} entregue(s). '
                               '${failed.length} não ${failed.length == 1 ? 'foi entregue' : 'foram entregues'} e continua(m) aguardando retirada.',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        color: failed.isEmpty
-                            ? Colors.green.shade800
-                            : Colors.orange.shade800,
-                      ),
+                      style: Theme.of(context)
+                          .textTheme
+                          .labelLarge
+                          ?.copyWith(
+                            color: failed.isEmpty
+                                ? AppColors.marrom
+                                : AppColors.pending,
+                          ),
                     ),
                   ),
                 ],
@@ -268,7 +268,12 @@ class _BatchDeliverySheetState extends State<BatchDeliverySheet> {
                           : () => Navigator.of(context)
                               .pop(deliveredCount > 0),
                   style: FilledButton.styleFrom(
-                    minimumSize: const Size(double.infinity, 52),
+                    backgroundColor: AppColors.azul,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(double.infinity, 48),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(13),
+                    ),
                   ),
                   icon: _isLoading
                       ? const SizedBox(

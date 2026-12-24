@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import '../config/app_theme.dart';
 import '../services/barcode_service.dart';
 
 /// Scanner de câmera AO VIVO: assim que a câmera abre, cada código
@@ -148,7 +149,7 @@ class _LiveBarcodeScannerScreenState extends State<LiveBarcodeScannerScreen>
                         const Icon(
                           Icons.no_photography_outlined,
                           size: 64,
-                          color: Colors.redAccent,
+                          color: AppColors.errorContainer,
                         ),
                         const SizedBox(height: 24),
                         Text(
@@ -165,6 +166,10 @@ class _LiveBarcodeScannerScreenState extends State<LiveBarcodeScannerScreen>
                         FilledButton.icon(
                           onPressed: () =>
                               Navigator.of(context).pop(),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppColors.azul,
+                            foregroundColor: Colors.white,
+                          ),
                           icon: const Icon(Icons.arrow_back_rounded),
                           label: const Text('Voltar'),
                         ),
@@ -195,10 +200,10 @@ class _LiveBarcodeScannerScreenState extends State<LiveBarcodeScannerScreen>
                             child: Container(
                               height: 2,
                               decoration: BoxDecoration(
-                                color: const Color(0xFF00E676),
+                                color: AppColors.azul,
                                 boxShadow: [
                                   BoxShadow(
-                                    color: const Color(0xFF00E676)
+                                    color: AppColors.azul
                                         .withValues(alpha: 0.6),
                                     blurRadius: 8,
                                   ),
@@ -300,7 +305,7 @@ class _LiveBarcodeScannerScreenState extends State<LiveBarcodeScannerScreen>
                         'A leitura é automática — não precisa tirar foto',
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          color: Colors.white60,
+                          color: Colors.white.withValues(alpha: 0.6),
                           fontSize: 13,
                         ),
                       ),

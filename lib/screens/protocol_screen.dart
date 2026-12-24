@@ -107,7 +107,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Código lido: $cleanCode'),
-            backgroundColor: Colors.green,
+            backgroundColor: AppColors.marrom,
           ),
         );
       }
@@ -138,7 +138,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Morador cadastrado com sucesso!'),
-            backgroundColor: Colors.green,
+            backgroundColor: AppColors.marrom,
           ),
         );
       }
@@ -236,7 +236,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                   id: _rowTypeIds[i],
                   name: _rowTypeIds[i],
                   iconEmoji: '📦',
-                  color: Colors.grey,
+                  color: AppColors.marrom70,
                 ),
               )
               .name;
@@ -433,8 +433,8 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
             icon: const Icon(Icons.notifications_active_rounded, size: 18),
             label: const Text('Notificar morador'),
             style: OutlinedButton.styleFrom(
-              foregroundColor: const Color(0xFF25D366),
-              side: const BorderSide(color: Color(0xFF25D366)),
+              foregroundColor: AppColors.marrom,
+              side: const BorderSide(color: AppColors.marrom),
             ),
           ),
           FilledButton.icon(
@@ -506,6 +506,23 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            // Cabeçalho da seção (Figma tela 03).
+            Text(
+              'RECEBIMENTO',
+              style: Theme.of(context).textTheme.titleSmall
+                  ?.copyWith(color: AppColors.marrom70),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Novo registro',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Registre a chegada e vincule ao morador.',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 16),
             // Encomendas: uma linha por código. O botão + adiciona
             // outra encomenda para o mesmo morador (e já abre a câmera
             // para bipar, como adicionar parada nos apps de corrida).
@@ -519,7 +536,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                       _codeControllers.length == 1
                           ? 'Código da Encomenda'
                           : 'Códigos das Encomendas',
-                      style: Theme.of(context).textTheme.titleSmall,
+                      style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 12),
                     ..._codeControllers.asMap().entries.map((entry) {
@@ -626,14 +643,14 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                   children: [
                     Text(
                       'Morador',
-                      style: Theme.of(context).textTheme.titleSmall,
+                      style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 12),
                     _selectedResident != null
                         ? Container(
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: AppColors.primaryContainer
+                              color: AppColors.azulContainer
                                   .withValues(alpha: 0.3),
                               borderRadius: BorderRadius.circular(12),
                             ),
@@ -641,16 +658,16 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                               children: [
                                 CircleAvatar(
                                   radius: 20,
-                                  backgroundColor: AppColors.primary,
+                                  backgroundColor: AppColors.azul,
                                   child: Text(
                                     _selectedResident!.name.isNotEmpty
                                         ? _selectedResident!.name[0]
                                             .toUpperCase()
                                         : '?',
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                    ),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelLarge
+                                        ?.copyWith(color: Colors.white),
                                   ),
                                 ),
                                 const SizedBox(width: 12),
@@ -661,9 +678,11 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                                     children: [
                                       Text(
                                         _selectedResident!.fullName,
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.w600,
-                                        ),
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodyLarge
+                                            ?.copyWith(
+                                                fontWeight: FontWeight.w600),
                                       ),
                                       Text(
                                         'Bloco ${_selectedResident!.block}, Apto ${_selectedResident!.apartment}',
@@ -738,16 +757,16 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                                         leading: CircleAvatar(
                                           radius: 16,
                                           backgroundColor:
-                                              AppColors.primaryContainer,
+                                              AppColors.azulContainer,
                                           child: Text(
                                             resident.name.isNotEmpty
                                                 ? resident.name[0].toUpperCase()
                                                 : '?',
-                                            style: const TextStyle(
-                                              color: AppColors.primary,
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.bold,
-                                            ),
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .labelLarge
+                                                ?.copyWith(
+                                                    color: AppColors.azul),
                                           ),
                                         ),
                                         title: Text(resident.fullName),
@@ -797,7 +816,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                   children: [
                     Text(
                       'Destinatário no rótulo (opcional)',
-                      style: Theme.of(context).textTheme.titleSmall,
+                      style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 4),
                     Text(
@@ -825,21 +844,21 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: AppColors.accentRed.withValues(alpha: 0.1),
+                  color: AppColors.errorContainer,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: AppColors.accentRed.withValues(alpha: 0.3),
+                    color: AppColors.error.withValues(alpha: 0.3),
                   ),
                 ),
                 child: Row(
                   children: [
                     Icon(Icons.error_outline,
-                        color: AppColors.accentRed, size: 20),
+                        color: AppColors.error, size: 20),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         _errorMessage!,
-                        style: TextStyle(color: AppColors.accentRed),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.error),
                       ),
                     ),
                   ],
@@ -852,7 +871,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
             FilledButton(
               onPressed: _isLoading ? null : _submit,
               style: FilledButton.styleFrom(
-                minimumSize: const Size(double.infinity, 52),
+                minimumSize: const Size(double.infinity, 48),
               ),
               child: _isLoading
                   ? const SizedBox(

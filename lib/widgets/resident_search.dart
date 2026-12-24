@@ -92,7 +92,9 @@ class _ResidentSearchState extends State<ResidentSearch> {
           onChanged: _search,
           decoration: InputDecoration(
             hintText: widget.hintText,
-            prefixIcon: const Icon(Icons.search),
+            hintStyle: const TextStyle(color: AppColors.marrom70),
+            prefixIcon:
+                const Icon(Icons.search, color: AppColors.marrom70),
             suffixIcon: _controller.text.isNotEmpty
                 ? IconButton(
                     onPressed: () {
@@ -102,7 +104,7 @@ class _ResidentSearchState extends State<ResidentSearch> {
                         _showResults = false;
                       });
                     },
-                    icon: const Icon(Icons.clear),
+                    icon: const Icon(Icons.clear, color: AppColors.marrom70),
                   )
                 : null,
           ),
@@ -116,7 +118,7 @@ class _ResidentSearchState extends State<ResidentSearch> {
     return Container(
       constraints: const BoxConstraints(maxHeight: 300),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
+        color: AppColors.cardLight,
         borderRadius: BorderRadius.circular(12),
         boxShadow: [
           BoxShadow(
@@ -149,16 +151,19 @@ class _ResidentSearchState extends State<ResidentSearch> {
             dense: true,
             leading: CircleAvatar(
               radius: 20,
-              backgroundColor: AppColors.primaryContainer,
+              backgroundColor: AppColors.marrom10,
               child: Text(
                 resident.name[0].toUpperCase(),
-                style: TextStyle(
-                  color: AppColors.primary,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: Theme.of(context)
+                    .textTheme
+                    .titleMedium
+                    ?.copyWith(color: AppColors.marrom),
               ),
             ),
-            title: Text(resident.fullName),
+            title: Text(
+              resident.fullName,
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
             subtitle: Text(
               'Bloco ${resident.block}, Apto ${resident.apartment}',
               style: Theme.of(context).textTheme.bodySmall,

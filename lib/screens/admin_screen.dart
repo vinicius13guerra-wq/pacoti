@@ -250,7 +250,7 @@ class _AdminScreenState extends State<AdminScreen> {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.key_rounded, color: AppColors.primary),
+                  const Icon(Icons.key_rounded, color: AppColors.azul),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -462,7 +462,7 @@ class _AdminScreenState extends State<AdminScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('Condomínio excluído.'),
-        backgroundColor: Colors.green,
+        backgroundColor: AppColors.marrom,
       ),
     );
   }
@@ -493,7 +493,7 @@ class _AdminScreenState extends State<AdminScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Porteiro excluído.'),
-          backgroundColor: Colors.green,
+          backgroundColor: AppColors.marrom,
         ),
       );
     } catch (_) {
@@ -614,6 +614,27 @@ class _AdminScreenState extends State<AdminScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
+                  // Cabeçalho da seção (Figma tela 11).
+                  Text(
+                    'ADMINISTRAÇÃO',
+                    style: Theme.of(context).textTheme.titleSmall
+                        ?.copyWith(color: AppColors.marrom70),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    role == UserRole.adminMaster
+                        ? 'Área do master'
+                        : 'Meu condomínio',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  if (role == UserRole.adminMaster) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      'Gerencie os condomínios e suas equipes.',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                  ],
+                  const SizedBox(height: 16),
                   // U1: pedidos de redefinição de senha pendentes
                   // (só aparece quando há pedidos).
                   ..._passwordRequestsSection(),
@@ -639,6 +660,14 @@ class _AdminScreenState extends State<AdminScreen> {
                           label: Text('Síndicos'),
                         ),
                       ],
+                      style: SegmentedButton.styleFrom(
+                        backgroundColor: AppColors.cardLight,
+                        foregroundColor: AppColors.marrom,
+                        selectedBackgroundColor: AppColors.azul,
+                        selectedForegroundColor: Colors.white,
+                        side:
+                            const BorderSide(color: AppColors.marrom20),
+                      ),
                       selected: {_section},
                       onSelectionChanged: (selection) =>
                           _switchSection(selection.first),
@@ -677,22 +706,40 @@ class _AdminScreenState extends State<AdminScreen> {
   List<Widget> _masterCondominiosSection() {
     return [
       // Criar condomínio (só o master vê esta tela).
-      TextField(
-        controller: _nameController,
-        textCapitalization: TextCapitalization.words,
-        textInputAction: TextInputAction.done,
-        decoration: const InputDecoration(
-          labelText: 'Nome do novo condomínio',
-          hintText: 'Ex: Residencial das Flores',
-          prefixIcon: Icon(Icons.apartment_outlined),
+      Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Novo condomínio',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _nameController,
+                textCapitalization: TextCapitalization.words,
+                textInputAction: TextInputAction.done,
+                decoration: const InputDecoration(
+                  labelText: 'Nome do novo condomínio',
+                  hintText: 'Ex: Residencial das Flores',
+                  prefixIcon: Icon(Icons.apartment_outlined),
+                ),
+                onSubmitted: (_) => _createCondominium(),
+              ),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                onPressed: _createCondominium,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(double.infinity, 48),
+                ),
+                icon: const Icon(Icons.add_business_rounded, size: 20),
+                label: const Text('+ Criar condomínio'),
+              ),
+            ],
+          ),
         ),
-        onSubmitted: (_) => _createCondominium(),
-      ),
-      const SizedBox(height: 12),
-      FilledButton.icon(
-        onPressed: _createCondominium,
-        icon: const Icon(Icons.add_business_rounded, size: 20),
-        label: const Text('Criar condomínio'),
       ),
       const SizedBox(height: 24),
       Text(
@@ -707,7 +754,7 @@ class _AdminScreenState extends State<AdminScreen> {
           child: ListTile(
             leading: const Icon(
               Icons.apartment_rounded,
-              color: AppColors.primary,
+              color: AppColors.azul,
             ),
             title: Text((condo['nome'] as String?) ?? 'Sem nome'),
             subtitle: Text(
@@ -837,7 +884,7 @@ class _AdminScreenState extends State<AdminScreen> {
         child: ListTile(
           leading: const Icon(
             Icons.apartment_rounded,
-            color: AppColors.primary,
+            color: AppColors.azul,
           ),
           title: Text(_ownCondoName ?? 'Seu condomínio'),
           subtitle: Text('Código de convite: ${_ownCondoCode ?? '-'}'),
@@ -1234,18 +1281,17 @@ class _RegisterUserDialogState extends State<_RegisterUserDialog> {
               padding: const EdgeInsets.all(12),
               margin: const EdgeInsets.only(bottom: 16),
               decoration: BoxDecoration(
-                color: AppColors.accentRed.withValues(alpha: 0.1),
+                color: AppColors.errorContainer,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: AppColors.accentRed.withValues(alpha: 0.3),
+                  color: AppColors.error.withValues(alpha: 0.3),
                 ),
               ),
               child: Text(
                 _errorMessage!,
-                style: const TextStyle(
-                  color: AppColors.accentRed,
-                  fontSize: 13,
-                ),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: AppColors.error,
+                    ),
               ),
             ),
           if (widget.fixedCondoId == null) ...[
@@ -1367,7 +1413,7 @@ class _RegisterUserDialogState extends State<_RegisterUserDialog> {
           Text(
             'O usuário entra com o código gerado + esta senha. Avise os dois a ele.',
             style: Theme.of(context).textTheme.bodySmall
-                ?.copyWith(color: Colors.grey.shade600),
+                ?.copyWith(color: AppColors.marrom70),
           ),
         ],
       ),
@@ -1441,18 +1487,17 @@ class _ResetPasswordDialogState extends State<_ResetPasswordDialog> {
                 padding: const EdgeInsets.all(12),
                 margin: const EdgeInsets.only(bottom: 16),
                 decoration: BoxDecoration(
-                  color: AppColors.accentRed.withValues(alpha: 0.1),
+                  color: AppColors.errorContainer,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: AppColors.accentRed.withValues(alpha: 0.3),
+                    color: AppColors.error.withValues(alpha: 0.3),
                   ),
                 ),
                 child: Text(
                   _errorMessage!,
-                  style: const TextStyle(
-                    color: AppColors.accentRed,
-                    fontSize: 13,
-                  ),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppColors.error,
+                      ),
                 ),
               ),
             TextFormField(
@@ -1507,7 +1552,7 @@ class _ResetPasswordDialogState extends State<_ResetPasswordDialog> {
             Text(
               'Avise a senha ao usuário e peça para ele trocar no Perfil depois.',
               style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: Colors.grey.shade600),
+                  ?.copyWith(color: AppColors.marrom70),
             ),
           ],
         ),
@@ -1653,7 +1698,7 @@ class _DeleteCondominiumDialogState extends State<_DeleteCondominiumDialog> {
             const SizedBox(height: 12),
             Text(
               _errorMessage!,
-              style: const TextStyle(color: AppColors.error, fontSize: 13),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.error),
             ),
           ],
           const SizedBox(height: 16),
@@ -1764,7 +1809,7 @@ class _DeleteUserDialogState extends State<_DeleteUserDialog> {
             const SizedBox(height: 12),
             Text(
               _errorMessage!,
-              style: const TextStyle(color: AppColors.error, fontSize: 13),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.error),
             ),
           ],
           const SizedBox(height: 16),

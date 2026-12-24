@@ -104,7 +104,7 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Morador cadastrado com sucesso!'),
-            backgroundColor: Colors.green,
+            backgroundColor: AppColors.marrom,
           ),
         );
       }
@@ -132,7 +132,6 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
               const Text(
                 'PIN de 4 dígitos usado como alternativa de segurança na retirada. '
                 'Compartilhe apenas com o morador (ou configure com ele na portaria).',
-                style: TextStyle(fontSize: 12),
               ),
               const SizedBox(height: 12),
               TextFormField(
@@ -178,7 +177,7 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('PIN salvo com segurança (hash SHA-256).'),
-            backgroundColor: Colors.green,
+            backgroundColor: AppColors.marrom,
           ),
         );
       } catch (e) {
@@ -283,7 +282,7 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
             style: FilledButton.styleFrom(
-              backgroundColor: AppColors.accentRed,
+              backgroundColor: AppColors.error,
             ),
             child: const Text('Excluir'),
           ),
@@ -303,7 +302,7 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Morador excluído'),
-            backgroundColor: Colors.green,
+            backgroundColor: AppColors.marrom,
           ),
         );
       }
@@ -329,11 +328,47 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
       ),
       body: Column(
         children: [
+          // Cabeçalho da seção (Figma tela 08).
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'CADASTRO',
+                  style: Theme.of(context).textTheme.titleSmall
+                      ?.copyWith(color: AppColors.marrom70),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Moradores',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ],
+            ),
+          ),
           Padding(
             padding: const EdgeInsets.all(16),
             child: TextField(
               decoration: InputDecoration(
                 hintText: 'Buscar morador...',
+                filled: true,
+                fillColor: AppColors.cardLight,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide:
+                      const BorderSide(color: AppColors.marrom20),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide:
+                      const BorderSide(color: AppColors.marrom20),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide:
+                      const BorderSide(color: AppColors.azul, width: 2),
+                ),
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: _searchQuery.isNotEmpty
                     ? IconButton(
@@ -368,16 +403,16 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
                           child: Column(
                             children: [
                               Icon(Icons.people_outline,
-                                  size: 64, color: Colors.grey.shade400),
+                                  size: 64, color: AppColors.marrom70),
                               const SizedBox(height: 16),
                               Text(
                                 _searchQuery.isEmpty
                                     ? 'Nenhum morador cadastrado'
                                     : 'Nenhum resultado para "$_searchQuery"',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  color: Colors.grey.shade600,
-                                ),
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodyLarge
+                                    ?.copyWith(color: AppColors.marrom70),
                               ),
                               if (_searchQuery.isEmpty) ...[
                                 const SizedBox(height: 12),
@@ -417,9 +452,12 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
+      floatingActionButton: FloatingActionButton.extended(
         onPressed: _showRegisterResident,
-        child: const Icon(Icons.add),
+        backgroundColor: AppColors.azul,
+        foregroundColor: Colors.white,
+        icon: const Icon(Icons.add),
+        label: const Text('Cadastrar morador'),
       ),
     );
   }
@@ -696,7 +734,7 @@ class _AuthorizedSheetState extends State<_AuthorizedSheet> {
             width: 40,
             height: 4,
             decoration: BoxDecoration(
-              color: Colors.grey.shade400,
+              color: AppColors.marrom20,
               borderRadius: BorderRadius.circular(2),
             ),
           ),
@@ -707,10 +745,7 @@ class _AuthorizedSheetState extends State<_AuthorizedSheet> {
                 Expanded(
                   child: Text(
                     'Autorizados a retirar — ${widget.resident.fullName}',
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
-                        ?.copyWith(fontWeight: FontWeight.bold),
+                    style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
                 IconButton(

@@ -56,7 +56,7 @@ class _WhatsAppSettingsScreenState extends State<WhatsAppSettingsScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Configurações salvas!'),
-            backgroundColor: Colors.green,
+            backgroundColor: AppColors.marrom,
           ),
         );
         Navigator.of(context).pop();
@@ -117,7 +117,7 @@ class _WhatsAppSettingsScreenState extends State<WhatsAppSettingsScreen> {
                 Text(
                   'Variáveis disponíveis: {nome} (nome do morador), {link} (link da página do morador, com as encomendas e o código de retirada). Variáveis antigas, só usadas quando o morador ainda não tem link: {codigo} (código da encomenda — ou os códigos separados por vírgula, quando o morador tiver mais de uma), {codigos} (mesmo que {codigo}), {quantidade} (quantidade de encomendas pendentes), {tipo} (tipo de entrega), {codigo_retirada} (código de retirada de uso único para terceiros). Quando o morador tiver mais de uma encomenda pendente, a mensagem vai no plural automaticamente.',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Colors.grey,
+                        color: AppColors.marrom70,
                       ),
                 ),
                 const SizedBox(height: 24),
@@ -126,10 +126,10 @@ class _WhatsAppSettingsScreenState extends State<WhatsAppSettingsScreen> {
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: AppColors.whatsappGreen.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(12),
+                    color: AppColors.marrom10,
+                    borderRadius: BorderRadius.circular(16),
                     border: Border.all(
-                      color: AppColors.whatsappGreen.withValues(alpha: 0.3),
+                      color: AppColors.marrom20,
                     ),
                   ),
                   child: Column(
@@ -137,15 +137,15 @@ class _WhatsAppSettingsScreenState extends State<WhatsAppSettingsScreen> {
                     children: [
                       Row(
                         children: [
-                          Icon(Icons.preview,
-                              size: 18, color: AppColors.whatsappGreen),
+                          const Icon(Icons.preview,
+                              size: 18, color: AppColors.marrom),
                           const SizedBox(width: 8),
                           Text(
                             'Pré-visualização',
-                            style: TextStyle(
-                              color: AppColors.whatsappGreen,
-                              fontWeight: FontWeight.w600,
-                            ),
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleSmall
+                                ?.copyWith(color: AppColors.marrom),
                           ),
                         ],
                       ),

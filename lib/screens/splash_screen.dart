@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/app_theme.dart';
@@ -18,7 +19,6 @@ class _SplashScreenState extends State<SplashScreen>
   late Animation<double> _scaleAnimation;
   late Animation<double> _fadeAnimation;
   late Animation<double> _bounceAnimation;
-  late Animation<double> _rotationAnimation;
   late AnimationController _pulseController;
   late Animation<double> _pulseAnimation;
   Timer? _navTimer;
@@ -51,14 +51,6 @@ class _SplashScreenState extends State<SplashScreen>
         curve: const Interval(0.6, 1.0, curve: Curves.easeInOut),
       ),
     );
-
-    _rotationAnimation = Tween<double>(begin: 0.0, end: 2 * 3.14159265359)
-        .animate(
-          CurvedAnimation(
-            parent: _controller,
-            curve: const Interval(0.0, 1.0, curve: Curves.easeInOut),
-          ),
-        );
 
     _controller.forward();
 
@@ -99,119 +91,80 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
+    // Fundo marrom com a logo mono clara — a colorida nunca vai
+    // sobre fundo escuro.
     return Scaffold(
-      body: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: isDark
-                ? [const Color(0xFF0D1B2A), const Color(0xFF1B2838)]
-                : [const Color(0xFFE0F2F1), const Color(0xFFB2DFDB)],
-          ),
-        ),
-        child: Center(
-          child: AnimatedBuilder(
-            animation: _controller,
-            builder: (context, child) {
-              return Transform.scale(
-                scale: _scaleAnimation.value,
-                child: Opacity(
-                  opacity: _fadeAnimation.value,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      // Logo with bounce effect, rotation, and pulsing shadow
-                      Transform.translate(
-                        offset: Offset(0, -30 * (1 - _bounceAnimation.value)),
-                        child: AnimatedBuilder(
-                          animation: _pulseAnimation,
-                          builder: (context, child) {
-                            return Container(
-                              width: 160,
-                              height: 160,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(36),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: AppColors.primary.withValues(
-                                      alpha: 0.4 * _pulseAnimation.value,
-                                    ),
-                                    blurRadius: 30 + 10 * _pulseAnimation.value,
-                                    offset: const Offset(0, 12),
-                                  ),
-                                ],
-                              ),
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(36),
-                                child: Transform.rotate(
-                                  angle: _rotationAnimation.value,
-                                  child: Image.asset(
-                                    'assets/images/logo.png',
-                                    fit: BoxFit.contain,
-                                  ),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                      const SizedBox(height: 40),
-                      FadeTransition(
-                        opacity: _fadeAnimation,
-                        child: Text(
-                          'Pacoti',
-                          style: TextStyle(
-                            color: isDark ? Colors.white : AppColors.onSurface,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 2.0,
-                            fontSize: 40,
-                            fontFamily: 'Roboto',
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      FadeTransition(
-                        opacity: _fadeAnimation,
-                        child: Text(
-                          'Gerenciamento de Encomendas',
-                          style: TextStyle(
-                            color: isDark
-                                ? Colors.grey.shade400
-                                : Colors.grey.shade600,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 60),
-                      // Loading indicator with rotation animation
-                      AnimatedBuilder(
-                        animation: _pulseController,
+      backgroundColor: AppColors.marrom,
+      body: Center(
+        child: AnimatedBuilder(
+          animation: _controller,
+          builder: (context, child) {
+            return Transform.scale(
+              scale: _scaleAnimation.value,
+              child: Opacity(
+                opacity: _fadeAnimation.value,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    // Logo mono clara com bounce e pulso suave.
+                    Transform.translate(
+                      offset: Offset(0, -30 * (1 - _bounceAnimation.value)),
+                      child: AnimatedBuilder(
+                        animation: _pulseAnimation,
                         builder: (context, child) {
-                          return Transform.rotate(
-                            angle: _pulseController.value * 2 * 3.14159265359,
-                            child: const SizedBox(
-                              width: 28,
-                              height: 28,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.5,
-                                valueColor: AlwaysStoppedAnimation<Color>(
-                                  AppColors.primary,
-                                ),
+                          return Opacity(
+                            opacity: 0.7 + 0.3 * _pulseAnimation.value,
+                            child: SvgPicture.asset(
+                              'assets/images/logo_mono_claro.svg',
+                              width: 220,
+                              placeholderBuilder: (_) => const SizedBox(
+                                width: 220,
+                                height: 78,
                               ),
                             ),
                           );
                         },
                       ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(height: 24),
+                    FadeTransition(
+                      opacity: _fadeAnimation,
+                      child: Text(
+                        'Gerenciamento de encomendas',
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodyMedium
+                            ?.copyWith(
+                              color:
+                                  AppColors.papelao.withValues(alpha: 0.85),
+                            ),
+                      ),
+                    ),
+                    const SizedBox(height: 60),
+                    // Loading indicator
+                    AnimatedBuilder(
+                      animation: _pulseController,
+                      builder: (context, child) {
+                        return Transform.rotate(
+                          angle: _pulseController.value * 2 * 3.14159265359,
+                          child: const SizedBox(
+                            width: 28,
+                            height: 28,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.5,
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                AppColors.papelao,
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
                 ),
-              );
-            },
-          ),
+              ),
+            );
+          },
         ),
       ),
     );

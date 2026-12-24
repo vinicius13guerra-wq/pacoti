@@ -29,13 +29,21 @@ class BarcodeScannerWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ElevatedButton.icon(
+    return FilledButton.icon(
       onPressed: () async {
         final result = await showPicker(context);
         if (result != null) {
           onCodeScanned(result);
         }
       },
+      style: FilledButton.styleFrom(
+        backgroundColor: AppColors.azul,
+        foregroundColor: Colors.white,
+        minimumSize: const Size(double.infinity, 48),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(13),
+        ),
+      ),
       icon: const Icon(Icons.qr_code_scanner),
       label: const Text('Escanear Código'),
     );
@@ -87,8 +95,8 @@ class _BarcodePickerSheetState extends State<_BarcodePickerSheet> {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        color: AppColors.cardLight,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
       ),
       child: SafeArea(
         child: Column(
@@ -99,7 +107,7 @@ class _BarcodePickerSheetState extends State<_BarcodePickerSheet> {
               height: 4,
               margin: const EdgeInsets.symmetric(vertical: 12),
               decoration: BoxDecoration(
-                color: Colors.grey.shade300,
+                color: AppColors.marrom20,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -107,9 +115,7 @@ class _BarcodePickerSheetState extends State<_BarcodePickerSheet> {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: Text(
                 'Escanear Código',
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
+                style: Theme.of(context).textTheme.titleLarge,
               ),
             ),
             if (_isScanning)
@@ -128,11 +134,11 @@ class _BarcodePickerSheetState extends State<_BarcodePickerSheet> {
                 leading: Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.12),
+                    color: AppColors.azulContainer,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: const Icon(Icons.qr_code_scanner_rounded,
-                      color: AppColors.primary),
+                      color: AppColors.azul),
                 ),
                 title: const Text('Escanear com Câmera'),
                 subtitle:
@@ -143,11 +149,11 @@ class _BarcodePickerSheetState extends State<_BarcodePickerSheet> {
                 leading: Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: AppColors.accentBlue.withValues(alpha: 0.12),
+                    color: AppColors.azulContainer,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: const Icon(Icons.photo_library_rounded,
-                      color: AppColors.accentBlue),
+                      color: AppColors.azul),
                 ),
                 title: const Text('Escolher da Galeria'),
                 subtitle: const Text('Selecionar imagem com código'),

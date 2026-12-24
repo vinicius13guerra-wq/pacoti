@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../config/app_theme.dart';
+
 class PrivacyPolicyScreen extends StatelessWidget {
   const PrivacyPolicyScreen({super.key});
 
@@ -14,14 +16,12 @@ class PrivacyPolicyScreen extends StatelessWidget {
         children: [
           Text(
             'Política de Privacidade',
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
+            style: Theme.of(context).textTheme.titleLarge,
           ),
           Text(
             'Última atualização: ${_getCurrentDate()}',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Colors.grey.shade600,
+                  color: AppColors.marrom70,
                 ),
           ),
           const SizedBox(height: 24),
@@ -138,9 +138,7 @@ class _Section extends StatelessWidget {
         children: [
           Text(
             title,
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
+            style: Theme.of(context).textTheme.titleSmall,
           ),
           const SizedBox(height: 6),
           Text(

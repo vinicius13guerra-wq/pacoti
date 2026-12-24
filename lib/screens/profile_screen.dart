@@ -33,15 +33,15 @@ class ProfileScreen extends StatelessWidget {
                     Icon(
                       Icons.person_off_outlined,
                       size: 64,
-                      color: Colors.grey.shade400,
+                      color: AppColors.marrom70,
                     ),
                     const SizedBox(height: 16),
                     Text(
                       'Perfil não encontrado',
-                      style: TextStyle(
-                        fontSize: 16,
-                        color: Colors.grey.shade600,
-                      ),
+                      style: Theme.of(context)
+                          .textTheme
+                          .bodyLarge
+                          ?.copyWith(color: AppColors.marrom70),
                     ),
                   ],
                 ),
@@ -63,9 +63,9 @@ class ProfileScreen extends StatelessWidget {
                   height: 120,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: AppColors.primaryContainer,
+                    color: AppColors.azulContainer,
                     border: Border.all(
-                      color: AppColors.primary.withValues(alpha: 0.3),
+                      color: AppColors.azul.withValues(alpha: 0.3),
                       width: 4,
                     ),
                   ),
@@ -77,18 +77,18 @@ class ProfileScreen extends StatelessWidget {
                             placeholder: (context, url) => Icon(
                               Icons.person,
                               size: 60,
-                              color: AppColors.primary,
+                              color: AppColors.azul,
                             ),
                             errorWidget: (context, url, error) => Icon(
                               Icons.person,
                               size: 60,
-                              color: AppColors.primary,
+                              color: AppColors.azul,
                             ),
                           )
                         : Icon(
                             Icons.person,
                             size: 60,
-                            color: AppColors.primary,
+                            color: AppColors.azul,
                           ),
                   ),
                 ),
@@ -170,12 +170,13 @@ class _ProfileDetailTile extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(12),
+        color: AppColors.cardLight,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.marrom20),
       ),
       child: Row(
         children: [
-          Icon(icon, size: 20, color: AppColors.primary),
+          Icon(icon, size: 20, color: AppColors.azul),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -264,18 +265,17 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
                 padding: const EdgeInsets.all(12),
                 margin: const EdgeInsets.only(bottom: 16),
                 decoration: BoxDecoration(
-                  color: AppColors.accentRed.withValues(alpha: 0.1),
+                  color: AppColors.errorContainer,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: AppColors.accentRed.withValues(alpha: 0.3),
+                    color: AppColors.error.withValues(alpha: 0.3),
                   ),
                 ),
                 child: Text(
                   _errorMessage!,
-                  style: const TextStyle(
-                    color: AppColors.accentRed,
-                    fontSize: 13,
-                  ),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppColors.error,
+                      ),
                 ),
               ),
             TextFormField(

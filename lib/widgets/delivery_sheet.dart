@@ -211,8 +211,8 @@ class _DeliverySheetState extends State<DeliverySheet> {
     final pkg = widget.package;
     return Container(
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        color: AppColors.cardLight,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
       ),
       child: SafeArea(
         top: false,
@@ -237,7 +237,7 @@ class _DeliverySheetState extends State<DeliverySheet> {
                             width: 40,
                             height: 4,
                             decoration: BoxDecoration(
-                              color: Colors.grey.shade400,
+                              color: AppColors.marrom20,
                               borderRadius: BorderRadius.circular(2),
                             ),
                           ),
@@ -245,10 +245,7 @@ class _DeliverySheetState extends State<DeliverySheet> {
                         const SizedBox(height: 12),
                         Text(
                           'Registrar entrega',
-                          style:
-                              Theme.of(context).textTheme.titleLarge?.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                  ),
+                          style: Theme.of(context).textTheme.titleLarge,
                         ),
                         const SizedBox(height: 4),
                         Text(
@@ -266,7 +263,7 @@ class _DeliverySheetState extends State<DeliverySheet> {
                         const SizedBox(height: 16),
 
                         // Quem retirou
-                        Text('Quem está retirando?',
+                        Text('QUEM ESTÁ RETIRANDO?',
                             style: Theme.of(context).textTheme.titleSmall),
                         const SizedBox(height: 8),
                         Wrap(
@@ -376,7 +373,7 @@ class _DeliverySheetState extends State<DeliverySheet> {
                         const SizedBox(height: 16),
 
                         // Validação
-                        Text('Como a entrega foi validada?',
+                        Text('COMO A ENTREGA FOI VALIDADA?',
                             style: Theme.of(context).textTheme.titleSmall),
                         const SizedBox(height: 8),
                         _CheckTile(
@@ -459,6 +456,9 @@ class _DeliverySheetState extends State<DeliverySheet> {
                             alignment: Alignment.centerRight,
                             child: TextButton.icon(
                               onPressed: () => _signature.clear(),
+                              style: TextButton.styleFrom(
+                                foregroundColor: AppColors.azul,
+                              ),
                               icon: const Icon(Icons.refresh_rounded, size: 18),
                               label: const Text('Limpar'),
                             ),
@@ -470,6 +470,13 @@ class _DeliverySheetState extends State<DeliverySheet> {
                             Expanded(
                               child: OutlinedButton.icon(
                                 onPressed: _pegarFoto,
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: AppColors.marrom,
+                                  side: const BorderSide(
+                                      color: AppColors.marrom),
+                                  minimumSize:
+                                      const Size(double.infinity, 48),
+                                ),
                                 icon: const Icon(Icons.photo_camera_outlined),
                                 label: Text(_fotoBytes == null
                                     ? 'Foto do pacote/pessoa (opcional)'
@@ -512,17 +519,14 @@ class _DeliverySheetState extends State<DeliverySheet> {
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .surfaceContainerHighest
-                                .withValues(alpha: 0.5),
+                            color: AppColors.marrom10,
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               const Icon(Icons.privacy_tip_outlined,
-                                  size: 16, color: AppColors.primary),
+                                  size: 16, color: AppColors.marrom),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
@@ -542,7 +546,7 @@ class _DeliverySheetState extends State<DeliverySheet> {
                           Container(
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: AppColors.error.withValues(alpha: 0.1),
+                              color: AppColors.errorContainer,
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Row(
@@ -566,7 +570,12 @@ class _DeliverySheetState extends State<DeliverySheet> {
                         FilledButton.icon(
                           onPressed: _isLoading ? null : _confirmar,
                           style: FilledButton.styleFrom(
-                            minimumSize: const Size(double.infinity, 52),
+                            backgroundColor: AppColors.azul,
+                            foregroundColor: Colors.white,
+                            minimumSize: const Size(double.infinity, 48),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(13),
+                            ),
                           ),
                           icon: _isLoading
                               ? const SizedBox(
@@ -609,16 +618,15 @@ class _ChoiceChip extends StatelessWidget {
       avatar: Icon(
         icon,
         size: 16,
-        color: selected ? Colors.white : AppColors.primary,
+        color: selected ? Colors.white : AppColors.azul,
       ),
       label: Text(label),
       selected: selected,
       onSelected: (_) => onTap(),
-      selectedColor: AppColors.primary,
-      labelStyle: TextStyle(
-        color: selected ? Colors.white : null,
-        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-      ),
+      selectedColor: AppColors.azul,
+      labelStyle: Theme.of(context).textTheme.labelMedium?.copyWith(
+            color: selected ? Colors.white : AppColors.marrom,
+          ),
     );
   }
 }
@@ -643,9 +651,11 @@ class _CheckTile extends StatelessWidget {
     return CheckboxListTile(
       value: value,
       onChanged: (v) => onChanged(v ?? false),
+      activeColor: AppColors.azul,
+      checkColor: Colors.white,
       contentPadding: EdgeInsets.zero,
       controlAffinity: ListTileControlAffinity.leading,
-      secondary: Icon(icon, color: AppColors.primary),
+      secondary: Icon(icon, color: AppColors.marrom),
       title: Text(title, style: Theme.of(context).textTheme.bodyMedium),
       subtitle: Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
     );
