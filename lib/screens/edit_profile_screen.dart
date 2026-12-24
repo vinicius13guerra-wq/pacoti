@@ -64,7 +64,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Perfil atualizado!'),
-            backgroundColor: AppColors.marrom,
           ),
         );
         setState(() => _isLoading = false);

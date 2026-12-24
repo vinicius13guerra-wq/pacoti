@@ -86,7 +86,6 @@ class _ResidentRegisterPopupState extends State<ResidentRegisterPopup> {
   @override
   Widget build(BuildContext context) {
     return Dialog(
-      backgroundColor: AppColors.cardLight,
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
@@ -104,7 +103,7 @@ class _ResidentRegisterPopupState extends State<ResidentRegisterPopup> {
                   children: [
                     Icon(
                       Icons.person_add_rounded,
-                      color: AppColors.marrom,
+                      color: Theme.of(context).colorScheme.onSurface,
                       size: 28,
                     ),
                     const SizedBox(width: 12),
@@ -116,7 +115,10 @@ class _ResidentRegisterPopupState extends State<ResidentRegisterPopup> {
                     ),
                     IconButton(
                       onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.close, color: AppColors.marrom70),
+                      icon: Icon(
+                        Icons.close,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
@@ -126,7 +128,10 @@ class _ResidentRegisterPopupState extends State<ResidentRegisterPopup> {
                   style: Theme.of(context)
                       .textTheme
                       .bodyMedium
-                      ?.copyWith(color: AppColors.marrom70),
+                      ?.copyWith(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onSurfaceVariant),
                 ),
                 const SizedBox(height: 20),
                 Row(
@@ -196,11 +201,13 @@ class _ResidentRegisterPopupState extends State<ResidentRegisterPopup> {
                     FilteringTextInputFormatter.digitsOnly,
                     LengthLimitingTextInputFormatter(15),
                   ],
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: 'WhatsApp (opcional)',
                     hintText: '(00) 00000-0000',
-                    prefixIcon:
-                        Icon(Icons.phone, color: AppColors.marrom70),
+                    prefixIcon: Icon(
+                      Icons.phone,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                   ),
                   onChanged: (value) {
                     // Corta em 11 dígitos (DDD + 9 dígitos): 11 dígitos

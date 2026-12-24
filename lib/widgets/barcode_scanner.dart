@@ -95,7 +95,7 @@ class _BarcodePickerSheetState extends State<_BarcodePickerSheet> {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.cardLight,
+        color: Theme.of(context).cardTheme.color ?? Theme.of(context).colorScheme.surface,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
       ),
       child: SafeArea(
@@ -107,7 +107,7 @@ class _BarcodePickerSheetState extends State<_BarcodePickerSheet> {
               height: 4,
               margin: const EdgeInsets.symmetric(vertical: 12),
               decoration: BoxDecoration(
-                color: AppColors.marrom20,
+                color: Theme.of(context).colorScheme.outline,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -134,11 +134,13 @@ class _BarcodePickerSheetState extends State<_BarcodePickerSheet> {
                 leading: Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: AppColors.azulContainer,
+                    color: Theme.of(context).colorScheme.primaryContainer,
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.qr_code_scanner_rounded,
-                      color: AppColors.azul),
+                  child: Icon(Icons.qr_code_scanner_rounded,
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? AppColors.azulOnDark
+                          : AppColors.azul),
                 ),
                 title: const Text('Escanear com Câmera'),
                 subtitle:
@@ -149,11 +151,13 @@ class _BarcodePickerSheetState extends State<_BarcodePickerSheet> {
                 leading: Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: AppColors.azulContainer,
+                    color: Theme.of(context).colorScheme.primaryContainer,
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.photo_library_rounded,
-                      color: AppColors.azul),
+                  child: Icon(Icons.photo_library_rounded,
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? AppColors.azulOnDark
+                          : AppColors.azul),
                 ),
                 title: const Text('Escolher da Galeria'),
                 subtitle: const Text('Selecionar imagem com código'),

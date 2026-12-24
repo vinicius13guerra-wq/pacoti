@@ -211,7 +211,7 @@ class _DeliverySheetState extends State<DeliverySheet> {
     final pkg = widget.package;
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.cardLight,
+        color: Theme.of(context).cardTheme.color ?? Theme.of(context).colorScheme.surface,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
       ),
       child: SafeArea(
@@ -237,7 +237,8 @@ class _DeliverySheetState extends State<DeliverySheet> {
                             width: 40,
                             height: 4,
                             decoration: BoxDecoration(
-                              color: AppColors.marrom20,
+                              color:
+                                Theme.of(context).colorScheme.outline,
                               borderRadius: BorderRadius.circular(2),
                             ),
                           ),
@@ -457,7 +458,11 @@ class _DeliverySheetState extends State<DeliverySheet> {
                             child: TextButton.icon(
                               onPressed: () => _signature.clear(),
                               style: TextButton.styleFrom(
-                                foregroundColor: AppColors.azul,
+                                foregroundColor: Theme.of(context)
+                                            .brightness ==
+                                        Brightness.dark
+                                    ? AppColors.azulOnDark
+                                    : AppColors.azul,
                               ),
                               icon: const Icon(Icons.refresh_rounded, size: 18),
                               label: const Text('Limpar'),
@@ -471,9 +476,13 @@ class _DeliverySheetState extends State<DeliverySheet> {
                               child: OutlinedButton.icon(
                                 onPressed: _pegarFoto,
                                 style: OutlinedButton.styleFrom(
-                                  foregroundColor: AppColors.marrom,
-                                  side: const BorderSide(
-                                      color: AppColors.marrom),
+                                  foregroundColor: Theme.of(context)
+                                      .colorScheme
+                                      .onSurface,
+                                  side: BorderSide(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurface),
                                   minimumSize:
                                       const Size(double.infinity, 48),
                                 ),
@@ -519,14 +528,19 @@ class _DeliverySheetState extends State<DeliverySheet> {
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: AppColors.marrom10,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .outlineVariant,
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Icon(Icons.privacy_tip_outlined,
-                                  size: 16, color: AppColors.marrom),
+                              Icon(Icons.privacy_tip_outlined,
+                                  size: 16,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurface),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
@@ -546,19 +560,26 @@ class _DeliverySheetState extends State<DeliverySheet> {
                           Container(
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: AppColors.errorContainer,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .errorContainer,
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Row(
                               children: [
-                                const Icon(Icons.error_outline,
-                                    color: AppColors.error, size: 20),
+                                Icon(Icons.error_outline,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .error,
+                                    size: 20),
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
                                     _erro!,
-                                    style:
-                                        const TextStyle(color: AppColors.error),
+                                    style: TextStyle(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .error),
                                   ),
                                 ),
                               ],
@@ -618,14 +639,20 @@ class _ChoiceChip extends StatelessWidget {
       avatar: Icon(
         icon,
         size: 16,
-        color: selected ? Colors.white : AppColors.azul,
+        color: selected
+            ? Colors.white
+            : (Theme.of(context).brightness == Brightness.dark
+                ? AppColors.azulOnDark
+                : AppColors.azul),
       ),
       label: Text(label),
       selected: selected,
       onSelected: (_) => onTap(),
       selectedColor: AppColors.azul,
       labelStyle: Theme.of(context).textTheme.labelMedium?.copyWith(
-            color: selected ? Colors.white : AppColors.marrom,
+            color: selected
+                ? Colors.white
+                : Theme.of(context).colorScheme.onSurface,
           ),
     );
   }
@@ -655,7 +682,8 @@ class _CheckTile extends StatelessWidget {
       checkColor: Colors.white,
       contentPadding: EdgeInsets.zero,
       controlAffinity: ListTileControlAffinity.leading,
-      secondary: Icon(icon, color: AppColors.marrom),
+      secondary: Icon(icon,
+          color: Theme.of(context).colorScheme.onSurface),
       title: Text(title, style: Theme.of(context).textTheme.bodyMedium),
       subtitle: Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
     );

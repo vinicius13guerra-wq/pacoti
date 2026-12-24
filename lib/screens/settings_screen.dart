@@ -69,6 +69,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final appTheme = context.watch<AppTheme>();
+    final colorScheme = Theme.of(context).colorScheme;
+    final isDark = colorScheme.brightness == Brightness.dark;
+    // Azul de texto/link: #2879E4 no claro, #6FA8F0 no escuro.
+    final linkColor = isDark ? AppColors.azulOnDark : AppColors.azul;
+    // Cor de card do tema (cardTheme.color: branco no claro,
+    // #2C2015 no escuro). NÃO usar Theme.of(context).cardColor aqui:
+    // ele cai para colorScheme.surface (papelão / #211710).
+    final cardColor =
+        Theme.of(context).cardTheme.color ?? colorScheme.surface;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Ajustes')),
@@ -81,7 +90,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Text(
               'APARÊNCIA',
               style: Theme.of(context).textTheme.titleSmall
-                  ?.copyWith(color: AppColors.marrom70),
+                  ?.copyWith(color: colorScheme.onSurfaceVariant),
             ),
           ),
           // Seletor de tema: Sistema (segue o aparelho), Claro ou
@@ -118,11 +127,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ],
               style: SegmentedButton.styleFrom(
-                backgroundColor: AppColors.cardLight,
-                foregroundColor: AppColors.marrom,
+                backgroundColor: cardColor,
+                foregroundColor: colorScheme.onSurface,
                 selectedBackgroundColor: AppColors.azul,
                 selectedForegroundColor: Colors.white,
-                side: const BorderSide(color: AppColors.marrom20),
+                side: BorderSide(color: colorScheme.outline),
               ),
               selected: {appTheme.themeMode},
               onSelectionChanged: (selection) {
@@ -138,7 +147,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Text(
               'CONTA',
               style: Theme.of(context).textTheme.titleSmall
-                  ?.copyWith(color: AppColors.marrom70),
+                  ?.copyWith(color: colorScheme.onSurfaceVariant),
             ),
           ),
           ListTile(
@@ -207,7 +216,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               child: Text(
                 'GESTÃO',
                 style: Theme.of(context).textTheme.labelLarge
-                    ?.copyWith(color: Theme.of(context).colorScheme.primary),
+                    ?.copyWith(color: linkColor),
               ),
             ),
             if (RoleService().isMaster) ...[
@@ -280,7 +289,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Text(
               'APLICATIVO',
               style: Theme.of(context).textTheme.titleSmall
-                  ?.copyWith(color: AppColors.marrom70),
+                  ?.copyWith(color: colorScheme.onSurfaceVariant),
             ),
           ),
           ListTile(

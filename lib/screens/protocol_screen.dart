@@ -107,7 +107,6 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Código lido: $cleanCode'),
-            backgroundColor: AppColors.marrom,
           ),
         );
       }
@@ -138,7 +137,6 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Morador cadastrado com sucesso!'),
-            backgroundColor: AppColors.marrom,
           ),
         );
       }
@@ -432,10 +430,6 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                 Navigator.of(ctx).pop(_PostRegisterAction.notify),
             icon: const Icon(Icons.notifications_active_rounded, size: 18),
             label: const Text('Notificar morador'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.marrom,
-              side: const BorderSide(color: AppColors.marrom),
-            ),
           ),
           FilledButton.icon(
             onPressed: () =>
@@ -509,8 +503,8 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
             // Cabeçalho da seção (Figma tela 03).
             Text(
               'RECEBIMENTO',
-              style: Theme.of(context).textTheme.titleSmall
-                  ?.copyWith(color: AppColors.marrom70),
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: 4),
             Text(
@@ -650,7 +644,9 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                         ? Container(
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: AppColors.azulContainer
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .primaryContainer
                                   .withValues(alpha: 0.3),
                               borderRadius: BorderRadius.circular(12),
                             ),
@@ -757,7 +753,9 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                                         leading: CircleAvatar(
                                           radius: 16,
                                           backgroundColor:
-                                              AppColors.azulContainer,
+                                              Theme.of(context)
+                                                  .colorScheme
+                                                  .primaryContainer,
                                           child: Text(
                                             resident.name.isNotEmpty
                                                 ? resident.name[0].toUpperCase()
@@ -766,7 +764,11 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                                                 .textTheme
                                                 .labelLarge
                                                 ?.copyWith(
-                                                    color: AppColors.azul),
+                                                    color: Theme.of(context)
+                                                                .brightness ==
+                                                            Brightness.dark
+                                                        ? AppColors.azulOnDark
+                                                        : AppColors.azul),
                                           ),
                                         ),
                                         title: Text(resident.fullName),
@@ -844,21 +846,30 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: AppColors.errorContainer,
+                  color: Theme.of(context).colorScheme.errorContainer,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: AppColors.error.withValues(alpha: 0.3),
+                    color: Theme.of(context)
+                        .colorScheme
+                        .error
+                        .withValues(alpha: 0.3),
                   ),
                 ),
                 child: Row(
                   children: [
                     Icon(Icons.error_outline,
-                        color: AppColors.error, size: 20),
+                        color: Theme.of(context).colorScheme.error,
+                        size: 20),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         _errorMessage!,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.error),
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodySmall
+                            ?.copyWith(
+                                color:
+                                    Theme.of(context).colorScheme.error),
                       ),
                     ),
                   ],

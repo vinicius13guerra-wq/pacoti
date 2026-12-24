@@ -14,14 +14,11 @@ class PrivacyPolicyScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text(
-            'Política de Privacidade',
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
+          // O título da tela fica só no AppBar.
           Text(
             'Última atualização: ${_getCurrentDate()}',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: AppColors.marrom70,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
           ),
           const SizedBox(height: 24),

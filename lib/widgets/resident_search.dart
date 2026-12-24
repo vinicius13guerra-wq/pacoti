@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../models/resident.dart';
-import '../config/app_theme.dart';
 
 class ResidentSearch extends StatefulWidget {
   final Function(Resident) onResidentSelected;
@@ -92,9 +91,10 @@ class _ResidentSearchState extends State<ResidentSearch> {
           onChanged: _search,
           decoration: InputDecoration(
             hintText: widget.hintText,
-            hintStyle: const TextStyle(color: AppColors.marrom70),
-            prefixIcon:
-                const Icon(Icons.search, color: AppColors.marrom70),
+            prefixIcon: Icon(
+              Icons.search,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
             suffixIcon: _controller.text.isNotEmpty
                 ? IconButton(
                     onPressed: () {
@@ -104,7 +104,11 @@ class _ResidentSearchState extends State<ResidentSearch> {
                         _showResults = false;
                       });
                     },
-                    icon: const Icon(Icons.clear, color: AppColors.marrom70),
+                    icon: Icon(
+                      Icons.clear,
+                      color:
+                          Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                   )
                 : null,
           ),
@@ -118,7 +122,7 @@ class _ResidentSearchState extends State<ResidentSearch> {
     return Container(
       constraints: const BoxConstraints(maxHeight: 300),
       decoration: BoxDecoration(
-        color: AppColors.cardLight,
+        color: Theme.of(context).cardTheme.color ?? Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(12),
         boxShadow: [
           BoxShadow(
@@ -151,13 +155,15 @@ class _ResidentSearchState extends State<ResidentSearch> {
             dense: true,
             leading: CircleAvatar(
               radius: 20,
-              backgroundColor: AppColors.marrom10,
+              backgroundColor:
+                  Theme.of(context).colorScheme.surfaceContainerHighest,
               child: Text(
                 resident.name[0].toUpperCase(),
                 style: Theme.of(context)
                     .textTheme
                     .titleMedium
-                    ?.copyWith(color: AppColors.marrom),
+                    ?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurface),
               ),
             ),
             title: Text(

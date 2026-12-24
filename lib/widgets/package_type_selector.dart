@@ -41,15 +41,13 @@ class PackageTypeSelector extends StatelessWidget {
           isExpanded: true,
           hint: Text(
             'Selecione o tipo de entrega',
-            style: Theme.of(context)
-                .textTheme
-                .bodyMedium
-                ?.copyWith(color: AppColors.marrom70),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant),
           ),
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             prefixIcon: Icon(
               Icons.local_shipping_outlined,
-              color: AppColors.marrom70,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           ),
           items: DeliveryType.defaults.map((type) {
@@ -67,9 +65,11 @@ class PackageTypeSelector extends StatelessWidget {
                     ),
                   ),
                   if (isSelected)
-                    const Icon(
+                    Icon(
                       Icons.check_rounded,
-                      color: AppColors.azul,
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? AppColors.azulOnDark
+                          : AppColors.azul,
                       size: 20,
                     ),
                 ],

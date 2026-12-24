@@ -96,7 +96,6 @@ class _WhatsAppSettingsScreenState extends State<WhatsAppSettingsScreen> {
                     labelText: 'Número da Portaria (WhatsApp)',
                     hintText: 'Ex: 5511999999999',
                     prefixIcon: Icon(Icons.phone_outlined),
-                    border: OutlineInputBorder(),
                   ),
                   keyboardType: TextInputType.phone,
                 ),
@@ -109,7 +108,6 @@ class _WhatsAppSettingsScreenState extends State<WhatsAppSettingsScreen> {
                     labelText: 'Mensagem de Notificação',
                     hintText: 'Use {nome} e {link}',
                     prefixIcon: Icon(Icons.message_outlined),
-                    border: OutlineInputBorder(),
                   ),
                   maxLines: 3,
                 ),
@@ -117,7 +115,7 @@ class _WhatsAppSettingsScreenState extends State<WhatsAppSettingsScreen> {
                 Text(
                   'Variáveis disponíveis: {nome} (nome do morador), {link} (link da página do morador, com as encomendas e o código de retirada). Variáveis antigas, só usadas quando o morador ainda não tem link: {codigo} (código da encomenda — ou os códigos separados por vírgula, quando o morador tiver mais de uma), {codigos} (mesmo que {codigo}), {quantidade} (quantidade de encomendas pendentes), {tipo} (tipo de entrega), {codigo_retirada} (código de retirada de uso único para terceiros). Quando o morador tiver mais de uma encomenda pendente, a mensagem vai no plural automaticamente.',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: AppColors.marrom70,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                 ),
                 const SizedBox(height: 24),
@@ -126,10 +124,10 @@ class _WhatsAppSettingsScreenState extends State<WhatsAppSettingsScreen> {
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: AppColors.marrom10,
+                    color: Theme.of(context).cardTheme.color ?? Theme.of(context).colorScheme.surface,
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
-                      color: AppColors.marrom20,
+                      color: Theme.of(context).colorScheme.outline,
                     ),
                   ),
                   child: Column(
@@ -137,15 +135,15 @@ class _WhatsAppSettingsScreenState extends State<WhatsAppSettingsScreen> {
                     children: [
                       Row(
                         children: [
-                          const Icon(Icons.preview,
-                              size: 18, color: AppColors.marrom),
+                          Icon(
+                            Icons.preview,
+                            size: 18,
+                            color: Theme.of(context).colorScheme.onSurface,
+                          ),
                           const SizedBox(width: 8),
                           Text(
                             'Pré-visualização',
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleSmall
-                                ?.copyWith(color: AppColors.marrom),
+                            style: Theme.of(context).textTheme.titleSmall,
                           ),
                         ],
                       ),

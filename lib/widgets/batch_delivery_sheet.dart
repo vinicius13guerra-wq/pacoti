@@ -118,10 +118,11 @@ class _BatchDeliverySheetState extends State<BatchDeliverySheet> {
     final deliveredCount =
         _results?.where((r) => r.delivered).length ?? 0;
     final failed = _results?.where((r) => !r.delivered).toList() ?? [];
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.cardLight,
+        color: Theme.of(context).cardTheme.color ?? Theme.of(context).colorScheme.surface,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
       ),
       child: SafeArea(
@@ -143,7 +144,7 @@ class _BatchDeliverySheetState extends State<BatchDeliverySheet> {
                     width: 40,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: AppColors.marrom20,
+                      color: Theme.of(context).colorScheme.outline,
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -162,7 +163,9 @@ class _BatchDeliverySheetState extends State<BatchDeliverySheet> {
                 Text(
                   'Informe o código de retirada de cada encomenda (o código de 6 dígitos enviado no WhatsApp).',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: AppColors.marrom70,
+                        color: Theme.of(context)
+                            .colorScheme
+                            .onSurfaceVariant,
                       ),
                 ),
                 const SizedBox(height: 16),
@@ -202,8 +205,10 @@ class _BatchDeliverySheetState extends State<BatchDeliverySheet> {
                                     : Icons.error_outline_rounded,
                                 size: 20,
                                 color: delivered
-                                    ? AppColors.marrom70
-                                    : AppColors.error,
+                                    ? Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant
+                                    : Theme.of(context).colorScheme.error,
                               ),
                             ],
                           ],
@@ -239,8 +244,10 @@ class _BatchDeliverySheetState extends State<BatchDeliverySheet> {
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       color: failed.isEmpty
-                          ? AppColors.marrom10
-                          : AppColors.pendingContainer,
+                          ? Theme.of(context).colorScheme.outlineVariant
+                          : (isDark
+                              ? AppColors.darkPendingContainer
+                              : AppColors.pendingContainer),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
@@ -253,8 +260,10 @@ class _BatchDeliverySheetState extends State<BatchDeliverySheet> {
                           .labelLarge
                           ?.copyWith(
                             color: failed.isEmpty
-                                ? AppColors.marrom
-                                : AppColors.pending,
+                                ? Theme.of(context).colorScheme.onSurface
+                                : (isDark
+                                    ? AppColors.darkPending
+                                    : AppColors.pending),
                           ),
                     ),
                   ),

@@ -70,7 +70,7 @@ class _ResidentPackagesSheetState extends State<ResidentPackagesSheet> {
 
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.cardLight,
+        color: Theme.of(context).cardTheme.color ?? Theme.of(context).colorScheme.surface,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
       ),
       child: SafeArea(
@@ -86,7 +86,7 @@ class _ResidentPackagesSheetState extends State<ResidentPackagesSheet> {
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: AppColors.marrom20,
+                    color: Theme.of(context).colorScheme.outline,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -96,7 +96,8 @@ class _ResidentPackagesSheetState extends State<ResidentPackagesSheet> {
                 children: [
                   CircleAvatar(
                     radius: 22,
-                    backgroundColor: AppColors.marrom10,
+                    backgroundColor:
+                        Theme.of(context).colorScheme.outlineVariant,
                     child: Text(
                       resident.name.isNotEmpty
                           ? resident.name[0].toUpperCase()
@@ -104,7 +105,10 @@ class _ResidentPackagesSheetState extends State<ResidentPackagesSheet> {
                       style: Theme.of(context)
                           .textTheme
                           .titleMedium
-                          ?.copyWith(color: AppColors.marrom),
+                          ?.copyWith(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurface),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -183,8 +187,12 @@ class _ResidentPackagesSheetState extends State<ResidentPackagesSheet> {
                           size: 18),
                       label: const Text('Notificar'),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.marrom,
-                        side: const BorderSide(color: AppColors.marrom),
+                        foregroundColor:
+                            Theme.of(context).colorScheme.onSurface,
+                        side: BorderSide(
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurface),
                         minimumSize: const Size(double.infinity, 48),
                       ),
                     ),

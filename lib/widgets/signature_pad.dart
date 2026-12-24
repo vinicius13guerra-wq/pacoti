@@ -10,6 +10,10 @@ class SignaturePadController extends ChangeNotifier {
   final List<List<Offset>> _strokes = [];
   Size _size = Size.zero;
 
+  /// Cor do traço: marrom no claro, papelão no escuro (definida pelo
+  /// SignaturePad a cada build a partir do brightness do tema).
+  Color inkColor = AppColors.marrom;
+
   bool get isEmpty => _strokes.every((s) => s.length < 2);
   Size get size => _size;
 
@@ -40,7 +44,7 @@ class SignaturePadController extends ChangeNotifier {
     final canvas = Canvas(recorder);
     canvas.scale(pixelRatio);
     final paint = Paint()
-      ..color = AppColors.marrom
+      ..color = inkColor
       ..strokeWidth = 2.5
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
@@ -75,12 +79,16 @@ class SignaturePad extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    controller.inkColor =
+        Theme.of(context).brightness == Brightness.dark
+            ? AppColors.darkText
+            : AppColors.marrom;
     return Container(
       height: height,
       decoration: BoxDecoration(
-        color: AppColors.cardLight,
+        color: Theme.of(context).cardTheme.color ?? Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.marrom20),
+        border: Border.all(color: Theme.of(context).colorScheme.outline),
       ),
       clipBehavior: Clip.antiAlias,
       child: LayoutBuilder(
@@ -108,7 +116,7 @@ class _SignaturePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = AppColors.marrom
+      ..color = controller.inkColor
       ..strokeWidth = 2.5
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round

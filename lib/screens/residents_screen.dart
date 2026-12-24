@@ -145,7 +145,6 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
                 decoration: const InputDecoration(
                   labelText: 'Novo PIN (4 dígitos)',
                   prefixIcon: Icon(Icons.lock_outline_rounded),
-                  border: OutlineInputBorder(),
                   counterText: '',
                 ),
                 validator: (v) =>
@@ -328,47 +327,11 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
       ),
       body: Column(
         children: [
-          // Cabeçalho da seção (Figma tela 08).
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'CADASTRO',
-                  style: Theme.of(context).textTheme.titleSmall
-                      ?.copyWith(color: AppColors.marrom70),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Moradores',
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-              ],
-            ),
-          ),
           Padding(
             padding: const EdgeInsets.all(16),
             child: TextField(
               decoration: InputDecoration(
                 hintText: 'Buscar morador...',
-                filled: true,
-                fillColor: AppColors.cardLight,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide:
-                      const BorderSide(color: AppColors.marrom20),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide:
-                      const BorderSide(color: AppColors.marrom20),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide:
-                      const BorderSide(color: AppColors.azul, width: 2),
-                ),
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: _searchQuery.isNotEmpty
                     ? IconButton(
@@ -403,7 +366,10 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
                           child: Column(
                             children: [
                               Icon(Icons.people_outline,
-                                  size: 64, color: AppColors.marrom70),
+                                  size: 64,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant),
                               const SizedBox(height: 16),
                               Text(
                                 _searchQuery.isEmpty
@@ -412,7 +378,10 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
                                 style: Theme.of(context)
                                     .textTheme
                                     .bodyLarge
-                                    ?.copyWith(color: AppColors.marrom70),
+                                    ?.copyWith(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onSurfaceVariant),
                               ),
                               if (_searchQuery.isEmpty) ...[
                                 const SizedBox(height: 12),
@@ -452,12 +421,9 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: FloatingActionButton(
         onPressed: _showRegisterResident,
-        backgroundColor: AppColors.azul,
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.add),
-        label: const Text('Cadastrar morador'),
+        child: const Icon(Icons.add),
       ),
     );
   }
@@ -670,7 +636,6 @@ class _AuthorizedSheetState extends State<_AuthorizedSheet> {
               controller: nome,
               decoration: const InputDecoration(
                 labelText: 'Nome *',
-                border: OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 8),
@@ -678,7 +643,6 @@ class _AuthorizedSheetState extends State<_AuthorizedSheet> {
               controller: parentesco,
               decoration: const InputDecoration(
                 labelText: 'Parentesco (ex.: filho, cônjuge)',
-                border: OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 8),
@@ -687,7 +651,6 @@ class _AuthorizedSheetState extends State<_AuthorizedSheet> {
               keyboardType: TextInputType.phone,
               decoration: const InputDecoration(
                 labelText: 'Telefone (opcional)',
-                border: OutlineInputBorder(),
               ),
             ),
           ],
@@ -734,7 +697,7 @@ class _AuthorizedSheetState extends State<_AuthorizedSheet> {
             width: 40,
             height: 4,
             decoration: BoxDecoration(
-              color: AppColors.marrom20,
+              color: Theme.of(context).colorScheme.outline,
               borderRadius: BorderRadius.circular(2),
             ),
           ),

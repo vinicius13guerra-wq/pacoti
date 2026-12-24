@@ -143,9 +143,12 @@ class _AuthScreenState extends State<AuthScreen> {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final colorScheme = Theme.of(context).colorScheme;
+    final isDark = colorScheme.brightness == Brightness.dark;
+    // Azul de texto/link: #2879E4 no claro, #6FA8F0 no escuro.
+    final linkColor = isDark ? AppColors.azulOnDark : AppColors.azul;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -215,17 +218,18 @@ class _AuthScreenState extends State<AuthScreen> {
                             padding: const EdgeInsets.all(12),
                             margin: const EdgeInsets.only(bottom: 16),
                             decoration: BoxDecoration(
-                              color: AppColors.errorContainer,
+                              color: colorScheme.errorContainer,
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(
-                                color: AppColors.error.withValues(alpha: 0.3),
+                                color:
+                                    colorScheme.error.withValues(alpha: 0.3),
                               ),
                             ),
                             child: Row(
                               children: [
-                                const Icon(
+                                Icon(
                                   Icons.error_outline,
-                                  color: AppColors.error,
+                                  color: colorScheme.error,
                                   size: 20,
                                 ),
                                 const SizedBox(width: 8),
@@ -233,7 +237,7 @@ class _AuthScreenState extends State<AuthScreen> {
                                   child: Text(
                                     _errorMessage!,
                                     style: textTheme.bodyMedium?.copyWith(
-                                      color: AppColors.error,
+                                      color: colorScheme.error,
                                     ),
                                   ),
                                 ),
@@ -281,7 +285,7 @@ class _AuthScreenState extends State<AuthScreen> {
                             onPressed:
                                 _isLoading ? null : _showForgotPasswordDialog,
                             style: TextButton.styleFrom(
-                              foregroundColor: AppColors.azul,
+                              foregroundColor: linkColor,
                             ),
                             child: const Text('Esqueci a senha'),
                           ),
@@ -299,13 +303,13 @@ class _AuthScreenState extends State<AuthScreen> {
                     Text(
                       'Ainda não tem conta?',
                       style: textTheme.bodyMedium?.copyWith(
-                        color: AppColors.marrom70,
+                        color: colorScheme.onSurfaceVariant,
                       ),
                     ),
                     TextButton(
                       onPressed: _isLoading ? null : _showSignUpDialog,
                       style: TextButton.styleFrom(
-                        foregroundColor: AppColors.azul,
+                        foregroundColor: linkColor,
                       ),
                       child: const Text('Criar conta'),
                     ),
@@ -321,7 +325,7 @@ class _AuthScreenState extends State<AuthScreen> {
                           .pushNamed(AppRoutes.privacyPolicy);
                     },
                     style: TextButton.styleFrom(
-                      foregroundColor: AppColors.azul,
+                      foregroundColor: linkColor,
                     ),
                     icon: const Icon(Icons.privacy_tip_outlined, size: 18),
                     label: const Text('Política de Privacidade'),
@@ -495,6 +499,9 @@ class _SignUpDialogState extends State<_SignUpDialog> {
   @override
   Widget build(BuildContext context) {
     final created = _createdCode != null;
+    final colorScheme = Theme.of(context).colorScheme;
+    final isDark = colorScheme.brightness == Brightness.dark;
+    final linkColor = isDark ? AppColors.azulOnDark : AppColors.azul;
     return AlertDialog(
       title: Text(created ? 'Conta criada!' : 'Criar conta'),
       scrollable: true,
@@ -516,7 +523,7 @@ class _SignUpDialogState extends State<_SignUpDialog> {
                     ? null
                     : () => Navigator.of(context).pop(),
                 style: TextButton.styleFrom(
-                  foregroundColor: AppColors.azul,
+                  foregroundColor: linkColor,
                 ),
                 child: const Text('Cancelar'),
               ),
@@ -556,9 +563,7 @@ class _SignUpDialogState extends State<_SignUpDialog> {
         Center(
           child: Text(
             '$code',
-            style: Theme.of(context).textTheme.displayLarge?.copyWith(
-                  color: AppColors.marrom,
-                ),
+            style: Theme.of(context).textTheme.displayLarge,
           ),
         ),
         const SizedBox(height: 16),
@@ -579,6 +584,7 @@ class _SignUpDialogState extends State<_SignUpDialog> {
   }
 
   Widget _formView() {
+    final colorScheme = Theme.of(context).colorScheme;
     return Form(
       key: _formKey,
       child: Column(
@@ -590,16 +596,16 @@ class _SignUpDialogState extends State<_SignUpDialog> {
               padding: const EdgeInsets.all(12),
               margin: const EdgeInsets.only(bottom: 16),
               decoration: BoxDecoration(
-                color: AppColors.errorContainer,
+                color: colorScheme.errorContainer,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: AppColors.error.withValues(alpha: 0.3),
+                  color: colorScheme.error.withValues(alpha: 0.3),
                 ),
               ),
               child: Text(
                 _errorMessage!,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: AppColors.error,
+                      color: colorScheme.error,
                     ),
               ),
             ),
@@ -700,7 +706,7 @@ class _SignUpDialogState extends State<_SignUpDialog> {
                   label: const Text('Porteiro'),
                   avatar: const Icon(Icons.security_outlined, size: 18),
                   selected: _papel == 'porteiro',
-                  selectedColor: AppColors.azulContainer,
+                  selectedColor: colorScheme.primaryContainer,
                   onSelected: (_) => setState(() {
                     _papel = 'porteiro';
                     _papelError = null;
@@ -713,7 +719,7 @@ class _SignUpDialogState extends State<_SignUpDialog> {
                   label: const Text('Morador'),
                   avatar: const Icon(Icons.home_outlined, size: 18),
                   selected: _papel == 'morador',
-                  selectedColor: AppColors.azulContainer,
+                  selectedColor: colorScheme.primaryContainer,
                   onSelected: (_) => setState(() {
                     _papel = 'morador';
                     _papelError = null;
@@ -763,8 +769,7 @@ class _SignUpDialogState extends State<_SignUpDialog> {
           const SizedBox(height: 8),
           Text(
             'Peça o código ao síndico ou ao administrador do condomínio.',
-            style: Theme.of(context).textTheme.bodySmall
-                ?.copyWith(color: AppColors.marrom70),
+            style: Theme.of(context).textTheme.bodySmall,
           ),
         ],
       ),
@@ -840,6 +845,9 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final isDark = colorScheme.brightness == Brightness.dark;
+    final linkColor = isDark ? AppColors.azulOnDark : AppColors.azul;
     return AlertDialog(
       title: const Text('Esqueci a senha'),
       scrollable: true,
@@ -860,7 +868,7 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
                 onPressed:
                     _isLoading ? null : () => Navigator.of(context).pop(),
                 style: TextButton.styleFrom(
-                  foregroundColor: AppColors.azul,
+                  foregroundColor: linkColor,
                 ),
                 child: const Text('Cancelar'),
               ),
@@ -904,6 +912,7 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
   }
 
   Widget _formView() {
+    final colorScheme = Theme.of(context).colorScheme;
     return Form(
       key: _formKey,
       child: Column(
@@ -915,16 +924,16 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
               padding: const EdgeInsets.all(12),
               margin: const EdgeInsets.only(bottom: 16),
               decoration: BoxDecoration(
-                color: AppColors.errorContainer,
+                color: colorScheme.errorContainer,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: AppColors.error.withValues(alpha: 0.3),
+                  color: colorScheme.error.withValues(alpha: 0.3),
                 ),
               ),
               child: Text(
                 _errorMessage!,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: AppColors.error,
+                      color: colorScheme.error,
                     ),
               ),
             ),

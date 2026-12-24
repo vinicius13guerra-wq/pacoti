@@ -386,7 +386,6 @@ class _ReportsScreenState extends State<ReportsScreen> {
         value: _selectedCondoId,
         decoration: const InputDecoration(
           labelText: 'Condomínio',
-          border: OutlineInputBorder(),
         ),
         items: [
           const DropdownMenuItem<String?>(
@@ -407,6 +406,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
   /// P1: filtro por período (o relatório mostra no máximo as
   /// 500 encomendas mais recentes do período).
   Widget _buildPeriodFilter() {
+    final scheme = Theme.of(context).colorScheme;
     const periods = <(int?, String)>[
       (7, 'Últimos 7 dias'),
       (30, 'Últimos 30 dias'),
@@ -421,7 +421,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
           Text(
             'PERÍODO',
             style: Theme.of(context).textTheme.titleSmall
-                ?.copyWith(color: AppColors.marrom70),
+                ?.copyWith(color: scheme.onSurfaceVariant),
           ),
           const SizedBox(height: 8),
           Wrap(
@@ -433,13 +433,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   label: Text(label),
                   selected: _periodDays == days,
                   onSelected: (_) => _onPeriodChanged(days),
-                  selectedColor: AppColors.azul,
-                  backgroundColor: AppColors.cardLight,
-                  side: const BorderSide(color: AppColors.marrom20),
+                  side: BorderSide(color: scheme.outline),
                   labelStyle: TextStyle(
                     color: _periodDays == days
                         ? Colors.white
-                        : AppColors.marrom,
+                        : scheme.onSurface,
                   ),
                 ),
             ],
@@ -512,7 +510,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
         children: [
-          Icon(icon, color: AppColors.azul, size: 20),
+          Icon(
+            icon,
+            color: scheme.brightness == Brightness.dark
+                ? AppColors.azulOnDark
+                : AppColors.azul,
+            size: 20,
+          ),
           const SizedBox(width: 8),
           Text(
             title,
@@ -541,11 +545,19 @@ class _ReportsScreenState extends State<ReportsScreen> {
           for (var i = 0; i < list.length; i++) ...[
             ListTile(
               leading: CircleAvatar(
-                backgroundColor: AppColors.azulContainer,
-                foregroundColor: AppColors.azul,
+                backgroundColor: scheme.brightness == Brightness.dark
+                    ? scheme.primaryContainer
+                    : AppColors.azulContainer,
+                foregroundColor: scheme.brightness == Brightness.dark
+                    ? scheme.onPrimaryContainer
+                    : AppColors.azul,
                 child: Text(
                   '${i + 1}',
-                  style: Theme.of(context).textTheme.labelLarge,
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        color: scheme.brightness == Brightness.dark
+                            ? scheme.onPrimaryContainer
+                            : AppColors.azul,
+                      ),
                 ),
               ),
               title: Text(list[i].key),
@@ -583,7 +595,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
             ListTile(
               leading: Icon(
                 Icons.shield_rounded,
-                color: AppColors.pending,
+                color: scheme.brightness == Brightness.dark
+                    ? AppColors.darkPending
+                    : AppColors.pending,
               ),
               title: Text(_actionLabel((_audit[i]['acao'] as String?) ?? '')),
               subtitle: Text(
@@ -666,7 +680,13 @@ class _CountCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icon, color: AppColors.azul, size: 22),
+              Icon(
+                icon,
+                color: scheme.brightness == Brightness.dark
+                    ? AppColors.azulOnDark
+                    : AppColors.azul,
+                size: 22,
+              ),
               const SizedBox(height: 8),
               Text(
                 '$value',

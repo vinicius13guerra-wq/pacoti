@@ -282,7 +282,11 @@ class _MainScreenState extends State<MainScreen> {
         decoration: BoxDecoration(
           boxShadow: [
             BoxShadow(
-              color: AppColors.marrom.withValues(alpha: isDark ? 0.35 : 0.06),
+              // Sombra escura nos dois temas: marrom suave no claro,
+              // preto no escuro (sombra marrom sobre fundo escuro
+              // some e a barra perde a separação do conteúdo).
+              color: (isDark ? Colors.black : AppColors.marrom)
+                  .withValues(alpha: isDark ? 0.35 : 0.06),
               blurRadius: 16,
               offset: const Offset(0, -4),
             ),
@@ -321,7 +325,9 @@ class _MainScreenState extends State<MainScreen> {
       // meio, que não funciona dentro de lista rolável e empurrava a
       // versão para fora da área visível.
       drawer: Drawer(
-        backgroundColor: AppColors.cardLight,
+        // Fundo vem do tema (cardTheme.color): branco no claro, #2C2015
+        // no escuro. NUNCA branco fixo — era o bug do tema escuro.
+        backgroundColor: Theme.of(context).cardTheme.color ?? Theme.of(context).colorScheme.surface,
         child: Column(
           children: [
             Expanded(
@@ -329,16 +335,22 @@ class _MainScreenState extends State<MainScreen> {
                 padding: EdgeInsets.zero,
                 children: [
                   DrawerHeader(
-                    decoration: const BoxDecoration(
-                      color: AppColors.cardLight,
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).cardTheme.color ?? Theme.of(context).colorScheme.surface,
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         // Logo colorida sobre fundo claro (manual, p. 3).
+                        // No escuro o header é #2C2015 e o wordmark
+                        // azul-marinho da logo colorida some — usa a
+                        // mono clara (#ECE5D8/branco), legível sobre
+                        // o marrom escuro. Ambas já estão no pubspec.
                         SvgPicture.asset(
-                          'assets/images/logo.svg',
+                          isDark
+                              ? 'assets/images/logo_mono_claro.svg'
+                              : 'assets/images/logo.svg',
                           height: 44,
                         ),
                         const SizedBox(height: 12),
@@ -347,7 +359,11 @@ class _MainScreenState extends State<MainScreen> {
                           style: Theme.of(context)
                               .textTheme
                               .bodySmall
-                              ?.copyWith(color: AppColors.marrom70),
+                              ?.copyWith(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                              ),
                         ),
                       ],
                     ),
@@ -356,9 +372,10 @@ class _MainScreenState extends State<MainScreen> {
                   // que o drawer abre).
                   if (_condoName != null && _condoName!.isNotEmpty)
                     ListTile(
-                      leading: const Icon(
+                      leading: Icon(
                         Icons.apartment_rounded,
-                        color: AppColors.marrom70,
+                        color:
+                            Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                       title: Text(
                         _condoName!,
@@ -372,9 +389,10 @@ class _MainScreenState extends State<MainScreen> {
                   // Área do master: só o admin_master vê.
                   if (_isMaster)
                     ListTile(
-                      leading: const Icon(
+                      leading: Icon(
                         Icons.admin_panel_settings_rounded,
-                        color: AppColors.marrom70,
+                        color:
+                            Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                       title: const Text('Área do master'),
                       onTap: () {
@@ -385,9 +403,10 @@ class _MainScreenState extends State<MainScreen> {
                   // Meu condomínio: só o admin do condomínio vê.
                   if (_isCondoAdmin)
                     ListTile(
-                      leading: const Icon(
+                      leading: Icon(
                         Icons.apartment_rounded,
-                        color: AppColors.marrom70,
+                        color:
+                            Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                       title: const Text('Meu condomínio'),
                       onTap: () {
@@ -399,9 +418,10 @@ class _MainScreenState extends State<MainScreen> {
                   // veem (mesmo padrão de resolução de papel acima).
                   if (_isMaster || _isCondoAdmin)
                     ListTile(
-                      leading: const Icon(
+                      leading: Icon(
                         Icons.bar_chart_rounded,
-                        color: AppColors.marrom70,
+                        color:
+                            Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                       title: const Text('Relatórios'),
                       onTap: () {
@@ -411,13 +431,19 @@ class _MainScreenState extends State<MainScreen> {
                     ),
                   ListTile(
                     selected: _currentIndex == 4,
-                    selectedColor: AppColors.azul,
-                    selectedTileColor: AppColors.azulContainer,
+                    // Azul claro no escuro (#6FA8F0): o azul #2879E4
+                    // sobre #2C2015/#1E3A5C fica apagado.
+                    selectedColor:
+                        isDark ? AppColors.azulOnDark : AppColors.azul,
+                    // primaryContainer do tema: #DFEBFB no claro
+                    // (igual ao anterior), #1E3A5C no escuro.
+                    selectedTileColor:
+                        Theme.of(context).colorScheme.primaryContainer,
                     leading: Icon(
                       Icons.tune_rounded,
                       color: _currentIndex == 4
-                          ? AppColors.azul
-                          : AppColors.marrom70,
+                          ? (isDark ? AppColors.azulOnDark : AppColors.azul)
+                          : Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                     title: const Text('Ajustes'),
                     onTap: () {
@@ -426,9 +452,9 @@ class _MainScreenState extends State<MainScreen> {
                     },
                   ),
                   ListTile(
-                    leading: const Icon(
+                    leading: Icon(
                       Icons.person_rounded,
-                      color: AppColors.marrom70,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                     title: const Text('Perfil'),
                     onTap: () {
@@ -441,13 +467,15 @@ class _MainScreenState extends State<MainScreen> {
             ),
             const Divider(height: 1),
             ListTile(
-              leading: const Icon(
+              leading: Icon(
                 Icons.logout_rounded,
-                color: AppColors.error,
+                color: Theme.of(context).colorScheme.error,
               ),
               title: Text(
                 'Sair da conta',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.error),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
               ),
               onTap: () {
                 Navigator.of(context).pop();
@@ -461,7 +489,8 @@ class _MainScreenState extends State<MainScreen> {
                 title: Text(
                   'Versão ${snapshot.data ?? '...'}',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: AppColors.marrom70,
+                        color:
+                            Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                 ),
               ),
@@ -485,7 +514,13 @@ class _MainScreenState extends State<MainScreen> {
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+            // error/onError do tema: #A32829/branco no claro (igual
+            // ao anterior), #F28B82/#211710 no escuro — branco sobre
+            // #F28B82 não teria contraste.
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+              foregroundColor: Theme.of(context).colorScheme.onError,
+            ),
             child: const Text('Sair'),
           ),
         ],

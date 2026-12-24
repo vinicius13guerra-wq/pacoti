@@ -22,6 +22,13 @@ bool _isSupabaseAccountId(String id) {
   ).hasMatch(id);
 }
 
+/// Azul de texto/ícone: #2879E4 no claro, #6FA8F0 no escuro — o azul
+/// claro não tem contraste suficiente sobre fundo escuro.
+Color _azulTexto(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark
+        ? AppColors.azulOnDark
+        : AppColors.azul;
+
 /// Área de administração (rota /admin, protegida por login):
 /// - admin_master: vê todos os condomínios com os códigos de convite,
 ///   cria condomínio novo e, por condomínio, promove um usuário a
@@ -250,7 +257,7 @@ class _AdminScreenState extends State<AdminScreen> {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.key_rounded, color: AppColors.azul),
+                  Icon(Icons.key_rounded, color: _azulTexto(context)),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -614,18 +621,15 @@ class _AdminScreenState extends State<AdminScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  // Cabeçalho da seção (Figma tela 11).
+                  // Rótulo da seção (Figma tela 11). O título da tela
+                  // ('Área do master' / 'Meu condomínio') fica só no AppBar.
                   Text(
                     'ADMINISTRAÇÃO',
-                    style: Theme.of(context).textTheme.titleSmall
-                        ?.copyWith(color: AppColors.marrom70),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    role == UserRole.adminMaster
-                        ? 'Área do master'
-                        : 'Meu condomínio',
-                    style: Theme.of(context).textTheme.titleLarge,
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onSurfaceVariant,
+                        ),
                   ),
                   if (role == UserRole.adminMaster) ...[
                     const SizedBox(height: 4),
@@ -660,14 +664,8 @@ class _AdminScreenState extends State<AdminScreen> {
                           label: Text('Síndicos'),
                         ),
                       ],
-                      style: SegmentedButton.styleFrom(
-                        backgroundColor: AppColors.cardLight,
-                        foregroundColor: AppColors.marrom,
-                        selectedBackgroundColor: AppColors.azul,
-                        selectedForegroundColor: Colors.white,
-                        side:
-                            const BorderSide(color: AppColors.marrom20),
-                      ),
+                      // Sem style: o segmentedButtonTheme do tema já
+                      // resolve selecionado/não selecionado nos dois temas.
                       selected: {_section},
                       onSelectionChanged: (selection) =>
                           _switchSection(selection.first),
@@ -752,9 +750,9 @@ class _AdminScreenState extends State<AdminScreen> {
       for (final condo in _condos) ...[
         Card(
           child: ListTile(
-            leading: const Icon(
+            leading: Icon(
               Icons.apartment_rounded,
-              color: AppColors.azul,
+              color: _azulTexto(context),
             ),
             title: Text((condo['nome'] as String?) ?? 'Sem nome'),
             subtitle: Text(
@@ -781,10 +779,10 @@ class _AdminScreenState extends State<AdminScreen> {
                   },
                 ),
                 IconButton(
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.delete_outline_rounded,
                     size: 20,
-                    color: AppColors.error,
+                    color: Theme.of(context).colorScheme.error,
                   ),
                   tooltip: 'Excluir condomínio',
                   onPressed: () => _showDeleteCondominiumDialog(condo),
@@ -882,9 +880,9 @@ class _AdminScreenState extends State<AdminScreen> {
     return [
       Card(
         child: ListTile(
-          leading: const Icon(
+          leading: Icon(
             Icons.apartment_rounded,
-            color: AppColors.azul,
+            color: _azulTexto(context),
           ),
           title: Text(_ownCondoName ?? 'Seu condomínio'),
           subtitle: Text('Código de convite: ${_ownCondoCode ?? '-'}'),
@@ -1104,7 +1102,9 @@ class _AdminScreenState extends State<AdminScreen> {
           onPressed: () => _showDeleteUserDialog(user),
           icon: const Icon(Icons.delete_outline_rounded, size: 18),
           label: const Text('Excluir'),
-          style: TextButton.styleFrom(foregroundColor: AppColors.error),
+          style: TextButton.styleFrom(
+            foregroundColor: Theme.of(context).colorScheme.error,
+          ),
         ),
       );
     }
@@ -1281,16 +1281,19 @@ class _RegisterUserDialogState extends State<_RegisterUserDialog> {
               padding: const EdgeInsets.all(12),
               margin: const EdgeInsets.only(bottom: 16),
               decoration: BoxDecoration(
-                color: AppColors.errorContainer,
+                color: Theme.of(context).colorScheme.errorContainer,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: AppColors.error.withValues(alpha: 0.3),
+                  color: Theme.of(context)
+                      .colorScheme
+                      .error
+                      .withValues(alpha: 0.3),
                 ),
               ),
               child: Text(
                 _errorMessage!,
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppColors.error,
+                      color: Theme.of(context).colorScheme.error,
                     ),
               ),
             ),
@@ -1412,8 +1415,9 @@ class _RegisterUserDialogState extends State<_RegisterUserDialog> {
           const SizedBox(height: 8),
           Text(
             'O usuário entra com o código gerado + esta senha. Avise os dois a ele.',
-            style: Theme.of(context).textTheme.bodySmall
-                ?.copyWith(color: AppColors.marrom70),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
           ),
         ],
       ),
@@ -1487,16 +1491,19 @@ class _ResetPasswordDialogState extends State<_ResetPasswordDialog> {
                 padding: const EdgeInsets.all(12),
                 margin: const EdgeInsets.only(bottom: 16),
                 decoration: BoxDecoration(
-                  color: AppColors.errorContainer,
+                  color: Theme.of(context).colorScheme.errorContainer,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: AppColors.error.withValues(alpha: 0.3),
+                    color: Theme.of(context)
+                        .colorScheme
+                        .error
+                        .withValues(alpha: 0.3),
                   ),
                 ),
                 child: Text(
                   _errorMessage!,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: AppColors.error,
+                        color: Theme.of(context).colorScheme.error,
                       ),
                 ),
               ),
@@ -1551,8 +1558,9 @@ class _ResetPasswordDialogState extends State<_ResetPasswordDialog> {
             const SizedBox(height: 8),
             Text(
               'Avise a senha ao usuário e peça para ele trocar no Perfil depois.',
-              style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: AppColors.marrom70),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
             ),
           ],
         ),
@@ -1698,7 +1706,10 @@ class _DeleteCondominiumDialogState extends State<_DeleteCondominiumDialog> {
             const SizedBox(height: 12),
             Text(
               _errorMessage!,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.error),
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(color: Theme.of(context).colorScheme.error),
             ),
           ],
           const SizedBox(height: 16),
@@ -1809,7 +1820,10 @@ class _DeleteUserDialogState extends State<_DeleteUserDialog> {
             const SizedBox(height: 12),
             Text(
               _errorMessage!,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.error),
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(color: Theme.of(context).colorScheme.error),
             ),
           ],
           const SizedBox(height: 16),

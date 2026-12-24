@@ -123,20 +123,30 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final colorScheme = Theme.of(context).colorScheme;
+    final isDark = colorScheme.brightness == Brightness.dark;
+    // Azul de texto/link: #2879E4 no claro, #6FA8F0 no escuro
+    // (o azul claro tem contraste insuficiente sobre fundo escuro).
+    final linkColor = isDark ? AppColors.azulOnDark : AppColors.azul;
+    // Cor de card do tema (cardTheme.color: branco no claro,
+    // #2C2015 no escuro). NÃO usar Theme.of(context).cardColor aqui:
+    // ele cai para colorScheme.surface (papelão / #211710).
+    final cardColor =
+        Theme.of(context).cardTheme.color ?? colorScheme.surface;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.background,
-        foregroundColor: AppColors.marrom,
         leading: IconButton(
           icon: const Icon(Icons.menu_rounded),
           onPressed: widget.onOpenDrawer,
           tooltip: 'Menu',
         ),
-        // Logo colorida sobre fundo claro.
+        // Logo colorida no claro; no escuro a mono clara (a colorida
+        // some sobre o fundo escuro — mesmo motivo do hero de login).
         title: SvgPicture.asset(
-          'assets/images/logo.svg',
+          isDark
+              ? 'assets/images/logo_mono_claro.svg'
+              : 'assets/images/logo.svg',
           height: 28,
           placeholderBuilder: (_) => const Text(
             'Pacoti',
@@ -188,7 +198,9 @@ class _HomeScreenState extends State<HomeScreen> {
                             icon: Icons.inventory_2_rounded,
                             label: 'Pendentes',
                             value: _pendingCount,
-                            color: AppColors.pending,
+                            color: isDark
+                                ? AppColors.darkPending
+                                : AppColors.pending,
                             onTap: () => widget.onNavigateToTab?.call(2),
                           ),
                         ),
@@ -198,7 +210,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             icon: Icons.verified_rounded,
                             label: 'Entregues',
                             value: _deliveredCount,
-                            color: AppColors.marrom70,
+                            color: colorScheme.onSurfaceVariant,
                             onTap: () => widget.onNavigateToTab?.call(2),
                           ),
                         ),
@@ -208,7 +220,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             icon: Icons.groups_rounded,
                             label: 'Moradores',
                             value: _residentsCount,
-                            color: AppColors.azul,
+                            color: linkColor,
                             onTap: () => widget.onNavigateToTab?.call(3),
                           ),
                         ),
@@ -219,9 +231,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     // Quick actions
                     Text(
                       'Ações Rápidas',
-                      style: textTheme.titleMedium?.copyWith(
-                        color: AppColors.marrom,
-                      ),
+                      style: textTheme.titleMedium,
                     ),
                     const SizedBox(height: 12),
                     Row(
@@ -231,7 +241,9 @@ class _HomeScreenState extends State<HomeScreen> {
                             icon: Icons.visibility_rounded,
                             label: 'Pendentes',
                             subtitle: 'Aguardando retirada',
-                            color: AppColors.pending,
+                            color: isDark
+                                ? AppColors.darkPending
+                                : AppColors.pending,
                             onTap: () => widget.onNavigateToTab?.call(2),
                           ),
                         ),
@@ -241,7 +253,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             icon: Icons.notifications_active_rounded,
                             label: 'Notificar',
                             subtitle: 'Avisar morador',
-                            color: AppColors.azul,
+                            color: linkColor,
                             onTap: () => widget.onNavigateToTab?.call(2),
                           ),
                         ),
@@ -255,14 +267,12 @@ class _HomeScreenState extends State<HomeScreen> {
                       children: [
                         Text(
                           'Encomendas Recentes',
-                          style: textTheme.titleMedium?.copyWith(
-                            color: AppColors.marrom,
-                          ),
+                          style: textTheme.titleMedium,
                         ),
                         TextButton.icon(
                           onPressed: () => widget.onNavigateToTab?.call(2),
                           style: TextButton.styleFrom(
-                            foregroundColor: AppColors.azul,
+                            foregroundColor: linkColor,
                           ),
                           icon:
                               const Icon(Icons.arrow_forward_rounded, size: 16),
@@ -276,39 +286,36 @@ class _HomeScreenState extends State<HomeScreen> {
                         width: double.infinity,
                         padding: const EdgeInsets.all(28),
                         decoration: BoxDecoration(
-                          color: AppColors.cardLight,
+                          color: cardColor,
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
-                            color: AppColors.marrom20,
+                            color: colorScheme.outline,
                           ),
                         ),
                         child: Column(
                           children: [
                             Container(
                               padding: const EdgeInsets.all(16),
-                              decoration: const BoxDecoration(
-                                color: AppColors.marrom10,
+                              decoration: BoxDecoration(
+                                color: colorScheme.onSurface
+                                    .withValues(alpha: 0.08),
                                 shape: BoxShape.circle,
                               ),
-                              child: const Icon(
+                              child: Icon(
                                 Icons.inbox_rounded,
                                 size: 40,
-                                color: AppColors.marrom,
+                                color: colorScheme.onSurface,
                               ),
                             ),
                             const SizedBox(height: 14),
                             Text(
                               'Nenhuma encomenda registrada',
-                              style: textTheme.titleSmall?.copyWith(
-                                color: AppColors.marrom,
-                              ),
+                              style: textTheme.titleSmall,
                             ),
                             const SizedBox(height: 4),
                             Text(
                               'Toque em Novo Protocolo para começar',
-                              style: textTheme.bodySmall?.copyWith(
-                                color: AppColors.marrom70,
-                              ),
+                              style: textTheme.bodySmall,
                             ),
                           ],
                         ),
@@ -485,9 +492,12 @@ class _StatCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final colorScheme = Theme.of(context).colorScheme;
+    final cardColor =
+        Theme.of(context).cardTheme.color ?? colorScheme.surface;
 
     return Material(
-      color: AppColors.cardLight,
+      color: cardColor,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         onTap: onTap,
@@ -497,7 +507,7 @@ class _StatCard extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: AppColors.marrom20,
+              color: colorScheme.outline,
             ),
           ),
           child: Column(
@@ -518,9 +528,7 @@ class _StatCard extends StatelessWidget {
                 builder: (context, animatedValue, _) {
                   return Text(
                     animatedValue.toString(),
-                    style: textTheme.titleLarge?.copyWith(
-                      color: AppColors.marrom,
-                    ),
+                    style: textTheme.titleLarge,
                   );
                 },
               ),
@@ -529,9 +537,7 @@ class _StatCard extends StatelessWidget {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: textTheme.bodySmall?.copyWith(
-                  color: AppColors.marrom70,
-                ),
+                style: textTheme.bodySmall,
               ),
             ],
           ),
@@ -559,9 +565,12 @@ class _QuickActionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final colorScheme = Theme.of(context).colorScheme;
+    final cardColor =
+        Theme.of(context).cardTheme.color ?? colorScheme.surface;
 
     return Material(
-      color: AppColors.cardLight,
+      color: cardColor,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         onTap: onTap,
@@ -571,7 +580,7 @@ class _QuickActionCard extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: AppColors.marrom20,
+              color: colorScheme.outline,
             ),
           ),
           child: Row(
@@ -593,18 +602,14 @@ class _QuickActionCard extends StatelessWidget {
                       label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: textTheme.titleSmall?.copyWith(
-                        color: AppColors.marrom,
-                      ),
+                      style: textTheme.titleSmall,
                     ),
                     const SizedBox(height: 2),
                     Text(
                       subtitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: textTheme.bodySmall?.copyWith(
-                        color: AppColors.marrom70,
-                      ),
+                      style: textTheme.bodySmall,
                     ),
                   ],
                 ),

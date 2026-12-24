@@ -29,9 +29,9 @@ class ResidentCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Card(
-      color: AppColors.cardLight,
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
@@ -42,8 +42,8 @@ class ResidentCard extends StatelessWidget {
               Container(
                 width: 54,
                 height: 54,
-                decoration: const BoxDecoration(
-                  color: AppColors.marrom10,
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.outlineVariant,
                   shape: BoxShape.circle,
                 ),
                 child: Center(
@@ -52,7 +52,7 @@ class ResidentCard extends StatelessWidget {
                         ? resident.name[0].toUpperCase()
                         : '?',
                     style: textTheme.titleLarge?.copyWith(
-                      color: AppColors.marrom,
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
                 ),
@@ -65,14 +65,17 @@ class ResidentCard extends StatelessWidget {
                     Text(
                       resident.fullName,
                       style: textTheme.titleMedium?.copyWith(
-                        color: AppColors.marrom,
+                        color: Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
                     const SizedBox(height: 4),
                     Row(
                       children: [
-                        const Icon(Icons.apartment_outlined,
-                            size: 14, color: AppColors.marrom70),
+                        Icon(Icons.apartment_outlined,
+                            size: 14,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant),
                         const SizedBox(width: 4),
                         Expanded(
                           child: Text(
@@ -80,7 +83,9 @@ class ResidentCard extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: textTheme.bodyMedium?.copyWith(
-                              color: AppColors.marrom70,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
                             ),
                           ),
                         ),
@@ -89,8 +94,11 @@ class ResidentCard extends StatelessWidget {
                     const SizedBox(height: 4),
                     Row(
                       children: [
-                        const Icon(Icons.chat_outlined,
-                            size: 14, color: AppColors.marrom70),
+                        Icon(Icons.chat_outlined,
+                            size: 14,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant),
                         const SizedBox(width: 4),
                         Expanded(
                           child: Text(
@@ -98,7 +106,9 @@ class ResidentCard extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: textTheme.bodySmall?.copyWith(
-                              color: AppColors.marrom70,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
                             ),
                           ),
                         ),
@@ -110,14 +120,19 @@ class ResidentCard extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 10, vertical: 5),
                         decoration: BoxDecoration(
-                          color: AppColors.pendingContainer,
+                          color: isDark
+                              ? AppColors.darkPendingContainer
+                              : AppColors.pendingContainer,
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(Icons.inventory_2_rounded,
-                                size: 14, color: AppColors.pending),
+                            Icon(Icons.inventory_2_rounded,
+                                size: 14,
+                                color: isDark
+                                    ? AppColors.darkPending
+                                    : AppColors.pending),
                             const SizedBox(width: 4),
                             Flexible(
                               child: Text(
@@ -127,7 +142,9 @@ class ResidentCard extends StatelessWidget {
                                 maxLines: 2,
                                 softWrap: true,
                                 style: textTheme.labelMedium?.copyWith(
-                                  color: AppColors.pending,
+                                  color: isDark
+                                      ? AppColors.darkPending
+                                      : AppColors.pending,
                                 ),
                               ),
                             ),
@@ -147,7 +164,8 @@ class ResidentCard extends StatelessWidget {
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(minWidth: 32),
                   iconSize: 22,
-                  iconColor: AppColors.marrom70,
+                  iconColor:
+                      Theme.of(context).colorScheme.onSurfaceVariant,
                   onSelected: (value) {
                     if (value == 'edit' && onEdit != null) onEdit!();
                     if (value == 'delete' && onDelete != null) onDelete!();
@@ -191,15 +209,20 @@ class ResidentCard extends StatelessWidget {
                         ),
                       ),
                     if (onDelete != null)
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: 'delete',
                         child: Row(
                           children: [
                             Icon(Icons.delete_outline,
-                                size: 20, color: AppColors.error),
-                            SizedBox(width: 12),
+                                size: 20,
+                                color:
+                                    Theme.of(context).colorScheme.error),
+                            const SizedBox(width: 12),
                             Text('Excluir',
-                                style: TextStyle(color: AppColors.error)),
+                                style: TextStyle(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .error)),
                           ],
                         ),
                       ),

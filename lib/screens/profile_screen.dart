@@ -13,6 +13,10 @@ class ProfileScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final isDark = colorScheme.brightness == Brightness.dark;
+    // Azul de texto/ícone: #2879E4 no claro, #6FA8F0 no escuro.
+    final linkColor = isDark ? AppColors.azulOnDark : AppColors.azul;
     return Scaffold(
       appBar: AppBar(title: const Text('Meu Perfil')),
       body: FutureBuilder<UserProfile?>(
@@ -33,7 +37,7 @@ class ProfileScreen extends StatelessWidget {
                     Icon(
                       Icons.person_off_outlined,
                       size: 64,
-                      color: AppColors.marrom70,
+                      color: colorScheme.onSurfaceVariant,
                     ),
                     const SizedBox(height: 16),
                     Text(
@@ -41,7 +45,7 @@ class ProfileScreen extends StatelessWidget {
                       style: Theme.of(context)
                           .textTheme
                           .bodyLarge
-                          ?.copyWith(color: AppColors.marrom70),
+                          ?.copyWith(color: colorScheme.onSurfaceVariant),
                     ),
                   ],
                 ),
@@ -63,9 +67,9 @@ class ProfileScreen extends StatelessWidget {
                   height: 120,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: AppColors.azulContainer,
+                    color: colorScheme.primaryContainer,
                     border: Border.all(
-                      color: AppColors.azul.withValues(alpha: 0.3),
+                      color: linkColor.withValues(alpha: 0.3),
                       width: 4,
                     ),
                   ),
@@ -77,18 +81,18 @@ class ProfileScreen extends StatelessWidget {
                             placeholder: (context, url) => Icon(
                               Icons.person,
                               size: 60,
-                              color: AppColors.azul,
+                              color: linkColor,
                             ),
                             errorWidget: (context, url, error) => Icon(
                               Icons.person,
                               size: 60,
-                              color: AppColors.azul,
+                              color: linkColor,
                             ),
                           )
                         : Icon(
                             Icons.person,
                             size: 60,
-                            color: AppColors.azul,
+                            color: linkColor,
                           ),
                   ),
                 ),
@@ -167,16 +171,24 @@ class _ProfileDetailTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final isDark = colorScheme.brightness == Brightness.dark;
+    final linkColor = isDark ? AppColors.azulOnDark : AppColors.azul;
+    // Cor de card do tema (cardTheme.color: branco no claro,
+    // #2C2015 no escuro). NÃO usar Theme.of(context).cardColor aqui:
+    // ele cai para colorScheme.surface (papelão / #211710).
+    final cardColor =
+        Theme.of(context).cardTheme.color ?? colorScheme.surface;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.cardLight,
+        color: cardColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.marrom20),
+        border: Border.all(color: colorScheme.outline),
       ),
       child: Row(
         children: [
-          Icon(icon, size: 20, color: AppColors.azul),
+          Icon(icon, size: 20, color: linkColor),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -251,6 +263,7 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     return AlertDialog(
       title: const Text('Alterar senha'),
       scrollable: true,
@@ -265,16 +278,16 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
                 padding: const EdgeInsets.all(12),
                 margin: const EdgeInsets.only(bottom: 16),
                 decoration: BoxDecoration(
-                  color: AppColors.errorContainer,
+                  color: colorScheme.errorContainer,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: AppColors.error.withValues(alpha: 0.3),
+                    color: colorScheme.error.withValues(alpha: 0.3),
                   ),
                 ),
                 child: Text(
                   _errorMessage!,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: AppColors.error,
+                        color: colorScheme.error,
                       ),
                 ),
               ),

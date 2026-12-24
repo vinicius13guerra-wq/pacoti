@@ -105,13 +105,16 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
   @override
   Widget build(BuildContext context) {
     final dateFormat = DateFormat('dd/MM/yyyy');
+    final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final azulText = isDark ? AppColors.azulOnDark : AppColors.azul;
 
     return Container(
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.7,
       ),
       decoration: BoxDecoration(
-        color: AppColors.cardLight,
+        color: Theme.of(context).cardTheme.color ?? Theme.of(context).colorScheme.surface,
         borderRadius: const BorderRadius.vertical(
           top: Radius.circular(16),
         ),
@@ -131,7 +134,7 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: AppColors.marrom20,
+                color: colorScheme.outline,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -147,7 +150,7 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
               TextButton.icon(
                 onPressed: _clear,
                 style: TextButton.styleFrom(
-                  foregroundColor: AppColors.azul,
+                  foregroundColor: azulText,
                 ),
                 icon: const Icon(Icons.clear_all, size: 18),
                 label: const Text('Limpar'),
@@ -157,10 +160,10 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
           const SizedBox(height: 16),
           TextField(
             controller: _residentNameController,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'Nome do Morador',
               prefixIcon: Icon(Icons.person_search_outlined,
-                  color: AppColors.marrom70),
+                  color: colorScheme.onSurfaceVariant),
             ),
           ),
           const SizedBox(height: 12),
@@ -170,10 +173,10 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
                 child: TextField(
                   controller: _blockController,
                   textCapitalization: TextCapitalization.characters,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: 'Bloco',
                     prefixIcon: Icon(Icons.apartment_outlined,
-                        color: AppColors.marrom70),
+                        color: colorScheme.onSurfaceVariant),
                   ),
                 ),
               ),
@@ -181,10 +184,10 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
               Expanded(
                 child: TextField(
                   controller: _apartmentController,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: 'Apto',
                     prefixIcon: Icon(Icons.door_front_door_outlined,
-                        color: AppColors.marrom70),
+                        color: colorScheme.onSurfaceVariant),
                   ),
                 ),
               ),
@@ -193,10 +196,10 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
           const SizedBox(height: 12),
           TextField(
             controller: _deliveryTypeController,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'Tipo de Entrega',
               prefixIcon: Icon(Icons.local_shipping_outlined,
-                  color: AppColors.marrom70),
+                  color: colorScheme.onSurfaceVariant),
             ),
           ),
           const SizedBox(height: 12),
@@ -207,10 +210,10 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
                   onTap: () => _selectDate(context, true),
                   borderRadius: BorderRadius.circular(12),
                   child: InputDecorator(
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: 'Data Início',
                       prefixIcon: Icon(Icons.calendar_today_outlined,
-                          color: AppColors.marrom70),
+                          color: colorScheme.onSurfaceVariant),
                     ),
                     child: Text(
                       _dateFrom != null
@@ -226,10 +229,10 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
                   onTap: () => _selectDate(context, false),
                   borderRadius: BorderRadius.circular(12),
                   child: InputDecorator(
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: 'Data Fim',
                       prefixIcon: Icon(Icons.calendar_today_outlined,
-                          color: AppColors.marrom70),
+                          color: colorScheme.onSurfaceVariant),
                     ),
                     child: Text(
                       _dateTo != null

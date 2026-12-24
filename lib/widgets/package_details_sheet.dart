@@ -81,16 +81,17 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
     }
   }
 
-  Color statusColor() {
+  Color statusColor(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     switch (pkg.status) {
       case 'recebido':
-        return AppColors.pending;
+        return isDark ? AppColors.darkPending : AppColors.pending;
       case 'entregue':
-        return AppColors.marrom70;
+        return Theme.of(context).colorScheme.onSurfaceVariant;
       case 'cancelado':
-        return AppColors.error;
+        return Theme.of(context).colorScheme.error;
       default:
-        return AppColors.marrom70;
+        return Theme.of(context).colorScheme.onSurfaceVariant;
     }
   }
 
@@ -107,7 +108,7 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
       builder: (context, scrollController) {
         return Container(
           decoration: BoxDecoration(
-            color: AppColors.cardLight,
+            color: Theme.of(context).cardTheme.color ?? Theme.of(context).colorScheme.surface,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
           ),
           child: Column(
@@ -119,7 +120,7 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: AppColors.marrom20,
+                    color: Theme.of(context).colorScheme.outline,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -151,7 +152,8 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
-                        color: statusColor().withValues(alpha: 0.12),
+                        color: statusColor(context)
+                            .withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
@@ -159,7 +161,7 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                         style: Theme.of(context)
                             .textTheme
                             .labelMedium
-                            ?.copyWith(color: statusColor()),
+                            ?.copyWith(color: statusColor(context)),
                       ),
                     ),
                     IconButton(
@@ -198,7 +200,10 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                       const SizedBox(height: 4),
                       _HighlightBox(
                         icon: Icons.local_shipping_outlined,
-                        color: AppColors.azul,
+                        color: Theme.of(context).brightness ==
+                                Brightness.dark
+                            ? AppColors.azulOnDark
+                            : AppColors.azul,
                         text: 'Destinatário no rótulo: ${pkg.destinatario}',
                       ),
                     ],
@@ -278,7 +283,7 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                       if (pkg.contestadaEm != null)
                         _HighlightBox(
                           icon: Icons.report_problem_outlined,
-                          color: AppColors.error,
+                          color: Theme.of(context).colorScheme.error,
                           text: 'Contestada em ${_fmt(pkg.contestadaEm)}'
                               '${(pkg.contestacaoMotivo ?? '').isNotEmpty ? ' — ${pkg.contestacaoMotivo}' : ''}',
                         ),
@@ -327,7 +332,10 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                         const SizedBox(height: 16),
                         _HighlightBox(
                           icon: Icons.hourglass_bottom_rounded,
-                          color: AppColors.pending,
+                          color: Theme.of(context).brightness ==
+                                  Brightness.dark
+                              ? AppColors.darkPending
+                              : AppColors.pending,
                           text:
                               'Aguardando confirmação do morador (janela de 24h). '
                               'Avise no WhatsApp se o morador disser que não recebeu.',
@@ -339,9 +347,13 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                               child: OutlinedButton.icon(
                                 onPressed: () => _confirmarRecebimento(context),
                                 style: OutlinedButton.styleFrom(
-                                  foregroundColor: AppColors.marrom,
-                                  side: const BorderSide(
-                                      color: AppColors.marrom),
+                                  foregroundColor: Theme.of(context)
+                                      .colorScheme
+                                      .onSurface,
+                                  side: BorderSide(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurface),
                                 ),
                                 icon: const Icon(
                                     Icons.check_circle_outline_rounded),
@@ -353,9 +365,13 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                               child: OutlinedButton.icon(
                                 onPressed: () => _contestar(context),
                                 style: OutlinedButton.styleFrom(
-                                  foregroundColor: AppColors.error,
-                                  side:
-                                      const BorderSide(color: AppColors.error),
+                                  foregroundColor: Theme.of(context)
+                                      .colorScheme
+                                      .error,
+                                  side: BorderSide(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .error),
                                 ),
                                 icon: const Icon(Icons.report_problem_outlined),
                                 label: const Text('Contestar'),
@@ -368,7 +384,10 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                       const SizedBox(height: 16),
                       _HighlightBox(
                         icon: Icons.info_outline,
-                        color: AppColors.pending,
+                        color: Theme.of(context).brightness ==
+                                Brightness.dark
+                            ? AppColors.darkPending
+                            : AppColors.pending,
                         text:
                             'Encomenda ainda na portaria. Para registrar a entrega, use o botão "Entregar" no card.',
                       ),
@@ -383,9 +402,13 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                         child: OutlinedButton.icon(
                           onPressed: _shareReceipt,
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: AppColors.marrom,
-                            side:
-                                const BorderSide(color: AppColors.marrom),
+                            foregroundColor: Theme.of(context)
+                                .colorScheme
+                                .onSurface,
+                            side: BorderSide(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurface),
                             minimumSize: const Size(double.infinity, 48),
                           ),
                           icon: const Icon(Icons.picture_as_pdf_outlined),
@@ -460,7 +483,6 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
           maxLines: 3,
           decoration: const InputDecoration(
             labelText: 'Motivo (ex.: não recebi, nome errado...)',
-            border: OutlineInputBorder(),
           ),
         ),
         actions: [
@@ -505,7 +527,8 @@ class _SectionTitle extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
         children: [
-          Icon(icon, size: 18, color: AppColors.marrom),
+          Icon(icon,
+              size: 18, color: Theme.of(context).colorScheme.onSurface),
           const SizedBox(width: 6),
           Text(
             title.toUpperCase(),
@@ -534,7 +557,9 @@ class _InfoRow extends StatelessWidget {
             child: Text(
               label,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.marrom70,
+                    color: Theme.of(context)
+                        .colorScheme
+                        .onSurfaceVariant,
                   ),
             ),
           ),
@@ -604,14 +629,17 @@ class _ProofThumb extends StatelessWidget {
       child: Container(
         height: 90,
         decoration: BoxDecoration(
-          color: AppColors.marrom10,
+          color: Theme.of(context).colorScheme.outlineVariant,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: AppColors.marrom20),
+          border: Border.all(
+              color: Theme.of(context).colorScheme.outline),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 28, color: AppColors.marrom),
+            Icon(icon,
+                size: 28,
+                color: Theme.of(context).colorScheme.onSurface),
             const SizedBox(height: 4),
             Text(label, style: Theme.of(context).textTheme.bodySmall),
           ],
@@ -644,14 +672,15 @@ class _LgpdBox extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppColors.marrom10,
+        color: Theme.of(context).colorScheme.outlineVariant,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.privacy_tip_outlined,
-              size: 16, color: AppColors.marrom),
+          Icon(Icons.privacy_tip_outlined,
+              size: 16,
+              color: Theme.of(context).colorScheme.onSurface),
           const SizedBox(width: 8),
           Expanded(
             child: Text(

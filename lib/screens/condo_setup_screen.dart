@@ -96,23 +96,34 @@ class _CondoSetupScreenState extends State<CondoSetupScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colorScheme = Theme.of(context).colorScheme;
+    final isDark = colorScheme.brightness == Brightness.dark;
+    // Azul de texto/ícone: #2879E4 no claro, #6FA8F0 no escuro.
+    final linkColor = isDark ? AppColors.azulOnDark : AppColors.azul;
+    // Cor de card do tema (cardTheme.color: branco no claro,
+    // #2C2015 no escuro). NÃO usar Theme.of(context).cardColor aqui:
+    // ele cai para colorScheme.surface (papelão / #211710).
+    final cardColor =
+        Theme.of(context).cardTheme.color ?? colorScheme.surface;
 
+    // O fundo manual (isDark ? marrom : papelao) foi removido: o tema
+    // já define o scaffoldBackgroundColor dos dois modos. O `isDark`
+    // anterior só trocava o fundo e deixava texto marrom70 e
+    // superfícies cardLight por cima — era isso que apagava o texto
+    // no escuro.
     return Scaffold(
-      body: Container(
-        color: isDark ? AppColors.marrom : AppColors.papelao,
-        child: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SizedBox(height: 32),
-                const Icon(
-                  Icons.apartment_rounded,
-                  size: 64,
-                  color: AppColors.azul,
-                ),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SizedBox(height: 32),
+              Icon(
+                Icons.apartment_rounded,
+                size: 64,
+                color: linkColor,
+              ),
                 const SizedBox(height: 16),
                 Text(
                   'Seu condomínio',
@@ -128,7 +139,7 @@ class _CondoSetupScreenState extends State<CondoSetupScreen> {
                           'Entre com o código de convite do seu condomínio.',
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: AppColors.marrom70,
+                        color: colorScheme.onSurfaceVariant,
                       ),
                 ),
                 const SizedBox(height: 32),
@@ -150,11 +161,11 @@ class _CondoSetupScreenState extends State<CondoSetupScreen> {
                       ),
                     ],
                     style: SegmentedButton.styleFrom(
-                      backgroundColor: AppColors.cardLight,
-                      foregroundColor: AppColors.marrom,
+                      backgroundColor: cardColor,
+                      foregroundColor: colorScheme.onSurface,
                       selectedBackgroundColor: AppColors.azul,
                       selectedForegroundColor: Colors.white,
-                      side: const BorderSide(color: AppColors.marrom20),
+                      side: BorderSide(color: colorScheme.outline),
                     ),
                     selected: {_isCreateMode},
                     onSelectionChanged: (selection) {
@@ -183,9 +194,7 @@ class _CondoSetupScreenState extends State<CondoSetupScreen> {
                   Text(
                     'Você receberá um código de convite de 6 letras e números '
                     'para passar aos outros porteiros do condomínio.',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: AppColors.marrom70,
-                        ),
+                    style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ] else ...[
                   TextField(
@@ -207,9 +216,7 @@ class _CondoSetupScreenState extends State<CondoSetupScreen> {
                   const SizedBox(height: 8),
                   Text(
                     'Peça o código ao síndico ou a outro porteiro do condomínio.',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: AppColors.marrom70,
-                        ),
+                    style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ],
 
@@ -218,22 +225,22 @@ class _CondoSetupScreenState extends State<CondoSetupScreen> {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: AppColors.errorContainer,
+                      color: colorScheme.errorContainer,
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: AppColors.error.withValues(alpha: 0.3),
+                        color: colorScheme.error.withValues(alpha: 0.3),
                       ),
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.error_outline,
-                            color: AppColors.error, size: 20),
+                        Icon(Icons.error_outline,
+                            color: colorScheme.error, size: 20),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             _errorMessage!,
                             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                  color: AppColors.error,
+                                  color: colorScheme.error,
                                 ),
                           ),
                         ),
@@ -270,7 +277,6 @@ class _CondoSetupScreenState extends State<CondoSetupScreen> {
             ),
           ),
         ),
-      ),
     );
   }
 }
