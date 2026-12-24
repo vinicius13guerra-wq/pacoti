@@ -72,6 +72,13 @@ class AuthService {
     try {
       final email = syntheticEmail(condoId, codigo);
       await _auth.signInWithPassword(email: email, password: password);
+      // S1: conta desativada (excluída) não entra — desloga e avisa,
+      // sem recriar o perfil.
+      final uid = _auth.currentUser?.id;
+      if (uid != null && await SupabaseService().isUserBlocked(uid)) {
+        await _auth.signOut();
+        throw const BlockedAccountException();
+      }
     } on AuthException catch (e) {
       if (e.message.contains('Invalid login credentials')) {
         throw Exception('Código ou senha incorretos');

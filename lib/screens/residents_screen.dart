@@ -4,8 +4,10 @@ import 'package:flutter/services.dart';
 import '../config/app_theme.dart';
 import '../models/resident.dart';
 import '../models/delivery_proof.dart';
+import '../services/role_service.dart';
 import '../services/supabase_service.dart';
 import '../services/delivery_service.dart';
+import '../widgets/load_error_state.dart';
 import '../widgets/resident_card.dart';
 import '../widgets/resident_register_popup.dart';
 
@@ -23,6 +25,15 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
   List<Resident> _residents = [];
   bool _isLoading = true;
   String _searchQuery = '';
+
+  /// R5: a lista falhou ao carregar (sem rede, por ex.) — mostra
+  /// erro com retry em vez de lista vazia.
+  bool _loadError = false;
+
+  /// S2: só o admin edita/exclui moradores (a 010 restringe UPDATE
+  /// e DELETE de moradores a admin; o porteiro continua podendo
+  /// cadastrar, definir PIN e gerenciar autorizados).
+  bool get _isAdmin => RoleService().isAdmin;
 
   /// Encomendas aguardando retirada por morador (morador_id -> qtd).
   Map<String, int> _pendingByResident = {};
@@ -45,31 +56,37 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
   }
 
   Future<void> _loadResidents() async {
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _loadError = false;
+    });
     try {
       final supabase = SupabaseService();
+      // P1: o selo "N pendentes" por morador vinha de um getPackages()
+      // que baixava o condomínio inteiro; agora é uma RPC de contagem
+      // (009), com fallback para o caminho antigo sem o SQL.
       final results = await Future.wait([
         supabase.getResidents(
           searchQuery: _searchQuery.isEmpty ? null : _searchQuery,
         ),
-        supabase.getPackages(),
+        supabase.getPackageCountsByResident(),
       ]);
       final residents = results[0] as List<Resident>;
-      final packages = results[1] as List;
-      final pendingByResident = <String, int>{};
-      for (final pkg in packages) {
-        if (pkg.status == 'recebido' && pkg.residentId != null) {
-          pendingByResident[pkg.residentId!] =
-              (pendingByResident[pkg.residentId!] ?? 0) + 1;
-        }
-      }
+      final counts =
+          results[1] as Map<String, ({int total, int pendentes})>;
+      final pendingByResident = <String, int>{
+        for (final entry in counts.entries) entry.key: entry.value.pendentes,
+      };
       setState(() {
         _residents = residents;
         _pendingByResident = pendingByResident;
         _isLoading = false;
       });
     } catch (e) {
-      setState(() => _isLoading = false);
+      setState(() {
+        _isLoading = false;
+        _loadError = true;
+      });
     }
   }
 
@@ -200,6 +217,57 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
   }
 
   Future<void> _deleteResident(Resident resident) async {
+    // S2: só o admin exclui moradores (o botão já não aparece para
+    // o porteiro, mas a trava vale também aqui).
+    if (!_isAdmin) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Só o síndico ou o master pode excluir moradores.'),
+        ),
+      );
+      return;
+    }
+
+    // R3: checa ANTES — moradores com encomendas não podem ser
+    // excluídos (as FKs de protocolos/notificacoes não têm
+    // ON DELETE) e o erro do banco não explicava isso.
+    int total;
+    try {
+      total = await SupabaseService().countPackagesByResident(resident.id);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Não foi possível verificar as encomendas do morador. '
+            'Verifique a conexão e tente novamente.',
+          ),
+        ),
+      );
+      return;
+    }
+    if (!mounted) return;
+    if (total > 0) {
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Não é possível excluir'),
+          content: Text(
+            'Este morador tem $total encomenda${total == 1 ? '' : 's'} '
+            'registrada${total == 1 ? '' : 's'} — exclua ou arquive as '
+            'encomendas primeiro.',
+          ),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Entendi'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -286,7 +354,14 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
           Expanded(
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
-                : _residents.isEmpty
+                : _loadError
+                    ? LoadErrorState(
+                        message:
+                            'Não foi possível carregar os moradores. '
+                            'Verifique a conexão e tente novamente.',
+                        onRetry: _loadResidents,
+                      )
+                    : _residents.isEmpty
                     ? Center(
                         child: Padding(
                           padding: const EdgeInsets.all(32),
@@ -326,8 +401,14 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
                             resident: resident,
                             pendingCount:
                                 _pendingByResident[resident.id] ?? 0,
-                            onEdit: () => _editResident(resident),
-                            onDelete: () => _deleteResident(resident),
+                            // S2: editar/excluir moradores é só para
+                            // admin (o menu some para o porteiro).
+                            onEdit: _isAdmin
+                                ? () => _editResident(resident)
+                                : null,
+                            onDelete: _isAdmin
+                                ? () => _deleteResident(resident)
+                                : null,
                             onSetPin: () => _setResidentPin(resident),
                             onAuthorized: () => _manageAuthorized(resident),
                           );

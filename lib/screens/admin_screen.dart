@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../config/app_theme.dart';
 import '../models/user_role.dart';
 import '../services/admin_service.dart';
+import '../services/audit_service.dart';
 import '../services/auth_service.dart';
 import '../services/role_service.dart';
 import '../services/supabase_service.dart';
@@ -62,6 +63,9 @@ class _AdminScreenState extends State<AdminScreen> {
   List<Map<String, dynamic>> _sectionUsers = [];
   bool _loadingSectionUsers = false;
 
+  /// U1: pedidos de redefinição de senha pendentes.
+  List<Map<String, dynamic>> _passwordRequests = [];
+
   final _nameController = TextEditingController();
 
   @override
@@ -99,6 +103,9 @@ class _AdminScreenState extends State<AdminScreen> {
           _users = await AdminService().getProfilesByCondominium(condoId);
         }
       }
+      // U1: pedidos de redefinição de senha pendentes (o RLS já
+      // restringe: o síndico vê só o condomínio dele).
+      await _loadPasswordRequests();
     } catch (_) {
       _errorMessage = 'Não foi possível carregar os dados.';
     } finally {
@@ -120,6 +127,177 @@ class _AdminScreenState extends State<AdminScreen> {
     } finally {
       if (mounted) setState(() => _loadingSectionUsers = false);
     }
+  }
+
+  /// U1: carrega os pedidos de redefinição de senha pendentes
+  /// (sem o SQL 011, a lista vem vazia).
+  Future<void> _loadPasswordRequests() async {
+    final requests = await SupabaseService().listPasswordRequests();
+    if (!mounted) return;
+    setState(() => _passwordRequests = requests);
+  }
+
+  /// U1: aprova um pedido — abre o diálogo de reset para definir a
+  /// senha temporária e só então marca o pedido como aprovado.
+  Future<void> _approvePasswordRequest(Map<String, dynamic> req) async {
+    final done = await _showResetPasswordDialog({
+      'id': req['user_id'],
+      'nome': req['nome'],
+      'sobrenome': '',
+      'codigo': req['codigo'],
+      'condominio_id': req['condominio_id'],
+    });
+    if (!done) return;
+    try {
+      await SupabaseService().resolvePasswordRequest(
+        requestId: req['id'] as String,
+        approved: true,
+      );
+      // R6: a decisão entra na auditoria (o reset em si já é logado
+      // em _showResetPasswordDialog como 'redefinir_senha').
+      await AuditService.logAction(
+        acao: 'aprovar_solicitacao_senha',
+        entidade: 'usuario',
+        entidadeId: req['user_id'] as String,
+        condominioId: req['condominio_id'] as String?,
+        detalhes: {'nome': req['nome']},
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Não foi possível aprovar o pedido. Tente novamente.'),
+        ),
+      );
+      return;
+    }
+    await _loadPasswordRequests();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Pedido aprovado e senha temporária definida. Avise o usuário.',
+        ),
+        duration: Duration(seconds: 5),
+      ),
+    );
+  }
+
+  /// U1: recusa um pedido de redefinição de senha.
+  Future<void> _rejectPasswordRequest(Map<String, dynamic> req) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Recusar pedido'),
+        content: Text(
+          'Recusar o pedido de redefinição de senha de '
+          '${(req['nome'] as String?) ?? 'usuário'}?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Recusar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await SupabaseService().resolvePasswordRequest(
+        requestId: req['id'] as String,
+        approved: false,
+      );
+      await AuditService.logAction(
+        acao: 'recusar_solicitacao_senha',
+        entidade: 'usuario',
+        entidadeId: req['user_id'] as String,
+        condominioId: req['condominio_id'] as String?,
+        detalhes: {'nome': req['nome']},
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Não foi possível recusar o pedido. Tente novamente.'),
+        ),
+      );
+      return;
+    }
+    await _loadPasswordRequests();
+  }
+
+  String _requestCondoName(Map<String, dynamic> req) {
+    final condoId = req['condominio_id'] as String?;
+    if (condoId == null) return '';
+    if (RoleService().isMaster) return _condoNames[condoId] ?? '';
+    return _ownCondoName ?? '';
+  }
+
+  /// U1: seção de pedidos de redefinição de senha pendentes. Sem
+  /// pedidos, não aparece nada.
+  List<Widget> _passwordRequestsSection() {
+    if (_passwordRequests.isEmpty) return [];
+    return [
+      Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.key_rounded, color: AppColors.primary),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Pedidos de redefinição de senha (${_passwordRequests.length})',
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Um porteiro esqueceu a senha. Aprove para definir uma '
+                'senha temporária para ele.',
+              ),
+              const SizedBox(height: 12),
+              for (final req in _passwordRequests) ...[
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text((req['nome'] as String?) ?? 'Usuário'),
+                  subtitle: Text([
+                    if (req['codigo'] != null) 'Código ${req['codigo']}',
+                    _requestCondoName(req),
+                  ].where((s) => s.isNotEmpty).join(' • ')),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      TextButton(
+                        onPressed: () => _rejectPasswordRequest(req),
+                        child: const Text('Recusar'),
+                      ),
+                      const SizedBox(width: 4),
+                      FilledButton(
+                        onPressed: () => _approvePasswordRequest(req),
+                        child: const Text('Aprovar'),
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1),
+              ],
+            ],
+          ),
+        ),
+      ),
+      const SizedBox(height: 16),
+    ];
   }
 
   void _switchSection(AdminSection section) {
@@ -174,6 +352,14 @@ class _AdminScreenState extends State<AdminScreen> {
     }
     try {
       final condo = await SupabaseService().createCondominium(name);
+      // R6: criação de condomínio entra na auditoria.
+      await AuditService.logAction(
+        acao: 'criar_condominio',
+        entidade: 'condominio',
+        entidadeId: condo['id'] as String?,
+        condominioId: condo['id'] as String?,
+        detalhes: {'nome': name},
+      );
       _nameController.clear();
       await _load();
       if (!mounted) return;
@@ -193,9 +379,26 @@ class _AdminScreenState extends State<AdminScreen> {
     }
   }
 
-  Future<void> _setRole(String userId, UserRole role) async {
+  Future<void> _setRole(Map<String, dynamic> user, UserRole role) async {
+    final userId = user['id'] as String;
+    final oldRole = UserRole.fromString(user['papel'] as String?);
     try {
       await AdminService().setUserRole(userId, role.value);
+      // R6: mudança de papel entra na auditoria.
+      final name =
+          '${(user['nome'] as String? ?? '').trim()} ${(user['sobrenome'] as String? ?? '').trim()}'
+              .trim();
+      await AuditService.logAction(
+        acao: 'alterar_papel',
+        entidade: 'usuario',
+        entidadeId: userId,
+        condominioId: user['condominio_id'] as String?,
+        detalhes: {
+          'nome': name,
+          'papel_anterior': oldRole.value,
+          'papel_novo': role.value,
+        },
+      );
       if (_selectedCondoId != null) {
         await _selectCondo(_selectedCondoId!);
       } else if (RoleService().isMaster &&
@@ -357,13 +560,15 @@ class _AdminScreenState extends State<AdminScreen> {
     );
   }
 
-  Future<void> _showResetPasswordDialog(Map<String, dynamic> user) async {
+  /// Abre o diálogo de redefinição de senha. Devolve true quando a
+  /// senha temporária foi definida (aí quem chamou avisa o usuário).
+  Future<bool> _showResetPasswordDialog(Map<String, dynamic> user) async {
     // Defesa extra: nunca abrir o diálogo de reset para conta antiga
     // (o botão já não aparece, mas o diálogo pode ganhar outro
     // chamador no futuro).
     if (!_isSupabaseAccountId(user['id'] as String)) {
       await _showLegacyAccountDialog(user);
-      return;
+      return false;
     }
     final name =
         '${(user['nome'] as String? ?? '').trim()} ${(user['sobrenome'] as String? ?? '').trim()}'
@@ -377,16 +582,18 @@ class _AdminScreenState extends State<AdminScreen> {
             : name,
       ),
     );
-    if (done == true && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Senha temporária definida. Avise o usuário e peça para trocar a senha no Perfil.',
-          ),
-          duration: Duration(seconds: 5),
-        ),
+    if (done == true) {
+      // R6: redefinição de senha entra na auditoria.
+      await AuditService.logAction(
+        acao: 'redefinir_senha',
+        entidade: 'usuario',
+        entidadeId: user['id'] as String,
+        condominioId: user['condominio_id'] as String?,
+        detalhes: {'nome': name},
       );
+      return true;
     }
+    return false;
   }
 
   @override
@@ -407,6 +614,9 @@ class _AdminScreenState extends State<AdminScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
+                  // U1: pedidos de redefinição de senha pendentes
+                  // (só aparece quando há pedidos).
+                  ..._passwordRequestsSection(),
                   if (role == UserRole.adminMaster) ...[
                     SegmentedButton<AdminSection>(
                       segments: const [
@@ -789,7 +999,20 @@ class _AdminScreenState extends State<AdminScreen> {
           IconButton(
             icon: const Icon(Icons.key_rounded),
             tooltip: 'Redefinir senha',
-            onPressed: () => _showResetPasswordDialog(user),
+            onPressed: () async {
+              if (await _showResetPasswordDialog(user) &&
+                  context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      'Senha temporária definida. Avise o usuário e peça '
+                      'para trocar a senha no Perfil.',
+                    ),
+                    duration: Duration(seconds: 5),
+                  ),
+                );
+              }
+            },
           ),
         );
       } else {
@@ -810,14 +1033,14 @@ class _AdminScreenState extends State<AdminScreen> {
         // Síndicos filtram por papel; Moradores é outra tabela).
         actions.add(
           TextButton(
-            onPressed: () => _setRole(userId, UserRole.porteiro),
+            onPressed: () => _setRole(user, UserRole.porteiro),
             child: const Text('Remover admin'),
           ),
         );
       } else {
         actions.add(
           TextButton(
-            onPressed: () => _setRole(userId, UserRole.adminCondominio),
+            onPressed: () => _setRole(user, UserRole.adminCondominio),
             child: const Text('Tornar admin'),
           ),
         );

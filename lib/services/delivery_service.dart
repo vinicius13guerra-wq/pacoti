@@ -173,8 +173,8 @@ class DeliveryService {
   /// Registra a entrega com todos os dados de validação.
   ///
   /// [metodo] deve ser um dos: 'pin', 'codigo_retirada', 'assinatura',
-  /// 'pin_assinatura', 'codigo_assinatura', 'codigo_foto_assinatura',
-  /// 'excepcional'.
+  /// 'foto', 'pin_assinatura', 'codigo_assinatura',
+  /// 'codigo_foto_assinatura', 'excepcional'.
   Future<Package> confirmDelivery({
     required Package pkg,
     required String metodo,
@@ -210,6 +210,14 @@ class DeliveryService {
     if (metodo == 'excepcional' &&
         (observacao == null || observacao.trim().isEmpty)) {
       throw ArgumentError('Descreva a justificativa da retirada excepcional.');
+    }
+    // R4 (defesa em profundidade): o método promete a prova — se
+    // ela não veio, não registra a entrega como validada.
+    if (metodo.contains('assinatura') && assinaturaBytes == null) {
+      throw ArgumentError('Peça a assinatura de quem está retirando.');
+    }
+    if (metodo == 'foto' && fotoBytes == null) {
+      throw ArgumentError('Tire a foto da entrega.');
     }
     if ((retiranteTipo == 'autorizado' || retiranteTipo == 'outro') &&
         (retiranteNome == null || retiranteNome.trim().isEmpty)) {

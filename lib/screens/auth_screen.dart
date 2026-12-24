@@ -109,6 +109,17 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
+  /// U1: "Esqueci a senha" — o porteiro pede a redefinição e o
+  /// síndico aprova na área do admin (sem e-mail/SMS).
+  Future<void> _showForgotPasswordDialog() async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => _ForgotPasswordDialog(
+        initialCondoCode: _condoCodeController.text.trim(),
+      ),
+    );
+  }
+
   Future<void> _showSignUpDialog() async {
     final created = await showDialog<bool>(
       context: context,
@@ -288,6 +299,14 @@ class _AuthScreenState extends State<AuthScreen> {
                           ),
                   ),
                   const SizedBox(height: 16),
+
+                  // U1: esqueceu a senha — pede ao síndico, que aprova
+                  // na área do admin e define uma senha temporária.
+                  TextButton(
+                    onPressed: _isLoading ? null : _showForgotPasswordDialog,
+                    child: const Text('Esqueci a senha'),
+                  ),
+                  const SizedBox(height: 8),
 
                   // Criar conta (botão separado)
                   Text(
@@ -752,6 +771,201 @@ class _SignUpDialogState extends State<_SignUpDialog> {
             'Peça o código ao síndico ou ao administrador do condomínio.',
             style: Theme.of(context).textTheme.bodySmall
                 ?.copyWith(color: Colors.grey.shade600),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Pop-up "Esqueci a senha" (U1, migration 011): o porteiro informa
+/// o código do condomínio e o seu código pessoal; o pedido vai para
+/// o síndico/master, que aprova na área do admin e define uma senha
+/// temporária. Sem e-mail/SMS (os e-mails são sintéticos).
+class _ForgotPasswordDialog extends StatefulWidget {
+  final String initialCondoCode;
+
+  const _ForgotPasswordDialog({required this.initialCondoCode});
+
+  @override
+  State<_ForgotPasswordDialog> createState() => _ForgotPasswordDialogState();
+}
+
+class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _condoCodeController;
+  final _personalCodeController = TextEditingController();
+
+  bool _isLoading = false;
+  bool _sent = false;
+  String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _condoCodeController =
+        TextEditingController(text: widget.initialCondoCode);
+  }
+
+  @override
+  void dispose() {
+    _condoCodeController.dispose();
+    _personalCodeController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    final codigo = int.tryParse(_personalCodeController.text.trim());
+    if (codigo == null) {
+      setState(() => _errorMessage = 'Seu código é só números');
+      return;
+    }
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+    try {
+      await SupabaseService().solicitarRedefinicaoSenha(
+        condoCode: _condoCodeController.text.trim(),
+        codigo: codigo,
+      );
+      if (!mounted) return;
+      setState(() {
+        _sent = true;
+        _isLoading = false;
+      });
+    } on Exception catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = e.toString().replaceAll('Exception: ', '');
+        _isLoading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Esqueci a senha'),
+      scrollable: true,
+      content: _sent ? _successView() : _formView(),
+      actions: _sent
+          ? [
+              FilledButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Entendi'),
+              ),
+            ]
+          : [
+              TextButton(
+                onPressed:
+                    _isLoading ? null : () => Navigator.of(context).pop(),
+                child: const Text('Cancelar'),
+              ),
+              FilledButton(
+                onPressed: _isLoading ? null : _submit,
+                child: _isLoading
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Text('Enviar pedido'),
+              ),
+            ],
+    );
+  }
+
+  Widget _successView() {
+    return const Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Pedido enviado ao síndico!',
+          style: TextStyle(fontWeight: FontWeight.w600),
+        ),
+        SizedBox(height: 8),
+        Text(
+          'Quando ele aprovar, você recebe uma senha temporária. '
+          'Depois de entrar, troque a senha no Perfil.',
+        ),
+      ],
+    );
+  }
+
+  Widget _formView() {
+    return Form(
+      key: _formKey,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_errorMessage != null)
+            Container(
+              padding: const EdgeInsets.all(12),
+              margin: const EdgeInsets.only(bottom: 16),
+              decoration: BoxDecoration(
+                color: AppColors.accentRed.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: AppColors.accentRed.withValues(alpha: 0.3),
+                ),
+              ),
+              child: Text(
+                _errorMessage!,
+                style: const TextStyle(
+                  color: AppColors.accentRed,
+                  fontSize: 13,
+                ),
+              ),
+            ),
+          const Text(
+            'Informe os seus códigos. O síndico do condomínio vai '
+            'receber o pedido e definir uma senha temporária para você.',
+          ),
+          const SizedBox(height: 16),
+          TextFormField(
+            controller: _condoCodeController,
+            textCapitalization: TextCapitalization.characters,
+            textInputAction: TextInputAction.next,
+            inputFormatters: [
+              FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9]')),
+              LengthLimitingTextInputFormatter(6),
+            ],
+            decoration: const InputDecoration(
+              labelText: 'Código do condomínio *',
+              prefixIcon: Icon(Icons.key_outlined),
+            ),
+            validator: (value) {
+              if (value == null || value.trim().isEmpty) {
+                return 'Informe o código do condomínio';
+              }
+              return null;
+            },
+          ),
+          const SizedBox(height: 16),
+          TextFormField(
+            controller: _personalCodeController,
+            keyboardType: TextInputType.number,
+            textInputAction: TextInputAction.done,
+            onFieldSubmitted: (_) => _submit(),
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            decoration: const InputDecoration(
+              labelText: 'Seu código *',
+              hintText: 'Ex: 12',
+              prefixIcon: Icon(Icons.badge_outlined),
+            ),
+            validator: (value) {
+              if (value == null || value.trim().isEmpty) {
+                return 'Informe o seu código';
+              }
+              return null;
+            },
           ),
         ],
       ),

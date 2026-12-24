@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../services/supabase_service.dart';
 import '../models/package.dart';
 import '../models/user_profile.dart';
+import '../widgets/load_error_state.dart';
 import '../widgets/package_card.dart';
 import '../config/app_theme.dart';
 
@@ -30,6 +31,10 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isLoading = true;
   String? _firstName;
 
+  /// R5: os dados falharam ao carregar (sem rede, por ex.) — mostra
+  /// erro com retry em vez de uma Home vazia.
+  bool _loadError = false;
+
   @override
   void initState() {
     super.initState();
@@ -54,36 +59,63 @@ class _HomeScreenState extends State<HomeScreen> {
 
     try {
       final supabase = SupabaseService();
-      final results = await Future.wait([
-        supabase.getPackages(),
-        supabase.getResidents(),
-        supabase.getCurrentUserProfile(),
-      ]);
-
-      final allPackages = results[0] as List<Package>;
-      final residents = results[1] as List;
-      final profile = results[2] as UserProfile?;
+      // P1: contagens pela RPC (009) + só as 5 recentes — antes o
+      // app baixava o condomínio inteiro (encomendas + moradores)
+      // só para contar. Sem o SQL 009, cai para o caminho antigo.
+      Map<String, int> summary;
+      try {
+        summary = await supabase.getPackageSummary();
+      } catch (_) {
+        summary = {};
+      }
+      final List<Package> recent;
+      final UserProfile? profile;
+      if (summary.isNotEmpty) {
+        final results = await Future.wait([
+          supabase.getPackages(limit: 5),
+          supabase.getCurrentUserProfile(),
+        ]);
+        recent = results[0] as List<Package>;
+        profile = results[1] as UserProfile?;
+      } else {
+        final results = await Future.wait([
+          supabase.getPackages(),
+          supabase.getResidents(),
+          supabase.getCurrentUserProfile(),
+        ]);
+        final allPackages = results[0] as List<Package>;
+        final residents = results[1] as List;
+        profile = results[2] as UserProfile?;
+        recent = allPackages.take(5).toList();
+        summary = {
+          'pendentes':
+              allPackages.where((p) => p.status == 'recebido').length,
+          'entregues':
+              allPackages.where((p) => p.status == 'entregue').length,
+          'moradores': residents.length,
+        };
+      }
       // Só o primeiro nome; sem nome no perfil, saudação genérica.
       final nome = profile?.nome.trim() ?? '';
       final greetingName =
           nome.isEmpty ? null : nome.split(RegExp(r'\s+')).first;
 
-      final pending = allPackages.where((p) => p.status == 'recebido').toList();
-      final delivered =
-          allPackages.where((p) => p.status == 'entregue').toList();
-
       if (!mounted) return;
       setState(() {
-        _pendingCount = pending.length;
-        _deliveredCount = delivered.length;
-        _residentsCount = residents.length;
-        _recentPackages = allPackages.take(5).toList();
+        _pendingCount = summary['pendentes'] ?? 0;
+        _deliveredCount = summary['entregues'] ?? 0;
+        _residentsCount = summary['moradores'] ?? 0;
+        _recentPackages = recent;
         _firstName = greetingName;
         _isLoading = false;
+        _loadError = false;
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _isLoading = false);
+      setState(() {
+        _isLoading = false;
+        _loadError = true;
+      });
     }
   }
 
@@ -127,7 +159,22 @@ class _HomeScreenState extends State<HomeScreen> {
         onRefresh: _loadData,
         child: _isLoading
             ? const Center(child: CircularProgressIndicator())
-            : SingleChildScrollView(
+            : _loadError
+                ? ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    children: [
+                      SizedBox(
+                        height: MediaQuery.of(context).size.height * 0.7,
+                        child: LoadErrorState(
+                          message:
+                              'Não foi possível carregar os dados. '
+                              'Verifique a conexão e tente novamente.',
+                          onRetry: _loadData,
+                        ),
+                      ),
+                    ],
+                  )
+                : SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                 child: Column(

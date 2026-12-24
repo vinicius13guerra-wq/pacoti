@@ -311,9 +311,21 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                   child: const Text('Cancelar'),
                 ),
                 FilledButton(
-                  onPressed: () {
+                  onPressed: () async {
                     Navigator.of(ctx).pop();
-                    _createPackages(items);
+                    // R2: o caminho "registrar mesmo assim" esperava
+                    // sem await e sem try/catch — um erro no meio do
+                    // lote sumia em silêncio.
+                    setState(() => _isLoading = true);
+                    try {
+                      await _createPackages(items);
+                    } catch (e) {
+                      if (!mounted) return;
+                      setState(() {
+                        _errorMessage = 'Erro ao registrar: $e';
+                        _isLoading = false;
+                      });
+                    }
                   },
                   child: const Text('Registrar mesmo assim'),
                 ),
@@ -334,8 +346,9 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
     }
   }
 
-  /// Cria um pacote no banco para cada item do lote, todos para o
-  /// mesmo morador e destinatário, cada um com o seu tipo de entrega.
+  /// Cria o lote de pacotes no banco numa só chamada (R2 — atômico:
+  /// ou o lote inteiro entra, ou nada), todos para o mesmo morador
+  /// e destinatário, cada um com o seu tipo de entrega.
   Future<void> _createPackages(List<_PackageInput> items) async {
     final supabase = SupabaseService();
     final destinatario = _destinatarioController.text.trim().isNotEmpty
@@ -345,23 +358,24 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
     // registrado_por / registrado_por_nome, criadas no Supabase em
     // 21/12/2026). O id do usuário (Supabase Auth) é string, por isso text.
     final registrar = supabase.currentUser;
-    for (final item in items) {
-      await supabase.createPackage({
-        'morador_id': _selectedResident!.id,
-        'codigo_encomenda': item.code,
-        'tipo_entrega_id': item.tipoEntregaId,
-        'tipo_entrega_outro': item.tipoEntregaOutro,
-        'foto_url': null,
-        'destinatario': destinatario,
-        'registrado_por': registrar?.id,
-        'registrado_por_nome': registrar?.email,
-        // O código de retirada de 6 dígitos nasce aqui, no registro:
-        // antes ele só era criado na hora de notificar, e a mensagem
-        // padrão do WhatsApp nem o incluía, então o morador nunca o
-        // recebia. Cada encomenda do lote ganha o seu próprio código.
-        'codigo_retirada': DeliveryService.generatePickupCode(),
-      });
-    }
+    await supabase.createPackages([
+      for (final item in items)
+        {
+          'morador_id': _selectedResident!.id,
+          'codigo_encomenda': item.code,
+          'tipo_entrega_id': item.tipoEntregaId,
+          'tipo_entrega_outro': item.tipoEntregaOutro,
+          'foto_url': null,
+          'destinatario': destinatario,
+          'registrado_por': registrar?.id,
+          'registrado_por_nome': registrar?.email,
+          // O código de retirada de 6 dígitos nasce aqui, no registro:
+          // antes ele só era criado na hora de notificar, e a mensagem
+          // padrão do WhatsApp nem o incluía, então o morador nunca o
+          // recebia. Cada encomenda do lote ganha o seu próprio código.
+          'codigo_retirada': DeliveryService.generatePickupCode(),
+        },
+    ]);
     if (!mounted) return;
     final n = items.length;
     final resident = _selectedResident!;

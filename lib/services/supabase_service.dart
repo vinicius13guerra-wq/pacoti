@@ -23,6 +23,19 @@ String _normalize(dynamic value) {
   return s;
 }
 
+/// Exceção de conta desativada (S1, migration 009): o usuário foi
+/// excluído (ou o condomínio dele) e o Auth uid está em
+/// usuarios_bloqueados. O login/splash deve deslogar e mostrar a
+/// mensagem, sem recriar o perfil.
+class BlockedAccountException implements Exception {
+  const BlockedAccountException();
+
+  @override
+  String toString() =>
+      'Esta conta foi desativada. Fale com o síndico ou com o '
+      'administrador do condomínio.';
+}
+
 class SupabaseService {
   static final SupabaseService _instance = SupabaseService._internal();
   factory SupabaseService() => _instance;
@@ -55,11 +68,17 @@ class SupabaseService {
   final Map<String, String> _deliveryTypeNameToId = {};
   final Map<String, String> _deliveryTypeIdToName = {};
 
+  /// P1: tipos de entrega carregados uma vez e reutilizados (eram
+  /// baixados em toda abertura de tela). Invalide com
+  /// [forceRefresh] ou depois de criar um tipo novo.
+  bool _typesLoaded = false;
+
   bool get _isReady => true;
 
   /// Carrega os tipos de entrega do banco e popula o cache
-  Future<void> loadDeliveryTypes() async {
+  Future<void> loadDeliveryTypes({bool forceRefresh = false}) async {
     if (!_isReady) return;
+    if (_typesLoaded && !forceRefresh) return;
     try {
       final response = await Supabase.instance.client
           .from(SupabaseConfig.deliveryTypesTable)
@@ -74,6 +93,7 @@ class SupabaseService {
         _deliveryTypeNameToId[nome] = id;
         _deliveryTypeIdToName[id] = nome;
       }
+      _typesLoaded = true;
     } catch (e) {
       // se falhar, usa os IDs hardcoded como fallback
       _loadDefaultDeliveryTypes();
@@ -119,12 +139,35 @@ class SupabaseService {
           .maybeSingle();
 
       if (response == null) {
+        // S1: conta desativada não ganha perfil novo — o login
+        // morreu na exclusão e não volta por aqui.
+        if (await isUserBlocked(user.id)) {
+          throw const BlockedAccountException();
+        }
         // Auto-create profile for Supabase Auth user
         return await _createProfileForUser(user.id);
       }
       return UserProfile.fromJson(response);
+    } on BlockedAccountException {
+      rethrow;
     } catch (e) {
       return null;
+    }
+  }
+
+  /// Conta desativada (S1, migration 009): o Auth uid está em
+  /// usuarios_bloqueados. Sem a tabela (SQL 009 não rodado ainda)
+  /// devolve false — o bloqueio só passa a valer depois do SQL.
+  Future<bool> isUserBlocked(String userId) async {
+    try {
+      final row = await Supabase.instance.client
+          .from('usuarios_bloqueados')
+          .select('auth_uid')
+          .eq('auth_uid', userId)
+          .maybeSingle();
+      return row != null;
+    } catch (_) {
+      return false;
     }
   }
 
@@ -370,13 +413,35 @@ class SupabaseService {
   }
 
   // --- Residents (Moradores) ---
-  Future<List<Resident>> getResidents({String? searchQuery}) async {
+  /// P1: pré-filtro grosso no servidor (primeira palavra da busca,
+  /// sem acento, em nome/sobrenome/bloco/apartamento/whatsapp) +
+  /// limite de 500 — o refinamento exato (todas as palavras, sem
+  /// acento) continua no cliente, com o mesmo comportamento.
+  Future<List<Resident>> getResidents({
+    String? searchQuery,
+    int limit = 500,
+  }) async {
     final condoId = await ensureCurrentCondominiumId();
     var query = Supabase.instance.client
         .from(SupabaseConfig.residentsTable)
         .select(residentColumns);
     if (condoId != null) query = query.eq('condominio_id', condoId);
-    final response = await query.order('nome');
+    if (searchQuery != null && searchQuery.trim().isNotEmpty) {
+      final firstWord = _normalize(searchQuery)
+          .split(RegExp(r'\s+'))
+          .firstWhere((w) => w.isNotEmpty, orElse: () => '');
+      // Só caracteres seguros no ilike (o PostgREST não aceita
+      // acento nem vírgula dentro do filtro .or).
+      final safe = firstWord.replaceAll(RegExp(r'[^a-z0-9]'), '');
+      if (safe.isNotEmpty) {
+        query = query.or(
+          'nome.ilike.%$safe%,sobrenome.ilike.%$safe%,'
+          'bloco.ilike.%$safe%,apartamento.ilike.%$safe%,'
+          'whatsapp.ilike.%$safe%',
+        );
+      }
+    }
+    final response = await query.order('nome').limit(limit);
 
     List<dynamic> results = response;
     if (searchQuery != null && searchQuery.isNotEmpty) {
@@ -453,6 +518,13 @@ class SupabaseService {
   }
 
   // --- Packages (Protocolos) ---
+  /// P1: status, aviso, morador, tipo e datas são filtrados no
+  /// servidor (PostgREST) — antes o app baixava o condomínio
+  /// inteiro e filtrava em memória. A busca por texto, o bloco e o
+  /// apartamento continuam no cliente (eles atravessam o join com
+  /// moradores), sobre o conjunto já limitado.
+  /// [notifyFilter]: 'avisadas' (last_notified_at não nulo) ou
+  /// 'nao_avisadas' (nulo). [limit]: teto de linhas (padrão 500).
   Future<List<Package>> getPackages({
     String? residentId,
     String? deliveryTypeId,
@@ -461,6 +533,9 @@ class SupabaseService {
     String? apartment,
     DateTime? dateFrom,
     DateTime? dateTo,
+    String? status,
+    String? notifyFilter,
+    int limit = 500,
   }) async {
     // Join com moradores e tipos_entrega
     final condoId = await ensureCurrentCondominiumId();
@@ -468,47 +543,29 @@ class SupabaseService {
         .from(SupabaseConfig.packagesTable)
         .select(packageSelect);
     if (condoId != null) query = query.eq('condominio_id', condoId);
-    var response = await query.order('data_recebimento', ascending: false);
+    if (residentId != null) query = query.eq('morador_id', residentId);
+    if (deliveryTypeId != null) {
+      query = query.eq('tipo_entrega_id', deliveryTypeId);
+    }
+    if (status != null) query = query.eq('status', status);
+    if (notifyFilter == 'nao_avisadas') {
+      query = query.isFilter('last_notified_at', null);
+    } else if (notifyFilter == 'avisadas') {
+      query = query.not('last_notified_at', 'is', null);
+    }
+    if (dateFrom != null) {
+      final start = DateTime(dateFrom.year, dateFrom.month, dateFrom.day);
+      query = query.gte('data_recebimento', start.toIso8601String());
+    }
+    if (dateTo != null) {
+      final nextDay = DateTime(dateTo.year, dateTo.month, dateTo.day + 1);
+      query = query.lt('data_recebimento', nextDay.toIso8601String());
+    }
+    var response = await query
+        .order('data_recebimento', ascending: false)
+        .limit(limit);
 
     List<dynamic> packages = response;
-
-    if (residentId != null) {
-      packages = packages.where((p) => p['morador_id'] == residentId).toList();
-    }
-
-    if (deliveryTypeId != null) {
-      packages = packages
-          .where((p) => p['tipo_entrega_id'] == deliveryTypeId)
-          .toList();
-    }
-
-    if (dateFrom != null) {
-      packages = packages.where((p) {
-        final dataRecebimento =
-            DateTime.tryParse(p['data_recebimento']?.toString() ?? '') ??
-            DateTime.now();
-        return dataRecebimento.isAfter(
-          dateFrom.subtract(const Duration(days: 1)),
-        );
-      }).toList();
-    }
-
-    if (dateTo != null) {
-      final endOfDay = DateTime(
-        dateTo.year,
-        dateTo.month,
-        dateTo.day,
-        23,
-        59,
-        59,
-      );
-      packages = packages.where((p) {
-        final dataRecebimento =
-            DateTime.tryParse(p['data_recebimento']?.toString() ?? '') ??
-            DateTime.now();
-        return dataRecebimento.isBefore(endOfDay.add(const Duration(days: 1)));
-      }).toList();
-    }
 
     List<Package> result = packages
         .map((json) => Package.fromJson(json))
@@ -563,6 +620,81 @@ class SupabaseService {
     return packages.map((json) => Package.fromJson(json)).toList();
   }
 
+  // --- Contagens (P1, migration 009) ---
+  //
+  // As telas contavam tudo no cliente, baixando o condomínio
+  // inteiro. As RPCs devolvem só os números. Sem o SQL 009 rodado
+  // as RPCs não existem: cada método lança e quem chama usa o
+  // caminho antigo (baixar e contar no cliente).
+
+  /// Resumo do condomínio (Home + Rastreio): matriz status x aviso
+  /// + total de moradores. Chaves: total, pendentes, entregues,
+  /// avisadas, nao_avisadas, pendentes_avisadas,
+  /// pendentes_nao_avisadas, entregues_avisadas,
+  /// entregues_nao_avisadas, moradores.
+  Future<Map<String, int>> getPackageSummary() async {
+    final condoId = await ensureCurrentCondominiumId();
+    if (condoId == null) return {};
+    final raw = await Supabase.instance.client.rpc(
+      'contagem_resumo_condominio',
+      params: {'p_condominio_id': condoId},
+    );
+    final map = raw is Map<String, dynamic>
+        ? raw
+        : raw is Map
+            ? Map<String, dynamic>.from(raw)
+            : <String, dynamic>{};
+    return map.map((key, value) => MapEntry(key, (value as num).toInt()));
+  }
+
+  /// Contagem de encomendas por morador (Moradores + R3): mapa
+  /// morador_id -> (total, pendentes). Sem o SQL 009, cai para o
+  /// caminho antigo (baixar as encomendas e contar no cliente).
+  Future<Map<String, ({int total, int pendentes})>>
+  getPackageCountsByResident() async {
+    final condoId = await ensureCurrentCondominiumId();
+    if (condoId == null) return {};
+    try {
+      final rows = await Supabase.instance.client.rpc(
+        'contagem_por_morador',
+        params: {'p_condominio_id': condoId},
+      );
+      final counts = <String, ({int total, int pendentes})>{};
+      for (final row in rows as List) {
+        final id = row['morador_id']?.toString();
+        if (id == null) continue;
+        counts[id] = (
+          total: (row['total'] as num).toInt(),
+          pendentes: (row['pendentes'] as num).toInt(),
+        );
+      }
+      return counts;
+    } catch (_) {
+      // SQL 009 não rodado: conta no cliente, como antes.
+      final packages = await getPackages();
+      final counts = <String, ({int total, int pendentes})>{};
+      for (final pkg in packages) {
+        final id = pkg.residentId;
+        if (id == null) continue;
+        final current = counts[id] ?? (total: 0, pendentes: 0);
+        counts[id] = (
+          total: current.total + 1,
+          pendentes:
+              current.pendentes + (pkg.status == 'recebido' ? 1 : 0),
+        );
+      }
+      return counts;
+    }
+  }
+
+  /// Total de encomendas de um morador (R3 — pré-checagem antes de
+  /// excluir). Usa a contagem por morador; sem o SQL 009, cai para
+  /// o caminho antigo.
+  Future<int> countPackagesByResident(String residentId) async {
+    final counts = await getPackageCountsByResident();
+    return counts[residentId]?.total ?? 0;
+  }
+
   Future<Package> createPackage(Map<String, dynamic> data) async {
     final now = DateTime.now().toIso8601String();
     data['created_at'] = now;
@@ -581,6 +713,31 @@ class SupabaseService {
     return Package.fromJson(response);
   }
 
+  /// R2: registra um lote de encomendas numa SÓ chamada PostgREST
+  /// (insert em lote — atômico: ou o lote inteiro entra, ou nada).
+  /// Antes o app criava uma por uma e um erro no meio deixava o
+  /// lote pela metade sem avisar. Devolve as encomendas criadas.
+  Future<List<Package>> createPackages(List<Map<String, dynamic>> items) async {
+    final now = DateTime.now().toIso8601String();
+    final condoId = await ensureCurrentCondominiumId();
+    for (final item in items) {
+      item['created_at'] = now;
+      item['updated_at'] = now;
+      item['data_recebimento'] = now;
+      item['status'] = 'recebido';
+      if (condoId != null) item['condominio_id'] = condoId;
+    }
+
+    final response = await Supabase.instance.client
+        .from(SupabaseConfig.packagesTable)
+        .insert(items)
+        .select(packageSelect);
+
+    return (response as List)
+        .map((json) => Package.fromJson(json))
+        .toList();
+  }
+
   Future<Package> updatePackage(String id, Map<String, dynamic> data) async {
     data['updated_at'] = DateTime.now().toIso8601String();
 
@@ -595,14 +752,15 @@ class SupabaseService {
     return Package.fromJson(response);
   }
 
+  /// S2: exclusão de protocolo pela RPC delete_protocolo (007,
+  /// 010) — apaga notificações + confirmações e registra na
+  /// auditoria. O DELETE direto em protocolos virou admin-only na
+  /// 010; o porteiro continua excluindo no Rastreio por aqui.
   Future<void> deletePackage(String id) async {
-    final condoId = await ensureCurrentCondominiumId();
-    var query = Supabase.instance.client
-        .from(SupabaseConfig.packagesTable)
-        .delete()
-        .eq('id', id);
-    if (condoId != null) query = query.eq('condominio_id', condoId);
-    await query;
+    await Supabase.instance.client.rpc(
+      'delete_protocolo',
+      params: {'p_protocolo_id': id},
+    );
   }
 
   Future<Package> markAsDelivered(String id) async {
@@ -653,6 +811,7 @@ class SupabaseService {
       final newId = response['id'] as String;
       _deliveryTypeNameToId[normalizedName] = newId;
       _deliveryTypeIdToName[newId] = normalizedName;
+      _typesLoaded = true;
       return newId;
     } catch (_) {
       // Fallback para 'Outro' se RLS impedir insert em tipos_entrega
@@ -690,6 +849,75 @@ class SupabaseService {
     } catch (_) {
       // If column doesn't exist yet, silently ignore
     }
+  }
+
+  // --- Solicitações de redefinição de senha (U1, migration 011) ---
+  //
+  // Sem e-mail/SMS: o porteiro pede no login e o síndico/master
+  // aprova na área do admin. Sem o SQL 011 rodado, a RPC não
+  // existe e solicitarRedefinicaoSenha lança uma mensagem clara.
+
+  /// Pede a redefinição de senha (login, sem estar logado): resolve
+  /// o condomínio e o usuário pelos códigos. Devolve true quando o
+  /// pedido foi registrado (ou já existia um pendente).
+  Future<bool> solicitarRedefinicaoSenha({
+    required String condoCode,
+    required int codigo,
+  }) async {
+    try {
+      final raw = await Supabase.instance.client.rpc(
+        'solicitar_redefinicao_senha',
+        params: {'p_codigo_condominio': condoCode, 'p_codigo': codigo},
+      );
+      final map = raw is Map<String, dynamic>
+          ? raw
+          : raw is Map
+              ? Map<String, dynamic>.from(raw)
+              : <String, dynamic>{};
+      return map['ok'] == true;
+    } on PostgrestException catch (e) {
+      if (e.message.contains('solicitar_redefinicao_senha')) {
+        throw Exception(
+          'Falta rodar o SQL novo no Supabase (função solicitar_redefinicao_senha).',
+        );
+      }
+      throw Exception(e.message);
+    }
+  }
+
+  /// Pedidos de redefinição pendentes. O RLS (011) já restringe:
+  /// o síndico vê só o condomínio dele, o master vê todos.
+  Future<List<Map<String, dynamic>>> listPasswordRequests() async {
+    try {
+      final response = await Supabase.instance.client
+          .from('solicitacoes_senha')
+          .select()
+          .eq('status', 'pendente')
+          .order('created_at');
+      return (response as List)
+          .map((row) => Map<String, dynamic>.from(row as Map))
+          .toList();
+    } catch (_) {
+      // SQL 011 não rodado: sem pedidos.
+      return [];
+    }
+  }
+
+  /// Resolve um pedido (aprovar ou recusar). A auditoria da
+  /// decisão é registrada por quem chama (AdminScreen).
+  Future<void> resolvePasswordRequest({
+    required String requestId,
+    required bool approved,
+  }) async {
+    final profile = await getCurrentUserProfile();
+    await Supabase.instance.client
+        .from('solicitacoes_senha')
+        .update({
+          'status': approved ? 'aprovada' : 'recusada',
+          'resolvido_por': profile?.id,
+          'resolvido_em': DateTime.now().toIso8601String(),
+        })
+        .eq('id', requestId);
   }
 
   // --- WhatsApp Config ---

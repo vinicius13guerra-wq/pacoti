@@ -181,9 +181,57 @@ class _MainScreenState extends State<MainScreen> {
           duration: const Duration(seconds: 3),
         ),
       );
+    } on BlockedAccountException catch (e) {
+      // S1: conta desativada (excluída) — desloga e avisa, sem
+      // entrar com telas vazias nem recriar o perfil.
+      await AuthService().signOut();
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => AlertDialog(
+          title: const Text('Conta desativada'),
+          content: Text(e.toString()),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Entendi'),
+            ),
+          ],
+        ),
+      );
+      if (mounted) {
+        Navigator.of(context).pushReplacementNamed(AppRoutes.auth);
+      }
     } catch (_) {
-      // Sem conseguir carregar o perfil (ex.: sem rede): deixa entrar
-      // e as leituras seguem sem filtro (comportamento legado).
+      // R5: o perfil não carregou (sem rede, por ex.) — mostra o
+      // erro com retry em vez de entrar em silêncio com telas
+      // vazias. "Continuar" mantém o comportamento legado.
+      if (!mounted) return;
+      final retry = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => AlertDialog(
+          title: const Text('Sem conexão'),
+          content: const Text(
+            'Não foi possível carregar seus dados. Verifique a '
+            'conexão e tente novamente.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Continuar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Tentar novamente'),
+            ),
+          ],
+        ),
+      );
+      if (retry == true && mounted) {
+        _checkCondominium();
+      }
     }
   }
 

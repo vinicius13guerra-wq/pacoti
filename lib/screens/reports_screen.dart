@@ -21,8 +21,9 @@ import '../services/supabase_service.dart';
 ///   migration 007; sem ela, a seção mostra o estado vazio).
 ///
 /// O master vê todos os condomínios (dropdown + divisão por
-/// condomínio); o síndico vê só o condomínio dele. Sem filtro por
-/// período nesta v1.
+/// condomínio); o síndico vê só o condomínio dele. Filtro por
+/// período (7/30/90 dias ou tudo) e limite de 500 encomendas
+/// carregadas (P1).
 class ReportsScreen extends StatefulWidget {
   const ReportsScreen({super.key});
 
@@ -41,6 +42,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
   /// Filtro do master: null = todos os condomínios. Para o síndico,
   /// sempre o condomínio dele.
   String? _selectedCondoId;
+
+  /// P1: período do relatório em dias (null = tudo). Padrão 30 dias.
+  int? _periodDays = 30;
 
   /// Linhas cruas de protocolos (só as colunas agregadas).
   List<Map<String, dynamic>> _packages = [];
@@ -102,13 +106,21 @@ class _ReportsScreenState extends State<ReportsScreen> {
     if (condoFilter != null) {
       pkgQuery = pkgQuery.eq('condominio_id', condoFilter);
     }
-    final pkgRows = await pkgQuery.order('data_recebimento', ascending: false);
+    // P1: filtro por período + limite — antes o relatório baixava
+    // todas as encomendas do condomínio.
+    if (_periodDays != null) {
+      final start = DateTime.now().subtract(Duration(days: _periodDays!));
+      pkgQuery = pkgQuery.gte('data_recebimento', start.toIso8601String());
+    }
+    final pkgRows = await pkgQuery
+        .order('data_recebimento', ascending: false)
+        .limit(500);
 
     var resQuery = client.from('moradores').select('id, condominio_id');
     if (condoFilter != null) {
       resQuery = resQuery.eq('condominio_id', condoFilter);
     }
-    final resRows = await resQuery;
+    final resRows = await resQuery.limit(2000);
 
     List<Map<String, dynamic>> porteiros;
     if (_isMaster) {
@@ -239,6 +251,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
       'excluir_protocolo' => 'Protocolo excluído',
       'redefinir_senha' => 'Senha redefinida',
       'alterar_papel' => 'Papel alterado',
+      'criar_condominio' => 'Condomínio criado',
+      'aprovar_solicitacao_senha' => 'Pedido de senha aprovado',
+      'recusar_solicitacao_senha' => 'Pedido de senha recusado',
       _ => acao,
     };
   }
@@ -255,6 +270,28 @@ class _ReportsScreenState extends State<ReportsScreen> {
   Future<void> _onCondoFilterChanged(String? value) async {
     setState(() {
       _selectedCondoId = value;
+      _loading = true;
+    });
+    try {
+      await _loadData();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Não foi possível carregar os relatórios.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  /// P1: muda o período do relatório (7/30/90 dias ou tudo) e
+  /// recarrega com o filtro no servidor.
+  Future<void> _onPeriodChanged(int? value) async {
+    setState(() {
+      _periodDays = value;
       _loading = true;
     });
     try {
@@ -295,6 +332,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 padding: const EdgeInsets.all(16),
                 children: [
                   if (_isMaster) _buildCondoFilter(scheme),
+                  _buildPeriodFilter(scheme),
                   _buildCountCards(scheme),
                   const SizedBox(height: 24),
                   _buildSectionTitle(
@@ -362,6 +400,28 @@ class _ReportsScreenState extends State<ReportsScreen> {
             ),
         ],
         onChanged: _onCondoFilterChanged,
+      ),
+    );
+  }
+
+  /// P1: filtro por período (o relatório mostra no máximo as
+  /// 500 encomendas mais recentes do período).
+  Widget _buildPeriodFilter(ColorScheme scheme) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: DropdownButtonFormField<int?>(
+        value: _periodDays,
+        decoration: const InputDecoration(
+          labelText: 'Período',
+          border: OutlineInputBorder(),
+        ),
+        items: const [
+          DropdownMenuItem<int?>(value: 7, child: Text('Últimos 7 dias')),
+          DropdownMenuItem<int?>(value: 30, child: Text('Últimos 30 dias')),
+          DropdownMenuItem<int?>(value: 90, child: Text('Últimos 90 dias')),
+          DropdownMenuItem<int?>(value: null, child: Text('Tudo')),
+        ],
+        onChanged: _onPeriodChanged,
       ),
     );
   }

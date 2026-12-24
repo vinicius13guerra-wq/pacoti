@@ -18,4 +18,4 @@ Future<String> getAppVersion() {
 
 /// Último recurso se a leitura da plataforma falhar. Manter igual à
 /// versão do pubspec.
-const String kFallbackAppVersion = '1.0.21+22';
+const String kFallbackAppVersion = '1.0.22+23';

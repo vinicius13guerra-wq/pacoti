@@ -1,14 +1,13 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../config/app_theme.dart';
-import '../config/supabase_config.dart';
-import '../services/audit_service.dart';
 import '../services/supabase_service.dart';
 import '../services/resident_notifier.dart';
 import '../models/package.dart';
 import '../models/resident.dart';
 import '../widgets/package_card.dart';
 import '../widgets/filter_bottom_sheet.dart';
+import '../widgets/load_error_state.dart';
 import '../widgets/package_details_sheet.dart';
 import '../widgets/delivery_sheet.dart';
 import '../widgets/resident_packages_sheet.dart';
@@ -36,6 +35,15 @@ class _TrackingScreenState extends State<TrackingScreen> {
   /// (o notifier grava a data quando avisa o morador).
   String _notifyFilter = 'todos';
 
+  /// R5: a lista falhou ao carregar (sem rede, por ex.) — mostra
+  /// erro com retry em vez de lista vazia.
+  bool _loadError = false;
+
+  /// P1: matriz status x aviso da RPC contagem_resumo_condominio
+  /// (009). Null = sem o SQL 009 (ou com filtros avançados): os
+  /// chips voltam a contar sobre a lista carregada, como antes.
+  Map<String, int>? _summary;
+
   /// Modo de seleção para excluir protocolos: entra pela ação da
   /// AppBar ou por long-press num card. A seleção é por protocolo
   /// individual — nunca o grupo inteiro de um morador.
@@ -60,7 +68,10 @@ class _TrackingScreenState extends State<TrackingScreen> {
   }
 
   Future<void> _loadPackages() async {
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _loadError = false;
+    });
 
     try {
       final supabase = SupabaseService();
@@ -74,6 +85,31 @@ class _TrackingScreenState extends State<TrackingScreen> {
         deliveryTypeId = resolvedId;
       }
 
+      // P1: com o resumo da RPC (009), status e aviso filtram no
+      // servidor e os chips contam pela matriz. Com filtros avançados
+      // (busca, bloco, tipo, datas) ou sem o SQL 009, volta ao
+      // caminho antigo (carrega e filtra no cliente, chips
+      // calculados na lista) — o resumo não conhece os filtros
+      // avançados, então não dá para usá-lo com eles.
+      final hasAdvancedFilters =
+          (_filters['residentName']?.toString().trim().isNotEmpty ??
+                  false) ||
+              (_filters['block']?.toString().trim().isNotEmpty ?? false) ||
+              (_filters['apartment']?.toString().trim().isNotEmpty ??
+                  false) ||
+              deliveryTypeId != null ||
+              _filters['dateFrom'] != null ||
+              _filters['dateTo'] != null;
+      Map<String, int>? summary;
+      if (!hasAdvancedFilters) {
+        try {
+          summary = await supabase.getPackageSummary();
+        } catch (_) {
+          summary = null;
+        }
+      }
+      final useServerFilters = summary != null;
+
       final packages = await supabase.getPackages(
         searchQuery: _filters['residentName']?.toString(),
         block: _filters['block']?.toString(),
@@ -81,11 +117,19 @@ class _TrackingScreenState extends State<TrackingScreen> {
         deliveryTypeId: deliveryTypeId,
         dateFrom: _filters['dateFrom'],
         dateTo: _filters['dateTo'],
+        status: useServerFilters && _statusFilter != 'todos'
+            ? _statusFilter
+            : null,
+        notifyFilter: useServerFilters && _notifyFilter != 'todos'
+            ? _notifyFilter
+            : null,
+        limit: 500,
       );
 
       if (!mounted) return;
       setState(() {
         _packages = packages;
+        _summary = summary;
         // A seleção só vale para o que está carregado: descarta ids
         // que sumiram (ex.: após excluir ou mudar o filtro).
         _selectedIds.removeWhere(
@@ -108,7 +152,10 @@ class _TrackingScreenState extends State<TrackingScreen> {
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _isLoading = false);
+      setState(() {
+        _isLoading = false;
+        _loadError = true;
+      });
     }
   }
 
@@ -227,14 +274,11 @@ class _TrackingScreenState extends State<TrackingScreen> {
     });
   }
 
-  /// Exclui os protocolos selecionados. Caminho client-side (ver
-  /// 005_seguranca_criticos.sql §6): a política "protocolos_tenant"
-  /// é FOR ALL, então o DELETE via deletePackage funciona para o
-  /// próprio condomínio/master. Antes de cada protocolo, apaga as
-  /// notificações dele: notificacoes.protocolo_id NÃO tem ON DELETE
-  /// CASCADE (001), então o DELETE falharia por FK; já
-  /// confirmacoes_entrega tem cascade e não precisa de nada. Cada
-  /// exclusão é registrada na auditoria (a RPC não é usada aqui).
+  /// Exclui os protocolos selecionados pela RPC delete_protocolo
+  /// (007, 010): ela apaga notificações + confirmações e registra
+  /// na auditoria. O DELETE direto em protocolos virou admin-only
+  /// na 010 — o porteiro continua excluindo por aqui, e o morador
+  /// é barrado na própria RPC.
   Future<void> _deleteSelected() async {
     final count = _selectedIds.length;
     if (count == 0) return;
@@ -269,16 +313,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
     var failed = 0;
     for (final id in ids) {
       try {
-        await SupabaseService().client
-            .from(SupabaseConfig.notificationsTable)
-            .delete()
-            .eq('protocolo_id', id);
         await SupabaseService().deletePackage(id);
-        await AuditService.logAction(
-          acao: 'excluir_protocolo',
-          entidade: 'protocolo',
-          entidadeId: id,
-        );
         deleted++;
       } catch (_) {
         failed++;
@@ -319,16 +354,107 @@ class _TrackingScreenState extends State<TrackingScreen> {
     }
   }
 
+  /// Contagem de um chip de status, cruzada com o filtro de aviso
+  /// ativo. Com o resumo (009), lê a matriz; sem ele, conta sobre a
+  /// lista carregada, como antes.
+  int _statusCount(String status) {
+    final s = _summary;
+    if (s == null) {
+      final byNotify = _packages.where(_matchesNotify).toList();
+      if (status == 'todos') return byNotify.length;
+      return byNotify.where((p) => p.status == status).length;
+    }
+    switch (_notifyFilter) {
+      case 'nao_avisadas':
+        return switch (status) {
+          'todos' => s['nao_avisadas'] ?? 0,
+          'recebido' => s['pendentes_nao_avisadas'] ?? 0,
+          'entregue' => s['entregues_nao_avisadas'] ?? 0,
+          _ => 0,
+        };
+      case 'avisadas':
+        return switch (status) {
+          'todos' => s['avisadas'] ?? 0,
+          'recebido' => s['pendentes_avisadas'] ?? 0,
+          'entregue' => s['entregues_avisadas'] ?? 0,
+          _ => 0,
+        };
+      default:
+        return switch (status) {
+          'todos' => s['total'] ?? 0,
+          'recebido' => s['pendentes'] ?? 0,
+          'entregue' => s['entregues'] ?? 0,
+          _ => 0,
+        };
+    }
+  }
+
+  /// Contagem de um chip de aviso, cruzada com o filtro de status
+  /// ativo. Com o resumo (009), lê a matriz; sem ele, conta sobre a
+  /// lista carregada, como antes.
+  int _notifyCount(String notify) {
+    final s = _summary;
+    if (s == null) {
+      final byStatus = _statusFilter == 'todos'
+          ? _packages
+          : _packages.where((p) => p.status == _statusFilter).toList();
+      switch (notify) {
+        case 'nao_avisadas':
+          return byStatus.where((p) => p.lastNotifiedAt == null).length;
+        case 'avisadas':
+          return byStatus.where((p) => p.lastNotifiedAt != null).length;
+        default:
+          return byStatus.length;
+      }
+    }
+    switch (_statusFilter) {
+      case 'recebido':
+        return switch (notify) {
+          'todos' => s['pendentes'] ?? 0,
+          'nao_avisadas' => s['pendentes_nao_avisadas'] ?? 0,
+          'avisadas' => s['pendentes_avisadas'] ?? 0,
+          _ => 0,
+        };
+      case 'entregue':
+        return switch (notify) {
+          'todos' => s['entregues'] ?? 0,
+          'nao_avisadas' => s['entregues_nao_avisadas'] ?? 0,
+          'avisadas' => s['entregues_avisadas'] ?? 0,
+          _ => 0,
+        };
+      default:
+        return switch (notify) {
+          'todos' => s['total'] ?? 0,
+          'nao_avisadas' => s['nao_avisadas'] ?? 0,
+          'avisadas' => s['avisadas'] ?? 0,
+          _ => 0,
+        };
+    }
+  }
+
+  /// Muda um filtro de chip. Com o resumo (009), o filtro é
+  /// server-side e precisa recarregar; sem ele, o filtro é
+  /// client-side e o setState basta.
+  void _applyChipFilter(void Function() change) {
+    setState(change);
+    if (_summary != null) _loadPackages();
+  }
+
   @override
   Widget build(BuildContext context) {
-    // Os dois filtros combinam. As contagens de cada linha são
-    // calculadas sobre a outra dimensão, para o chip selecionado
-    // sempre bater com a lista visível.
-    final byStatus = _statusFilter == 'todos'
-        ? _packages
-        : _packages.where((p) => p.status == _statusFilter).toList();
-    final byNotify = _packages.where(_matchesNotify).toList();
-    final filteredPackages = byStatus.where(_matchesNotify).toList();
+    // Os dois filtros combinam. Com o resumo da RPC (009), status e
+    // aviso já vieram filtrados do servidor e os chips contam pela
+    // matriz; sem ele, a lista é filtrada no cliente e os chips
+    // contam sobre ela, como antes.
+    final List<Package> filteredPackages;
+    if (_summary != null) {
+      filteredPackages = _packages;
+    } else {
+      final byStatus = _statusFilter == 'todos'
+          ? _packages
+          : _packages.where((p) => p.status == _statusFilter).toList();
+      filteredPackages = byStatus.where(_matchesNotify).toList();
+    }
 
     // Pendentes agrupadas por morador: um card por morador, com a
     // lista de encomendas e seleção na hora da retirada. Encomendas
@@ -433,26 +559,27 @@ class _TrackingScreenState extends State<TrackingScreen> {
             child: Row(
               children: [
                 _StatusFilterChip(
-                  label: 'Todas (${byNotify.length})',
+                  label: 'Todas (${_statusCount('todos')})',
                   icon: Icons.all_inbox_rounded,
                   selected: _statusFilter == 'todos',
-                  onSelected: () => setState(() => _statusFilter = 'todos'),
+                  onSelected: () =>
+                      _applyChipFilter(() => _statusFilter = 'todos'),
                 ),
                 const SizedBox(width: 8),
                 _StatusFilterChip(
-                  label:
-                      'Pendentes (${byNotify.where((p) => p.status == 'recebido').length})',
+                  label: 'Pendentes (${_statusCount('recebido')})',
                   icon: Icons.schedule_rounded,
                   selected: _statusFilter == 'recebido',
-                  onSelected: () => setState(() => _statusFilter = 'recebido'),
+                  onSelected: () =>
+                      _applyChipFilter(() => _statusFilter = 'recebido'),
                 ),
                 const SizedBox(width: 8),
                 _StatusFilterChip(
-                  label:
-                      'Entregues (${byNotify.where((p) => p.status == 'entregue').length})',
+                  label: 'Entregues (${_statusCount('entregue')})',
                   icon: Icons.check_circle_rounded,
                   selected: _statusFilter == 'entregue',
-                  onSelected: () => setState(() => _statusFilter = 'entregue'),
+                  onSelected: () =>
+                      _applyChipFilter(() => _statusFilter = 'entregue'),
                 ),
               ],
             ),
@@ -470,28 +597,28 @@ class _TrackingScreenState extends State<TrackingScreen> {
                 ),
                 const SizedBox(width: 8),
                 _StatusFilterChip(
-                  label: 'Todos (${byStatus.length})',
+                  label: 'Todos (${_notifyCount('todos')})',
                   icon: Icons.notifications_rounded,
                   selected: _notifyFilter == 'todos',
-                  onSelected: () => setState(() => _notifyFilter = 'todos'),
+                  onSelected: () =>
+                      _applyChipFilter(() => _notifyFilter = 'todos'),
                 ),
                 const SizedBox(width: 8),
                 _StatusFilterChip(
-                  label:
-                      'Não avisadas (${byStatus.where((p) => p.lastNotifiedAt == null).length})',
+                  label: 'Não avisadas (${_notifyCount('nao_avisadas')})',
                   icon: Icons.notification_important_rounded,
                   selected: _notifyFilter == 'nao_avisadas',
-                  onSelected: () =>
-                      setState(() => _notifyFilter = 'nao_avisadas'),
+                  onSelected: () => _applyChipFilter(
+                    () => _notifyFilter = 'nao_avisadas',
+                  ),
                 ),
                 const SizedBox(width: 8),
                 _StatusFilterChip(
-                  label:
-                      'Avisadas (${byStatus.where((p) => p.lastNotifiedAt != null).length})',
+                  label: 'Avisadas (${_notifyCount('avisadas')})',
                   icon: Icons.notifications_active_rounded,
                   selected: _notifyFilter == 'avisadas',
                   onSelected: () =>
-                      setState(() => _notifyFilter = 'avisadas'),
+                      _applyChipFilter(() => _notifyFilter = 'avisadas'),
                 ),
               ],
             ),
@@ -499,7 +626,14 @@ class _TrackingScreenState extends State<TrackingScreen> {
           Expanded(
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
-                : filteredPackages.isEmpty
+                : _loadError
+                    ? LoadErrorState(
+                        message:
+                            'Não foi possível carregar as encomendas. '
+                            'Verifique a conexão e tente novamente.',
+                        onRetry: _loadPackages,
+                      )
+                    : filteredPackages.isEmpty
                     ? Center(
                         child: Padding(
                           padding: const EdgeInsets.all(32),

@@ -99,13 +99,19 @@ class _DeliverySheetState extends State<DeliverySheet> {
     setState(() => _carregando = false);
   }
 
-  String _metodoSelecionado() {
+  /// R4: devolve null quando NENHUM método de validação foi
+  /// selecionado (e não é retirada excepcional). Antes o método
+  /// defaultava para 'assinatura' mesmo com a assinatura
+  /// desmarcada — a entrega era registrada como "assinatura" sem
+  /// prova nenhuma.
+  String? _metodoSelecionado() {
     if (_excepcional) return 'excepcional';
     final partes = <String>[];
     if (_usarPin) partes.add('pin');
     if (_usarCodigo) partes.add('codigo_retirada');
     if (_usarAssinatura) partes.add('assinatura');
     if (_fotoBytes != null) partes.add('foto');
+    if (partes.isEmpty) return null;
     if (_usarPin && _usarAssinatura && partes.length == 2)
       return 'pin_assinatura';
     if (_usarCodigo && _usarAssinatura && partes.length == 2) {
@@ -116,7 +122,9 @@ class _DeliverySheetState extends State<DeliverySheet> {
     }
     if (_usarPin) return 'pin';
     if (_usarCodigo) return 'codigo_retirada';
-    return 'assinatura';
+    if (_usarAssinatura) return 'assinatura';
+    if (_fotoBytes != null) return 'foto';
+    return null;
   }
 
   Future<void> _pegarFoto() async {
@@ -139,6 +147,26 @@ class _DeliverySheetState extends State<DeliverySheet> {
     });
     try {
       final metodo = _metodoSelecionado();
+      // R4: sem prova nenhuma não confirma — exige código, PIN,
+      // assinatura ou foto (ou a retirada excepcional, com
+      // justificativa obrigatória).
+      if (metodo == null) {
+        throw ArgumentError(
+          'Escolha ao menos um método de validação (código, PIN, '
+          'assinatura ou foto) ou marque a retirada como excepcional.',
+        );
+      }
+      if (_excepcional && _obsCtrl.text.trim().isEmpty) {
+        throw ArgumentError(
+          'A retirada excepcional precisa de uma justificativa.',
+        );
+      }
+      if (_usarCodigo && _codigoCtrl.text.trim().isEmpty) {
+        throw ArgumentError('Informe o código de retirada.');
+      }
+      if (_usarPin && _pinCtrl.text.trim().length != 4) {
+        throw ArgumentError('Informe o PIN de 4 dígitos.');
+      }
       final assinatura = _usarAssinatura ? await _signature.toPngBytes() : null;
       if (_usarAssinatura && assinatura == null) {
         throw ArgumentError('Peça a assinatura de quem está retirando.');

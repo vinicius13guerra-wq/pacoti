@@ -174,6 +174,64 @@ class ResidentNotifier {
       final encodedMessage = Uri.encodeComponent(message);
       final whatsappUrl = 'https://wa.me/$residentPhone?text=$encodedMessage';
 
+      // R1: o aviso só é gravado DEPOIS que o WhatsApp abre — e só
+      // depois que o porteiro confirma que enviou. Antes a
+      // notificação era gravada antes do launchUrl, então um
+      // WhatsApp que nem abriu já marcava o pacote como avisado.
+      final opened = await launchUrl(
+        Uri.parse(whatsappUrl),
+        mode: LaunchMode.externalApplication,
+      );
+      if (!opened) {
+        if (!context.mounted) return false;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Não foi possível abrir o WhatsApp. '
+              'Nada foi marcado como avisado.',
+            ),
+            backgroundColor: Colors.orange,
+          ),
+        );
+        return false;
+      }
+
+      if (!context.mounted) return false;
+      final sent = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Mensagem enviada?'),
+          content: Text(
+            packages.length == 1
+                ? 'Você enviou a mensagem no WhatsApp para ${resident.fullName}?'
+                : 'Você enviou a mensagem no WhatsApp para ${resident.fullName} (${packages.length} encomendas)?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Não'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Sim, enviei'),
+            ),
+          ],
+        ),
+      );
+      if (sent != true) {
+        if (!context.mounted) return false;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Não marcado como avisado — as encomendas continuam '
+              'como não avisadas.',
+            ),
+          ),
+        );
+        return false;
+      }
+
       // Record notification in DB (uma por encomenda do lote)
       for (final p in packages) {
         await supabase.recordNotification(
@@ -183,19 +241,15 @@ class ResidentNotifier {
         );
       }
 
-      if (!context.mounted) return false;
+      if (!context.mounted) return true;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(packages.length == 1
-              ? 'Notificação preparada para ${resident.fullName}!'
-              : 'Notificação preparada para ${resident.fullName} (${packages.length} encomendas)!'),
+              ? '${resident.fullName} avisado!'
+              : '${resident.fullName} avisado (${packages.length} encomendas)!'),
           backgroundColor: AppColors.whatsappGreen,
         ),
       );
-
-      // Open WhatsApp
-      await launchUrl(Uri.parse(whatsappUrl),
-          mode: LaunchMode.externalApplication);
       return true;
     } catch (e) {
       if (!context.mounted) return false;
