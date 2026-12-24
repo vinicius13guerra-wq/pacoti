@@ -17,7 +17,11 @@ import '../services/supabase_service.dart';
 /// código sequencial do usuário é gerado automaticamente e mostrado
 /// ao final.
 class AuthScreen extends StatefulWidget {
-  const AuthScreen({super.key});
+  /// Mensagem informativa exibida no topo do formulário (ex.:
+  /// turno encerrado, vinda da splash ou do resume). Null = nada.
+  final String? initialMessage;
+
+  const AuthScreen({super.key, this.initialMessage});
 
   @override
   State<AuthScreen> createState() => _AuthScreenState();
@@ -211,6 +215,37 @@ class _AuthScreenState extends State<AuthScreen> {
                           style: textTheme.titleMedium,
                         ),
                         const SizedBox(height: 20),
+
+                        // Mensagem informativa (ex.: turno encerrado)
+                        if (widget.initialMessage != null)
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            margin: const EdgeInsets.only(bottom: 16),
+                            decoration: BoxDecoration(
+                              color: colorScheme.primaryContainer,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.schedule_rounded,
+                                  color:
+                                      colorScheme.onPrimaryContainer,
+                                  size: 20,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    widget.initialMessage!,
+                                    style: textTheme.bodyMedium?.copyWith(
+                                      color: colorScheme
+                                          .onPrimaryContainer,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
 
                         // Mensagem de erro
                         if (_errorMessage != null)

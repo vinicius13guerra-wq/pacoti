@@ -49,6 +49,27 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
   int _searchToken = 0;
   String? _errorMessage;
 
+  /// Quem está registrando (sessão por turno): nome + código do
+  /// porteiro logado. Null = perfil não carregou — mostra
+  /// "Porteiro não identificado" e NÃO bloqueia o cadastro.
+  String? _registrarNome;
+  int? _registrarCodigo;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadRegistrar();
+  }
+
+  Future<void> _loadRegistrar() async {
+    final profile = await SupabaseService().getCurrentUserProfile();
+    if (!mounted) return;
+    setState(() {
+      _registrarNome = profile?.displayName.trim();
+      _registrarCodigo = profile?.codigo;
+    });
+  }
+
   @override
   void dispose() {
     _searchDebounce?.cancel();
@@ -515,6 +536,34 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
             Text(
               'Registre a chegada e vincule ao morador.',
               style: Theme.of(context).textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 12),
+            // Sessão por turno: em nome de quem este protocolo vai
+            // sair. Só exibição — nunca bloqueia o cadastro.
+            Row(
+              children: [
+                Icon(
+                  Icons.badge_outlined,
+                  size: 18,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    _registrarNome == null || _registrarNome!.isEmpty
+                        ? 'Porteiro não identificado'
+                        : _registrarCodigo == null
+                            ? 'Registrando como: $_registrarNome'
+                            : 'Registrando como: $_registrarNome '
+                                '(código $_registrarCodigo)',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onSurfaceVariant,
+                        ),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 16),
             // Encomendas: uma linha por código. O botão + adiciona

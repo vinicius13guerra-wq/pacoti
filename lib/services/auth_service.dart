@@ -2,6 +2,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
 import 'role_service.dart';
+import 'session_service.dart';
 import 'supabase_service.dart';
 
 // --- Autenticação por Supabase Auth (a partir da 1.0.16+17) ---
@@ -79,6 +80,8 @@ class AuthService {
         await _auth.signOut();
         throw const BlockedAccountException();
       }
+      // Sessão por turno: marca o início do turno do porteiro.
+      await SessionService().markLogin();
     } on AuthException catch (e) {
       if (e.message.contains('Invalid login credentials')) {
         throw Exception('Código ou senha incorretos');
@@ -165,6 +168,13 @@ class AuthService {
             await _secondaryAuth().auth.signOut();
           } catch (_) {}
         }
+        // Sessão por turno: o cadastro feito pelo próprio usuário
+        // deixa ele logado no cliente principal — marca o turno.
+        // (Cadastro pelo síndico/master usa o cliente secundário e
+        // não muda a sessão de quem cadastrou.)
+        if (!useSecondaryInstance) {
+          await SessionService().markLogin();
+        }
         return codigo;
       }
       throw lastError ??
@@ -239,6 +249,7 @@ class AuthService {
   // Sign Out
   Future<void> signOut() async {
     RoleService().clear();
+    await SessionService().clear();
     try {
       await _auth.signOut();
     } catch (_) {

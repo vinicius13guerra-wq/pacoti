@@ -5,6 +5,8 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/app_theme.dart';
+import '../services/auth_service.dart';
+import '../services/session_service.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -72,12 +74,22 @@ class _SplashScreenState extends State<SplashScreen>
 
   Future<void> _navigateToNextScreen() async {
     final user = Supabase.instance.client.auth.currentUser;
-    if (mounted) {
-      if (user != null) {
-        Navigator.of(context).pushReplacementNamed('/home');
-      } else {
-        Navigator.of(context).pushReplacementNamed('/auth');
+    if (!mounted) return;
+    if (user != null) {
+      // Sessão por turno: porteiro com mais de 12h desde o login
+      // volta para o login (com o motivo), em vez de entrar no app.
+      if (await SessionService().isShiftExpired()) {
+        await AuthService().signOut();
+        if (!mounted) return;
+        Navigator.of(context).pushReplacementNamed(
+          '/auth',
+          arguments: SessionService.shiftEndedMessage,
+        );
+        return;
       }
+      Navigator.of(context).pushReplacementNamed('/home');
+    } else {
+      Navigator.of(context).pushReplacementNamed('/auth');
     }
   }
 

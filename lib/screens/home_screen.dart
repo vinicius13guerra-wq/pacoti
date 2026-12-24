@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import '../services/auth_service.dart';
 import '../services/supabase_service.dart';
 import '../models/package.dart';
 import '../models/user_profile.dart';
@@ -120,6 +121,35 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  /// Encerra o turno de quem está logado (troca de porteiro no
+  /// celular compartilhado): confirma, desloga e volta para o login.
+  /// Mesma ação do "Sair da conta" do drawer.
+  Future<void> _endShift() async {
+    final nome = _firstName ?? 'Porteiro';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Encerrar turno'),
+        content: Text('Encerrar o turno de $nome?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Encerrar turno'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    SupabaseService().clearCondominiumCache();
+    await AuthService().signOut();
+    if (!mounted) return;
+    Navigator.of(context).pushNamedAndRemoveUntil('/auth', (route) => false);
+  }
+
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
@@ -225,6 +255,31 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ),
                       ],
+                    ),
+                    const SizedBox(height: 24),
+
+                    // Sessão por turno: quem está logado e o botão
+                    // para encerrar o turno na troca de porteiro
+                    // (o celular é compartilhado entre os turnos).
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: _endShift,
+                        icon: const Icon(Icons.logout_rounded, size: 20),
+                        label: Text(
+                          _firstName == null
+                              ? 'Encerrar turno'
+                              : 'Logado como $_firstName — Encerrar turno',
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: colorScheme.onSurfaceVariant,
+                          padding:
+                              const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(13),
+                          ),
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 24),
 

@@ -21,6 +21,7 @@ import '../screens/privacy_policy_screen.dart';
 import '../screens/whatsapp_settings_screen.dart';
 import '../screens/reports_screen.dart';
 import '../services/role_service.dart';
+import '../services/session_service.dart';
 
 class AppRoutes {
   static const String splash = '/';
@@ -64,7 +65,12 @@ Route<dynamic> generateRoute(RouteSettings settings) {
     case AppRoutes.splash:
       return MaterialPageRoute(builder: (_) => const SplashScreen());
     case AppRoutes.auth:
-      return MaterialPageRoute(builder: (_) => const AuthScreen());
+      // Mensagem opcional (ex.: turno encerrado) vinda da splash ou
+      // do observer de resume — vai para o banner da tela de login.
+      final message = settings.arguments as String?;
+      return MaterialPageRoute(
+        builder: (_) => AuthScreen(initialMessage: message),
+      );
     case AppRoutes.condoSetup:
       return MaterialPageRoute(builder: (_) => const CondoSetupScreen());
     case AppRoutes.home:
@@ -115,10 +121,15 @@ class MainScreen extends StatefulWidget {
   State<MainScreen> createState() => _MainScreenState();
 }
 
-class _MainScreenState extends State<MainScreen> {
+class _MainScreenState extends State<MainScreen>
+    with WidgetsBindingObserver {
   late int _currentIndex;
   final ValueNotifier<int> _tabRefreshNotifier = ValueNotifier<int>(0);
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+
+  /// Trava contra verificações de turno concorrentes (resumes
+  /// seguidos não podem empilhar signOut + navegação).
+  bool _checkingShift = false;
 
   /// Nome do condomínio logado (exibido no drawer). Null enquanto
   /// carrega ou sem condomínio.
@@ -134,10 +145,39 @@ class _MainScreenState extends State<MainScreen> {
   void initState() {
     super.initState();
     _currentIndex = widget.initialIndex;
+    WidgetsBinding.instance.addObserver(this);
     // Porta de entrada do multi-condomínio: após o login, se o perfil
     // ainda não tem condomínio, vai para o setup antes de mostrar
     // qualquer dado (moradores, encomendas).
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkCondominium());
+  }
+
+  /// Sessão por turno: ao voltar do fundo, porteiro com mais de 12h
+  /// desde o login é deslogado e cai no login com o motivo. Só aqui
+  /// e na splash — nunca no meio de uma tarefa.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _checkShiftExpiry();
+    }
+  }
+
+  Future<void> _checkShiftExpiry() async {
+    if (_checkingShift || !mounted) return;
+    _checkingShift = true;
+    try {
+      if (await SessionService().isShiftExpired()) {
+        await AuthService().signOut();
+        if (!mounted) return;
+        Navigator.of(context).pushNamedAndRemoveUntil(
+          AppRoutes.auth,
+          (route) => false,
+          arguments: SessionService.shiftEndedMessage,
+        );
+      }
+    } finally {
+      _checkingShift = false;
+    }
   }
 
   Future<void> _checkCondominium() async {
@@ -145,6 +185,10 @@ class _MainScreenState extends State<MainScreen> {
       // Papel do usuário: o master não tem condomínio e não passa
       // pelo setup — entra direto. Os demais seguem o fluxo normal.
       await RoleService().load();
+      // Sessão por turno: grava o papel da sessão — a expiração de
+      // 12h só vale para porteiro, e na volta do fundo não se pode
+      // depender de rede para descobrir o papel.
+      await SessionService().recordRole(RoleService().role.value);
       if (!mounted) return;
       if (RoleService().isMaster) {
         setState(() => _isMaster = true);
@@ -238,6 +282,7 @@ class _MainScreenState extends State<MainScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _tabRefreshNotifier.dispose();
     super.dispose();
   }
