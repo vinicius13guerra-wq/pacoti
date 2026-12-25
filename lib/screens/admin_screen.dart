@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/app_theme.dart';
 import '../models/user_role.dart';
@@ -1669,10 +1670,22 @@ class _DeleteCondominiumDialogState extends State<_DeleteCondominiumDialog> {
       );
       if (!mounted) return;
       Navigator.of(context).pop(true);
-    } catch (e) {
+    } on PostgrestException catch (e) {
+      // Mostra o erro real do banco (ex.: PGRST202 função não
+      // encontrada, 42883, 'sem permissao') em vez de engolir tudo
+      // numa mensagem genérica — sem ele não dá para diagnosticar.
+      debugPrint('delete_condominio falhou: $e');
       if (!mounted) return;
       setState(() {
-        _errorMessage = 'Não foi possível excluir o condomínio.';
+        _errorMessage = 'Não foi possível excluir o condomínio.'
+            ' (${e.code ?? ''} ${e.message})';
+        _deleting = false;
+      });
+    } catch (e) {
+      debugPrint('delete_condominio falhou: $e');
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = 'Não foi possível excluir o condomínio. ($e)';
         _deleting = false;
       });
     }
@@ -1790,10 +1803,22 @@ class _DeleteUserDialogState extends State<_DeleteUserDialog> {
       );
       if (!mounted) return;
       Navigator.of(context).pop(true);
-    } catch (e) {
+    } on PostgrestException catch (e) {
+      // Mostra o erro real do banco (ex.: PGRST202 função não
+      // encontrada, 42883, 'sem permissao') em vez de engolir tudo
+      // numa mensagem genérica — sem ele não dá para diagnosticar.
+      debugPrint('delete_usuario falhou: $e');
       if (!mounted) return;
       setState(() {
-        _errorMessage = 'Não foi possível excluir o porteiro.';
+        _errorMessage = 'Não foi possível excluir o porteiro.'
+            ' (${e.code ?? ''} ${e.message})';
+        _deleting = false;
+      });
+    } catch (e) {
+      debugPrint('delete_usuario falhou: $e');
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = 'Não foi possível excluir o porteiro. ($e)';
         _deleting = false;
       });
     }

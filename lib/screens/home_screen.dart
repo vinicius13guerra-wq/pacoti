@@ -171,12 +171,11 @@ class _HomeScreenState extends State<HomeScreen> {
           onPressed: widget.onOpenDrawer,
           tooltip: 'Menu',
         ),
-        // Logo colorida no claro; no escuro a mono clara (a colorida
-        // some sobre o fundo escuro — mesmo motivo do hero de login).
+        // Logo colorida no claro; no escuro só o símbolo azul —
+        // o P é azul em todo lugar e o wordmark azul-marinho da
+        // logo colorida sumiria sobre o fundo escuro.
         title: SvgPicture.asset(
-          isDark
-              ? 'assets/images/logo_mono_claro.svg'
-              : 'assets/images/logo.svg',
+          isDark ? 'assets/images/simbolo.svg' : 'assets/images/logo.svg',
           height: 28,
           placeholderBuilder: (_) => const Text(
             'Pacoti',

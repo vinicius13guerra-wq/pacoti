@@ -19,10 +19,11 @@ class ResidentNotifier {
   static const defaultMessageTemplate =
       'Olá {nome}, sua encomenda chegou na portaria! Veja sua encomenda e o código de retirada aqui: {link}';
 
-  /// Página do morador (link secreto por morador). Trocar para o
-  /// domínio próprio do Pacoti quando existir — é só trocar esta base.
-  static const moradorPageBaseUrl =
-      'https://muse.ai/s/pagina-do-morador-pacoti-xmc6xcxwrxb2xfie/Cv-cblw4pCyMaLz-EhAWU7_4GLJOCpO4lwd2fjvD8oo';
+  /// Página do morador (link secreto por morador), no domínio
+  /// próprio do Pacoti. O redirecionamento no Cloudflare espera o
+  /// token no caminho (pacoti.app/m/<token>) e devolve a página com
+  /// ?m=<token> — por isso o link é montado como base/token.
+  static const moradorPageBaseUrl = 'https://pacoti.app/m';
 
   /// Nome do tipo de entrega para exibição: o nome personalizado
   /// (tipo "Outros") tem prioridade sobre o nome do tipo.
@@ -94,7 +95,7 @@ class ResidentNotifier {
       // token (não deve acontecer após o backfill), mantém o
       // comportamento antigo.
       final token = (resident.linkToken ?? '').trim();
-      final link = token.isEmpty ? '' : '$moradorPageBaseUrl?m=$token';
+      final link = token.isEmpty ? '' : '$moradorPageBaseUrl/$token';
       final messageTemplate = link.isEmpty
           ? savedTemplate
           : (savedTemplate.contains('{link}')

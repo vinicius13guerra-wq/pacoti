@@ -86,14 +86,17 @@ class AppColors {
   static const Color onErrorContainer = error;
   static const Color pending = Color(0xFF86500E);
   static const Color pendingContainer = Color(0xFFFFF0D7);
-  // Dark
+  // Dark — neutros azul-marinho escuros, não marrons: o tema escuro
+  // é o inverso do claro, mas o fundo marrom (#211710) deixava todas
+  // as telas com banho de marrom. O marrom fica só como acento
+  // (botões/snackbars pontuais); o azul #2879E4 segue o destaque.
   static const Color cardLight = Colors.white;
-  static const Color cardDark = Color(0xFF2C2015);
-  static const Color scaffoldDark = Color(0xFF211710);
+  static const Color cardDark = Color(0xFF1A2130);
+  static const Color scaffoldDark = Color(0xFF10151D);
   static const Color darkText = papelao;
-  static const Color darkTextSecondary = Color(0xFFB9A98F);
-  static const Color darkBorder = Color(0xFF4A3A28);
-  static const Color darkSurface = Color(0xFF2C2015);
+  static const Color darkTextSecondary = Color(0xFF9AA7B8);
+  static const Color darkBorder = Color(0xFF2C3648);
+  static const Color darkSurface = Color(0xFF1A2130);
   static const Color darkError = Color(0xFFF28B82);
   static const Color darkErrorContainer = Color(0xFF5C1A1A);
   static const Color darkPending = Color(0xFFFFCC80);
@@ -849,7 +852,7 @@ class DarkTheme {
         foregroundColor: Colors.white,
       ),
       snackBarTheme: const SnackBarThemeData(
-        backgroundColor: AppColors.secondary,
+        backgroundColor: AppColors.cardDark,
         contentTextStyle: TextStyle(
           fontFamily: 'Roboto',
           color: AppColors.background,
