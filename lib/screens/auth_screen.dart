@@ -162,19 +162,25 @@ class _AuthScreenState extends State<AuthScreen> {
               children: [
                 const SizedBox(height: 16),
 
-                // Hero marrom com a logo mono clara (a colorida
-                // nunca vai sobre fundo escuro).
+                // Hero claro com a logo colorida (P azul + wordmark
+                // azul-marinho). No escuro o fundo é azul-marinho e
+                // só vai o símbolo azul — o wordmark azul-marinho
+                // sumiria sobre o fundo escuro.
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.fromLTRB(24, 32, 24, 28),
                   decoration: BoxDecoration(
-                    color: AppColors.marrom,
+                    color: isDark
+                        ? AppColors.darkSurface
+                        : AppColors.marrom10,
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Column(
                     children: [
                       SvgPicture.asset(
-                        'assets/images/logo_mono_claro.svg',
+                        isDark
+                            ? 'assets/images/simbolo.svg'
+                            : 'assets/images/logo.svg',
                         width: 180,
                         placeholderBuilder: (_) => const SizedBox(
                           width: 180,
@@ -186,7 +192,9 @@ class _AuthScreenState extends State<AuthScreen> {
                         'Gerenciamento de encomendas',
                         textAlign: TextAlign.center,
                         style: textTheme.titleMedium?.copyWith(
-                          color: AppColors.papelao,
+                          color: isDark
+                              ? AppColors.papelao
+                              : AppColors.marrom,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -194,7 +202,9 @@ class _AuthScreenState extends State<AuthScreen> {
                         'Para condomínios',
                         textAlign: TextAlign.center,
                         style: textTheme.bodyMedium?.copyWith(
-                          color: AppColors.papelao.withValues(alpha: 0.75),
+                          color: isDark
+                              ? AppColors.papelao.withValues(alpha: 0.75)
+                              : AppColors.marrom70,
                         ),
                       ),
                     ],
