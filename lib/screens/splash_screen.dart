@@ -103,10 +103,10 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   Widget build(BuildContext context) {
-    // Fundo marrom com a logo mono clara — a colorida nunca vai
-    // sobre fundo escuro.
+    // Fundo papelão claro com a logo colorida: o P é azul em todo
+    // lugar (a mono clara sobre marrom deixava o P branco/rosa).
     return Scaffold(
-      backgroundColor: AppColors.marrom,
+      backgroundColor: AppColors.papelao,
       body: Center(
         child: AnimatedBuilder(
           animation: _controller,
@@ -127,7 +127,7 @@ class _SplashScreenState extends State<SplashScreen>
                           return Opacity(
                             opacity: 0.7 + 0.3 * _pulseAnimation.value,
                             child: SvgPicture.asset(
-                              'assets/images/logo_mono_claro.svg',
+                              'assets/images/logo.svg',
                               width: 220,
                               placeholderBuilder: (_) => const SizedBox(
                                 width: 220,
@@ -147,8 +147,7 @@ class _SplashScreenState extends State<SplashScreen>
                             .textTheme
                             .bodyMedium
                             ?.copyWith(
-                              color:
-                                  AppColors.papelao.withValues(alpha: 0.85),
+                              color: AppColors.marrom70,
                             ),
                       ),
                     ),
@@ -165,7 +164,7 @@ class _SplashScreenState extends State<SplashScreen>
                             child: CircularProgressIndicator(
                               strokeWidth: 2.5,
                               valueColor: AlwaysStoppedAnimation<Color>(
-                                AppColors.papelao,
+                                AppColors.azul,
                               ),
                             ),
                           ),

@@ -191,7 +191,7 @@ class _WhatsAppSettingsScreenState extends State<WhatsAppSettingsScreen> {
         .replaceAll('{tipo}', 'Correios')
         .replaceAll('{codigo_retirada}', '482913')
         .replaceAll('{link}',
-            'https://muse.ai/s/pagina-do-morador-pacoti-xmc6xcxwrxb2xfie/Cv-cblw4pCyMaLz-EhAWU7_4GLJOCpO4lwd2fjvD8oo?m=exemplo-de-token');
+            'https://pacoti.app/m/exemplo-de-token');
   }
 }
 
