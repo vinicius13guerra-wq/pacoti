@@ -388,13 +388,12 @@ class _MainScreenState extends State<MainScreen>
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         // Logo colorida sobre fundo claro (manual, p. 3).
-                        // No escuro o header é #2C2015 e o wordmark
-                        // azul-marinho da logo colorida some — usa a
-                        // mono clara (#ECE5D8/branco), legível sobre
-                        // o marrom escuro. Ambas já estão no pubspec.
+                        // No escuro só o símbolo azul: o P é azul em
+                        // todo lugar e o wordmark azul-marinho da logo
+                        // colorida sumiria sobre o fundo escuro.
                         SvgPicture.asset(
                           isDark
-                              ? 'assets/images/logo_mono_claro.svg'
+                              ? 'assets/images/simbolo.svg'
                               : 'assets/images/logo.svg',
                           height: 44,
                         ),
