@@ -395,6 +395,23 @@ class _AuthScreenState extends State<AuthScreen> {
                     label: const Text('Política de Privacidade'),
                   ),
                 ),
+
+                // Termos de Uso (item 18, 1.0.30+31)
+                Center(
+                  child: TextButton.icon(
+                    onPressed: () {
+                      Navigator.of(context)
+                          .pushNamed(AppRoutes.termsOfUse);
+                    },
+                    style: TextButton.styleFrom(
+                      foregroundColor: linkColor,
+                      // Alvo de toque 48dp (item 1).
+                      minimumSize: const Size(48, 48),
+                    ),
+                    icon: const Icon(Icons.description_outlined, size: 18),
+                    label: const Text('Termos de Uso'),
+                  ),
+                ),
                 const SizedBox(height: 16),
               ],
             ),

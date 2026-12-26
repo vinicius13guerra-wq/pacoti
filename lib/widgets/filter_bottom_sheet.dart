@@ -25,6 +25,14 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
   DateTime? _dateFrom;
   DateTime? _dateTo;
 
+  /// Item 17 (1.0.30+31): cada situação tem o seu próprio campo
+  /// de data — entrega (data_entrega) e aviso (last_notified_at).
+  /// _dateFrom/_dateTo continuam sendo o recebimento.
+  DateTime? _deliveredDateFrom;
+  DateTime? _deliveredDateTo;
+  DateTime? _notifiedDateFrom;
+  DateTime? _notifiedDateTo;
+
   @override
   void initState() {
     super.initState();
@@ -42,6 +50,10 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
     );
     _dateFrom = widget.initialFilters['dateFrom'];
     _dateTo = widget.initialFilters['dateTo'];
+    _deliveredDateFrom = widget.initialFilters['deliveredDateFrom'];
+    _deliveredDateTo = widget.initialFilters['deliveredDateTo'];
+    _notifiedDateFrom = widget.initialFilters['notifiedDateFrom'];
+    _notifiedDateTo = widget.initialFilters['notifiedDateTo'];
   }
 
   @override
@@ -53,27 +65,22 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
     super.dispose();
   }
 
-  Future<void> _selectDate(BuildContext context, bool isFrom) async {
-    final initialDate = isFrom ? _dateFrom : _dateTo;
+  Future<void> _selectDate(
+    BuildContext context,
+    DateTime? current,
+    ValueChanged<DateTime> onPicked,
+  ) async {
     final firstDate = DateTime(2020);
     final lastDate = DateTime.now().add(const Duration(days: 365));
 
     final picked = await showDatePicker(
       context: context,
-      initialDate: initialDate ?? DateTime.now(),
+      initialDate: current ?? DateTime.now(),
       firstDate: firstDate,
       lastDate: lastDate,
     );
 
-    if (picked != null) {
-      setState(() {
-        if (isFrom) {
-          _dateFrom = picked;
-        } else {
-          _dateTo = picked;
-        }
-      });
-    }
+    if (picked != null) onPicked(picked);
   }
 
   void _apply() {
@@ -84,6 +91,10 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
       'deliveryType': _deliveryTypeController.text.trim(),
       'dateFrom': _dateFrom,
       'dateTo': _dateTo,
+      'deliveredDateFrom': _deliveredDateFrom,
+      'deliveredDateTo': _deliveredDateTo,
+      'notifiedDateFrom': _notifiedDateFrom,
+      'notifiedDateTo': _notifiedDateTo,
     };
     widget.onApplyFilters(filters);
     Navigator.of(context).pop();
@@ -97,14 +108,82 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
       _deliveryTypeController.clear();
       _dateFrom = null;
       _dateTo = null;
+      _deliveredDateFrom = null;
+      _deliveredDateTo = null;
+      _notifiedDateFrom = null;
+      _notifiedDateTo = null;
     });
     widget.onApplyFilters({});
     Navigator.of(context).pop();
   }
 
+  /// Item 17: um par de datas (De/Até) para uma situação — o
+  /// título diz de qual data se trata (recebimento, entrega, aviso).
+  Widget _dateRangeRow({
+    required String title,
+    required DateTime? from,
+    required DateTime? to,
+    required ValueChanged<DateTime> onFrom,
+    required ValueChanged<DateTime> onTo,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: InkWell(
+                onTap: () => _selectDate(context, from, onFrom),
+                borderRadius: BorderRadius.circular(12),
+                child: InputDecorator(
+                  decoration: InputDecoration(
+                    labelText: 'De',
+                    prefixIcon: Icon(Icons.calendar_today_outlined,
+                        color: colorScheme.onSurfaceVariant),
+                  ),
+                  child: Text(
+                    from != null
+                        ? DateFormat('dd/MM/yyyy').format(from)
+                        : 'Selecionar',
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: InkWell(
+                onTap: () => _selectDate(context, to, onTo),
+                borderRadius: BorderRadius.circular(12),
+                child: InputDecorator(
+                  decoration: InputDecoration(
+                    labelText: 'Até',
+                    prefixIcon: Icon(Icons.calendar_today_outlined,
+                        color: colorScheme.onSurfaceVariant),
+                  ),
+                  child: Text(
+                    to != null
+                        ? DateFormat('dd/MM/yyyy').format(to)
+                        : 'Selecionar',
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final dateFormat = DateFormat('dd/MM/yyyy');
     final colorScheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final azulText = isDark ? AppColors.azulOnDark : AppColors.azul;
@@ -125,7 +204,10 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
         top: 16,
         bottom: MediaQuery.of(context).viewInsets.bottom + 16,
       ),
-      child: Column(
+      // Item 17: com 3 pares de datas a folha ficou mais alta que
+      // antes — rola dentro do limite de 0.7 da tela.
+      child: SingleChildScrollView(
+        child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -203,46 +285,31 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
             ),
           ),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: InkWell(
-                  onTap: () => _selectDate(context, true),
-                  borderRadius: BorderRadius.circular(12),
-                  child: InputDecorator(
-                    decoration: InputDecoration(
-                      labelText: 'Data Início',
-                      prefixIcon: Icon(Icons.calendar_today_outlined,
-                          color: colorScheme.onSurfaceVariant),
-                    ),
-                    child: Text(
-                      _dateFrom != null
-                          ? dateFormat.format(_dateFrom!)
-                          : 'Selecionar',
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: InkWell(
-                  onTap: () => _selectDate(context, false),
-                  borderRadius: BorderRadius.circular(12),
-                  child: InputDecorator(
-                    decoration: InputDecoration(
-                      labelText: 'Data Fim',
-                      prefixIcon: Icon(Icons.calendar_today_outlined,
-                          color: colorScheme.onSurfaceVariant),
-                    ),
-                    child: Text(
-                      _dateTo != null
-                          ? dateFormat.format(_dateTo!)
-                          : 'Selecionar',
-                    ),
-                  ),
-                ),
-              ),
-            ],
+          // Item 17: um campo de data por situação — cada um filtra
+          // a sua coluna (recebimento, entrega, aviso). Os filtros
+          // de status e de aviso continuam valendo junto.
+          _dateRangeRow(
+            title: 'Data de recebimento',
+            from: _dateFrom,
+            to: _dateTo,
+            onFrom: (d) => setState(() => _dateFrom = d),
+            onTo: (d) => setState(() => _dateTo = d),
+          ),
+          const SizedBox(height: 12),
+          _dateRangeRow(
+            title: 'Data de entrega',
+            from: _deliveredDateFrom,
+            to: _deliveredDateTo,
+            onFrom: (d) => setState(() => _deliveredDateFrom = d),
+            onTo: (d) => setState(() => _deliveredDateTo = d),
+          ),
+          const SizedBox(height: 12),
+          _dateRangeRow(
+            title: 'Data do aviso (WhatsApp)',
+            from: _notifiedDateFrom,
+            to: _notifiedDateTo,
+            onFrom: (d) => setState(() => _notifiedDateFrom = d),
+            onTo: (d) => setState(() => _notifiedDateTo = d),
           ),
           const SizedBox(height: 24),
           SizedBox(
@@ -261,6 +328,7 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
             ),
           ),
         ],
+        ),
       ),
     );
   }

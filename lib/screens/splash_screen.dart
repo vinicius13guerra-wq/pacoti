@@ -78,14 +78,14 @@ class _SplashScreenState extends State<SplashScreen>
     final user = Supabase.instance.client.auth.currentUser;
     if (!mounted) return;
     if (user != null) {
-      // Sessão por turno: porteiro com mais de 12h desde o login
-      // volta para o login (com o motivo), em vez de entrar no app.
+      // Sessão por turno: porteiro com o turno vencido volta para
+      // o login (com o motivo), em vez de entrar no app.
       if (await SessionService().isShiftExpired()) {
         await AuthService().signOut();
         if (!mounted) return;
         Navigator.of(context).pushReplacementNamed(
           '/auth',
-          arguments: SessionService.shiftEndedMessage,
+          arguments: await SessionService().shiftEndedMessageText(),
         );
         return;
       }

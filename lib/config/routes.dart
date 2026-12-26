@@ -18,6 +18,8 @@ import '../screens/settings_screen.dart';
 import '../screens/profile_screen.dart';
 import '../screens/edit_profile_screen.dart';
 import '../screens/privacy_policy_screen.dart';
+import '../screens/terms_screen.dart';
+import '../screens/condo_settings_screen.dart';
 import '../screens/whatsapp_settings_screen.dart';
 import '../screens/reports_screen.dart';
 import '../services/role_service.dart';
@@ -35,6 +37,8 @@ class AppRoutes {
   static const String profile = '/profile';
   static const String editProfile = '/edit-profile';
   static const String privacyPolicy = '/privacy-policy';
+  static const String termsOfUse = '/terms-of-use';
+  static const String condoSettings = '/condo-settings';
   static const String whatsappSettings = '/whatsapp-settings';
   static const String admin = '/admin';
   static const String reports = '/reports';
@@ -53,6 +57,7 @@ Route<dynamic> generateRoute(RouteSettings settings) {
     AppRoutes.settings,
     AppRoutes.profile,
     AppRoutes.editProfile,
+    AppRoutes.condoSettings,
     AppRoutes.whatsappSettings,
     AppRoutes.admin,
     AppRoutes.reports,
@@ -97,6 +102,12 @@ Route<dynamic> generateRoute(RouteSettings settings) {
       return MaterialPageRoute(builder: (_) => const EditProfileScreen());
     case AppRoutes.privacyPolicy:
       return MaterialPageRoute(builder: (_) => const PrivacyPolicyScreen());
+    // Item 18: Termos de Uso — público, como a Política de
+    // Privacidade (acessível também na tela de login).
+    case AppRoutes.termsOfUse:
+      return MaterialPageRoute(builder: (_) => const TermsScreen());
+    case AppRoutes.condoSettings:
+      return MaterialPageRoute(builder: (_) => const CondoSettingsScreen());
     case AppRoutes.whatsappSettings:
       return MaterialPageRoute(builder: (_) => WhatsAppSettingsScreen());
     case AppRoutes.admin:
@@ -126,6 +137,11 @@ class _MainScreenState extends State<MainScreen>
   late int _currentIndex;
   final ValueNotifier<int> _tabRefreshNotifier = ValueNotifier<int>(0);
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+
+  /// Item 4 (1.0.30+31): pedido de filtro de status para o Rastreio,
+  /// vindo da Home. A TrackingScreen escuta e aplica.
+  final ValueNotifier<String?> _trackingStatusRequest =
+      ValueNotifier<String?>(null);
 
   /// Trava contra verificações de turno concorrentes (resumes
   /// seguidos não podem empilhar signOut + navegação).
@@ -172,7 +188,7 @@ class _MainScreenState extends State<MainScreen>
         Navigator.of(context).pushNamedAndRemoveUntil(
           AppRoutes.auth,
           (route) => false,
-          arguments: SessionService.shiftEndedMessage,
+          arguments: await SessionService().shiftEndedMessageText(),
         );
       }
     } finally {
@@ -207,6 +223,13 @@ class _MainScreenState extends State<MainScreen>
         Navigator.of(context).pushReplacementNamed(AppRoutes.condoSetup);
         return;
       }
+      // Item 6: carrega as configurações do condomínio (PIN e
+      // duração do turno) e grava a duração no aparelho — sem o
+      // SQL 012, valem os defaults (PIN ligado, 12h).
+      try {
+        final settings = await SupabaseService().getCondoSettings();
+        await SessionService().cacheShiftHours(settings.logoutHours);
+      } catch (_) {}
       // Boas-vindas (uma vez por entrada na tela inicial: o
       // MainScreen só é criado ao logar ou ao trocar de condomínio;
       // trocar de aba não recria a tela, então não repete).
@@ -288,6 +311,7 @@ class _MainScreenState extends State<MainScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _tabRefreshNotifier.dispose();
+    _trackingStatusRequest.dispose();
     super.dispose();
   }
 
@@ -296,6 +320,18 @@ class _MainScreenState extends State<MainScreen>
       _currentIndex = index;
     });
     _tabRefreshNotifier.value++;
+  }
+
+  /// Item 4 (1.0.30+31): abre o Rastreio com o filtro de status
+  /// pedido ('recebido' / 'entregue' / 'todos'). Se o mesmo filtro
+  /// já estava pedido, limpa antes para o pedido valer de novo (o
+  /// listener só dispara na mudança de valor).
+  void _navigateToTrackingWithFilter(String status) {
+    if (_trackingStatusRequest.value == status) {
+      _trackingStatusRequest.value = null;
+    }
+    _trackingStatusRequest.value = status;
+    _navigateToTab(2);
   }
 
   @override
@@ -311,6 +347,7 @@ class _MainScreenState extends State<MainScreen>
             onNavigateToTab: _navigateToTab,
             refreshNotifier: _tabRefreshNotifier,
             onOpenDrawer: () => _scaffoldKey.currentState?.openDrawer(),
+            onNavigateToTrackingWithFilter: _navigateToTrackingWithFilter,
           ),
           ProtocolScreen(
             onPackageCreated: () => _navigateToTab(2),
@@ -319,6 +356,7 @@ class _MainScreenState extends State<MainScreen>
           TrackingScreen(
             refreshNotifier: _tabRefreshNotifier,
             onOpenDrawer: () => _scaffoldKey.currentState?.openDrawer(),
+            statusFilterRequest: _trackingStatusRequest,
           ),
           ResidentsScreen(
             refreshNotifier: _tabRefreshNotifier,
@@ -359,7 +397,7 @@ class _MainScreenState extends State<MainScreen>
             NavigationDestination(
               icon: Icon(Icons.local_shipping_outlined),
               selectedIcon: Icon(Icons.local_shipping_rounded),
-              label: 'Rastreio',
+              label: 'Encomendas',
             ),
             NavigationDestination(
               icon: Icon(Icons.people_outline_rounded),

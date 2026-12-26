@@ -281,6 +281,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 },
               ),
             ],
+            // Item 6 (1.0.30+31): PIN fixo e duração do turno, por
+            // condomínio — só síndico e master.
+            ListTile(
+              leading: const Icon(Icons.settings_applications_outlined),
+              title: const Text('Configurações do condomínio'),
+              subtitle: const Text('PIN de retirada e duração do turno'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () {
+                Navigator.of(context).pushNamed(AppRoutes.condoSettings);
+              },
+            ),
+            // Item 16 (1.0.30+31): a mensagem do WhatsApp agora fica
+            // em GESTÃO — a tela era aberta por qualquer papel, mas
+            // o salvar falhava por RLS sem explicar. Só admin/síndico
+            // veem esta seção.
+            ListTile(
+              leading: const Icon(Icons.support_agent),
+              title: const Text('WhatsApp da Portaria'),
+              subtitle: const Text('Configurar número e mensagem'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () {
+                Navigator.of(context).pushNamed(AppRoutes.whatsappSettings);
+              },
+            ),
             const Divider(),
           ],
 
@@ -294,20 +318,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           ListTile(
-            leading: const Icon(Icons.support_agent),
-            title: const Text('WhatsApp da Portaria'),
-            subtitle: const Text('Configurar número e mensagem'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () {
-              Navigator.of(context).pushNamed(AppRoutes.whatsappSettings);
-            },
-          ),
-          ListTile(
             leading: const Icon(Icons.privacy_tip_outlined),
             title: const Text('Política de Privacidade'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () {
               Navigator.of(context).pushNamed(AppRoutes.privacyPolicy);
+            },
+          ),
+          // Item 18 (1.0.30+31): Termos de Uso — sem trava de aceite.
+          ListTile(
+            leading: const Icon(Icons.description_outlined),
+            title: const Text('Termos de Uso'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              Navigator.of(context).pushNamed(AppRoutes.termsOfUse);
             },
           ),
           ListTile(

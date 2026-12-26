@@ -14,11 +14,17 @@ class HomeScreen extends StatefulWidget {
   final ValueListenable<int>? refreshNotifier;
   final VoidCallback? onOpenDrawer;
 
+  /// Item 4 (1.0.30+31): navegar ao Rastreio já com um filtro de
+  /// status ('recebido' / 'entregue' / 'todos'). O MainScreen
+  /// escuta e repassa à TrackingScreen.
+  final ValueChanged<String>? onNavigateToTrackingWithFilter;
+
   const HomeScreen({
     super.key,
     this.onNavigateToTab,
     this.refreshNotifier,
     this.onOpenDrawer,
+    this.onNavigateToTrackingWithFilter,
   });
 
   @override
@@ -56,6 +62,18 @@ class _HomeScreenState extends State<HomeScreen> {
   void dispose() {
     widget.refreshNotifier?.removeListener(_onRefreshRequested);
     super.dispose();
+  }
+
+  /// Item 4 (1.0.30+31): abre o Rastreio com o filtro pedido; sem
+  /// o callback (uso isolado da tela), cai no comportamento antigo
+  /// (aba 2, filtro "todas").
+  void _openTrackingWithFilter(String status) {
+    final cb = widget.onNavigateToTrackingWithFilter;
+    if (cb != null) {
+      cb(status);
+    } else {
+      widget.onNavigateToTab?.call(2);
+    }
   }
 
   void _onRefreshRequested() {
@@ -280,7 +298,8 @@ class _HomeScreenState extends State<HomeScreen> {
                               color: isDark
                                   ? AppColors.darkPending
                                   : AppColors.pending,
-                              onTap: () => widget.onNavigateToTab?.call(2),
+                              onTap: () =>
+                                  _openTrackingWithFilter('recebido'),
                             ),
                           ),
                         ),
@@ -293,7 +312,8 @@ class _HomeScreenState extends State<HomeScreen> {
                               label: 'Entregues',
                               value: _deliveredCount,
                               color: colorScheme.onSurfaceVariant,
-                              onTap: () => widget.onNavigateToTab?.call(2),
+                              onTap: () =>
+                                  _openTrackingWithFilter('entregue'),
                             ),
                           ),
                         ),
@@ -325,7 +345,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         oldPendingCount: _oldPendingCount,
                         passwordRequestCount: _passwordRequestCount,
                         onOldPendingTap: () =>
-                            widget.onNavigateToTab?.call(2),
+                            _openTrackingWithFilter('recebido'),
                         onPasswordRequestsTap: () {
                           // AppRoutes.admin ('/admin'): rota nomeada
                           // existente. Sem importar routes.dart aqui
@@ -362,65 +382,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     const SizedBox(height: 24),
 
-                    // Quick actions (itens 1 e 14): só as 3 mais
-                    // usadas, ordenadas por frequência — registrar e
-                    // rastrear primeiro. "Notificar" foi REMOVIDA: ela
-                    // só abria a mesma lista de Rastreio que
-                    // "Pendentes" e nunca notificava ninguém (o aviso
-                    // ao morador vive no Rastreio / detalhes da
-                    // encomenda). "Moradores" entra como terceira
-                    // ação (aba 3).
-                    Text(
-                      'Ações Rápidas',
-                      style: textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _StaggeredItem(
-                            index: 0,
-                            child: _QuickActionCard(
-                              icon: Icons.add_box_rounded,
-                              label: 'Registrar',
-                              subtitle: 'Nova encomenda',
-                              color: linkColor,
-                              onTap: () => widget.onNavigateToTab?.call(1),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _StaggeredItem(
-                            index: 1,
-                            child: _QuickActionCard(
-                              icon: Icons.visibility_rounded,
-                              label: 'Pendentes',
-                              subtitle: 'Aguardando retirada',
-                              color: isDark
-                                  ? AppColors.darkPending
-                                  : AppColors.pending,
-                              onTap: () => widget.onNavigateToTab?.call(2),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _StaggeredItem(
-                            index: 2,
-                            child: _QuickActionCard(
-                              icon: Icons.people_rounded,
-                              label: 'Moradores',
-                              subtitle: 'Ver moradores',
-                              color: colorScheme.onSurfaceVariant,
-                              onTap: () => widget.onNavigateToTab?.call(3),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 24),
-
                     // Recent packages
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -430,7 +391,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           style: textTheme.titleMedium,
                         ),
                         TextButton.icon(
-                          onPressed: () => widget.onNavigateToTab?.call(2),
+                          onPressed: () =>
+                              _openTrackingWithFilter('todos'),
                           style: TextButton.styleFrom(
                             foregroundColor: linkColor,
                             // Item 5: altura mínima 48dp de alvo de
@@ -505,7 +467,8 @@ class _HomeScreenState extends State<HomeScreen> {
                             child: PackageCard(
                               package: pkg,
                               showActions: false,
-                              onTap: () => widget.onNavigateToTab?.call(2),
+                              onTap: () =>
+                                  _openTrackingWithFilter('todos'),
                             ),
                           ),
                         );
@@ -703,81 +666,6 @@ class _StatCard extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: textTheme.bodySmall,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _QuickActionCard extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final String subtitle;
-  final Color color;
-  final VoidCallback onTap;
-
-  const _QuickActionCard({
-    required this.icon,
-    required this.label,
-    required this.subtitle,
-    required this.color,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final colorScheme = Theme.of(context).colorScheme;
-    final cardColor =
-        Theme.of(context).cardTheme.color ?? colorScheme.surface;
-
-    return Material(
-      color: cardColor,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: colorScheme.outline,
-            ),
-          ),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(11),
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(icon, size: 22, color: color),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.titleSmall,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.bodySmall,
-                    ),
-                  ],
-                ),
               ),
             ],
           ),
@@ -989,18 +877,6 @@ class _HomeSkeleton extends StatelessWidget {
           ),
           SizedBox(height: 24),
           _SkeletonBox(height: 48, radius: 13),
-          SizedBox(height: 24),
-          _SkeletonBox(width: 130, height: 20),
-          SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(child: _SkeletonBox(height: 76, radius: 16)),
-              SizedBox(width: 12),
-              Expanded(child: _SkeletonBox(height: 76, radius: 16)),
-              SizedBox(width: 12),
-              Expanded(child: _SkeletonBox(height: 76, radius: 16)),
-            ],
-          ),
           SizedBox(height: 24),
           _SkeletonBox(width: 180, height: 20),
           SizedBox(height: 8),

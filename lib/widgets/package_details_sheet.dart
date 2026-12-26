@@ -345,6 +345,16 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                           label: 'Recebido na portaria',
                           value: _fmt(pkg.receivedAt),
                         ),
+                        // Item 11 (1.0.30+31): quem cadastrou a
+                        // encomenda — registrado desde 21/12/2026
+                        // (registrado_por_nome); nulo em registros
+                        // antigos.
+                        if (pkg.registradoPorNome != null &&
+                            pkg.registradoPorNome!.isNotEmpty)
+                          _InfoRow(
+                            label: 'Registrado por',
+                            value: pkg.registradoPorNome!,
+                          ),
                         if (pkg.lastNotifiedAt != null)
                           _InfoRow(
                             label: 'Última notificação (WhatsApp)',
@@ -447,8 +457,13 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
 
                       // Ações de confirmação ficam FORA da expansão:
                       // são urgentes (janela de 24h).
-                      if (pkg.confirmacaoPendente &&
-                          pkg.contestadaEm == null) ...[
+                      // Item 12 (1.0.30+31): antes, os botões só
+                      // apareciam com confirmacao_pendente == true —
+                      // e o copyWith descartava o campo na atualização
+                      // otimista, então a folha recém-entregue não
+                      // mostrava nada ("não acontece nada"). Agora a
+                      // condição é só "entregue e não contestada".
+                      if (pkg.contestadaEm == null) ...[
                         const SizedBox(height: 16),
                         _HighlightBox(
                           icon: Icons.hourglass_bottom_rounded,
@@ -456,9 +471,10 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                                   Brightness.dark
                               ? AppColors.darkPending
                               : AppColors.pending,
-                          text:
-                              'Aguardando confirmação do morador (janela de 24h). '
-                              'Avise no WhatsApp se o morador disser que não recebeu.',
+                          text: pkg.confirmacaoPendente
+                              ? 'Aguardando confirmação do morador (janela de 24h). '
+                                  'Avise no WhatsApp se o morador disser que não recebeu.'
+                              : 'Entrega confirmada. Se o morador disser que não recebeu, conteste aqui para registrar.',
                         ),
                         const SizedBox(height: 8),
                         Row(

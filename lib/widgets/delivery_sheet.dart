@@ -10,6 +10,7 @@ import '../models/package.dart';
 import '../services/delivery_service.dart';
 import '../services/supabase_service.dart';
 import '../utils/text_normalize.dart';
+import '../widgets/shake_field.dart';
 import '../widgets/signature_pad.dart';
 
 /// Folha de registro da entrega: quem retirou, como foi validado e os
@@ -61,6 +62,15 @@ class _DeliverySheetState extends State<DeliverySheet> {
   bool _carregando = true;
   String? _erro;
 
+  /// Item 9 (1.0.30+31): erro de código fica no campo — balança,
+  /// borda vermelha e mensagem do que fazer. A folha NÃO fecha.
+  String? _codeError;
+  int _shakeCount = 0;
+
+  /// Item 6.1 (1.0.30+31): PIN fixo habilitado no condomínio?
+  /// Default true (como hoje) até as configurações carregarem.
+  bool _pinEnabled = true;
+
   /// Pico-fim (item 15): entrega confirmada — resumo do sucesso
   /// (morador, código usado, horário) em vez de só fechar a folha.
   ({String nome, String? codigo, DateTime horario})? _success;
@@ -97,7 +107,10 @@ class _DeliverySheetState extends State<DeliverySheet> {
     final residentId = widget.package.residentId;
     if (residentId != null) {
       _autorizados = await _service.getAuthorizedPeople(residentId);
-      final temPin = await _service.hasPin(residentId);
+      // Item 6.1: o PIN só é oferecido quando está habilitado no
+      // condomínio (SQL 012; sem ele, ligado como hoje).
+      _pinEnabled = await SupabaseService().isPinEnabled();
+      final temPin = _pinEnabled && await _service.hasPin(residentId);
       // Sugere o PIN se o morador tem PIN cadastrado e o retirante é o morador.
       _usarPin = temPin;
     }
@@ -184,6 +197,7 @@ class _DeliverySheetState extends State<DeliverySheet> {
     setState(() {
       _isLoading = true;
       _erro = null;
+      _codeError = null;
     });
     try {
       final metodo = _metodoSelecionado();
@@ -236,6 +250,9 @@ class _DeliverySheetState extends State<DeliverySheet> {
         observacao: _excepcional ? _obsCtrl.text.trim() : null,
         assinaturaBytes: assinatura,
         fotoBytes: _fotoBytes,
+        // Item 11: quem entregou (porteiro logado) fica registrado
+        // em `entregue_por` e aparece nos detalhes e no recibo.
+        entreguePor: await _service.currentOperatorName(),
       );
       if (!mounted) return;
       // Pico-fim (item 15): em vez de fechar em silêncio, mostra o
@@ -258,9 +275,23 @@ class _DeliverySheetState extends State<DeliverySheet> {
       });
     } catch (e) {
       if (!mounted) return;
+      final msg = e.toString().replaceFirst('Invalid argument(s): ', '');
+      // Item 9: erro de código NÃO fecha a folha — fica no campo
+      // (shake + borda vermelha + o que fazer). Os demais erros
+      // continuam no aviso vermelho acima do botão.
+      final isCodeError = msg.contains('Código de retirada');
       setState(() {
         _isLoading = false;
-        _erro = e.toString().replaceFirst('Invalid argument(s): ', '');
+        if (isCodeError) {
+          _erro = null;
+          _codeError = msg.contains('inválido')
+              ? 'Código incorreto. Confira os 6 dígitos com o morador e tente de novo.'
+              : msg;
+          _shakeCount++;
+        } else {
+          _erro = msg;
+          _codeError = null;
+        }
       });
     }
   }
@@ -510,30 +541,42 @@ class _DeliverySheetState extends State<DeliverySheet> {
                         if (_usarCodigo)
                           Padding(
                             padding: const EdgeInsets.only(bottom: 8),
-                            child: TextFormField(
-                              controller: _codigoCtrl,
-                              // Teclado completo (não só numérico): o
-                              // código de retirada é gerado só com
-                              // números, mas encomendas antigas podem ter
-                              // códigos com letras — e o teclado numérico
-                              // impedia de digitá-los.
-                              keyboardType: TextInputType.text,
-                              textCapitalization:
-                                  TextCapitalization.characters,
-                              inputFormatters: [
-                                LengthLimitingTextInputFormatter(6),
-                              ],
-                              style: const TextStyle(
-                                // Von Restorff (item 8): o código é o
-                                // elemento mais saliente da confirmação
-                                // — dígitos grandes e espaçados.
-                                fontSize: 20,
-                                letterSpacing: 4,
-                                fontFeatures: [FontFeature.tabularFigures()],
-                              ),
-                              decoration: const InputDecoration(
-                                labelText: 'Código de retirada (6 dígitos)',
-                                prefixIcon: Icon(Icons.key_outlined),
+                            child: ShakeField(
+                              shakeCount: _shakeCount,
+                              child: TextFormField(
+                                controller: _codigoCtrl,
+                                // Teclado completo (não só numérico): o
+                                // código de retirada é gerado só com
+                                // números, mas encomendas antigas podem ter
+                                // códigos com letras — e o teclado numérico
+                                // impedia de digitá-los.
+                                keyboardType: TextInputType.text,
+                                textCapitalization:
+                                    TextCapitalization.characters,
+                                inputFormatters: [
+                                  LengthLimitingTextInputFormatter(6),
+                                ],
+                                onChanged: (_) {
+                                  // Item 9: digitou de novo — limpa o
+                                  // erro do campo (a borda volta ao normal).
+                                  if (_codeError != null) {
+                                    setState(() => _codeError = null);
+                                  }
+                                },
+                                style: const TextStyle(
+                                  // Von Restorff (item 8): o código é o
+                                  // elemento mais saliente da confirmação
+                                  // — dígitos grandes e espaçados.
+                                  fontSize: 20,
+                                  letterSpacing: 4,
+                                  fontFeatures: [FontFeature.tabularFigures()],
+                                ),
+                                decoration: InputDecoration(
+                                  labelText: 'Código de retirada (6 dígitos)',
+                                  prefixIcon: const Icon(Icons.key_outlined),
+                                  // Item 9: erro aqui = borda vermelha.
+                                  errorText: _codeError,
+                                ),
                               ),
                             ),
                           ),
@@ -610,15 +653,18 @@ class _DeliverySheetState extends State<DeliverySheet> {
                               ),
                             ),
                           ),
-                        _CheckTile(
-                          value: _usarPin,
-                          icon: Icons.lock_outline_rounded,
-                          title: 'PIN do morador',
-                          subtitle:
-                              'PIN de 4 dígitos cadastrado pelo morador no app.',
-                          onChanged: (v) => setState(() => _usarPin = v),
-                        ),
-                        if (_usarPin)
+                        // Item 6.1: sem PIN habilitado no condomínio,
+                        // a opção nem aparece.
+                        if (_pinEnabled)
+                          _CheckTile(
+                            value: _usarPin,
+                            icon: Icons.lock_outline_rounded,
+                            title: 'PIN do morador',
+                            subtitle:
+                                'PIN de 4 dígitos cadastrado pelo morador no app.',
+                            onChanged: (v) => setState(() => _usarPin = v),
+                          ),
+                        if (_pinEnabled && _usarPin)
                           Padding(
                             padding: const EdgeInsets.only(bottom: 8),
                             child: TextFormField(

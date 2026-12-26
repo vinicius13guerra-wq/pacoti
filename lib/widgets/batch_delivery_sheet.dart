@@ -7,14 +7,13 @@ import '../config/app_theme.dart';
 import '../models/package.dart';
 import '../services/delivery_service.dart';
 import '../utils/text_normalize.dart';
+import 'shake_field.dart';
 
-/// Retirada em lote: confirma a entrega de várias encomendas de uma vez,
-/// pedindo UM código de retirada para CADA encomenda (um campo por
-/// encomenda, cada um validado contra a sua encomenda). Entrega só as
-/// que tiverem o código correto; as com código errado ou em branco ficam
-/// pendentes, e o app informa quais não foram entregues e por quê.
-/// Usa DeliveryService.confirmDelivery por pacote, método
-/// 'codigo_retirada', sem PIN (o PIN é do morador, não por encomenda).
+/// Retirada em lote (item 5, 1.0.30+31): UM único código retira
+/// 2+ encomendas do MESMO morador — o código de qualquer encomenda
+/// do lote vale para todas. O histórico continua por encomenda
+/// (um `confirmDelivery` por pacote, via
+/// `DeliveryService.confirmBatchDelivery`). A entrega única não muda.
 class BatchDeliverySheet extends StatefulWidget {
   final List<Package> packages;
 
@@ -34,36 +33,16 @@ class BatchDeliverySheet extends StatefulWidget {
   State<BatchDeliverySheet> createState() => _BatchDeliverySheetState();
 }
 
-class _BatchResult {
-  final Package package;
-  final bool delivered;
-  final String? reason;
-
-  const _BatchResult({
-    required this.package,
-    required this.delivered,
-    this.reason,
-  });
-}
-
 class _BatchDeliverySheetState extends State<BatchDeliverySheet> {
-  final Map<String, TextEditingController> _codeCtrls = {};
+  final _codeCtrl = TextEditingController();
   bool _isLoading = false;
-  List<_BatchResult>? _results;
-
-  @override
-  void initState() {
-    super.initState();
-    for (final pkg in widget.packages) {
-      _codeCtrls[pkg.id] = TextEditingController();
-    }
-  }
+  List<Package>? _delivered;
+  String? _codeError;
+  int _shakeCount = 0;
 
   @override
   void dispose() {
-    for (final c in _codeCtrls.values) {
-      c.dispose();
-    }
+    _codeCtrl.dispose();
     super.dispose();
   }
 
@@ -80,60 +59,57 @@ class _BatchDeliverySheetState extends State<BatchDeliverySheet> {
   }
 
   Future<void> _confirm() async {
-    setState(() => _isLoading = true);
-    final service = DeliveryService();
-    final results = <_BatchResult>[];
-    for (final pkg in widget.packages) {
-      final code = _normalizePickupCode(_codeCtrls[pkg.id]?.text ?? '');
-      if (code.isEmpty) {
-        results.add(_BatchResult(
-          package: pkg,
-          delivered: false,
-          reason: 'código não informado',
-        ));
-        continue;
-      }
-      try {
-        final valid = await service.validatePickupCode(pkg.id, code);
-        if (!valid) {
-          results.add(_BatchResult(
-            package: pkg,
-            delivered: false,
-            reason: 'código incorreto ou já usado',
-          ));
-          continue;
-        }
-        await service.confirmDelivery(
-          pkg: pkg,
-          metodo: 'codigo_retirada',
-          codigoRetirada: code,
-          retiranteNome: pkg.resident?.fullName ?? 'Morador',
-          retiranteTipo: 'morador',
-        );
-        results.add(_BatchResult(package: pkg, delivered: true));
-      } catch (e) {
-        results.add(_BatchResult(
-          package: pkg,
-          delivered: false,
-          reason: e.toString().replaceFirst('Invalid argument(s): ', ''),
-        ));
-      }
+    final code = _normalizePickupCode(_codeCtrl.text);
+    // Item 9: código errado (ou em branco) NÃO fecha a folha — o
+    // campo balança, fica com a borda vermelha e diz o que fazer.
+    if (code.isEmpty) {
+      setState(() {
+        _codeError = 'Informe o código de retirada.';
+        _shakeCount++;
+      });
+      return;
     }
-    if (!mounted) return;
     setState(() {
-      _results = results;
-      _isLoading = false;
+      _isLoading = true;
+      _codeError = null;
     });
+    try {
+      final service = DeliveryService();
+      final delivered = await service.confirmBatchDelivery(
+        packages: widget.packages,
+        codigoRetirada: code,
+        retiranteNome:
+            widget.packages.firstOrNull?.resident?.fullName ?? 'Morador',
+        retiranteTipo: 'morador',
+        entreguePor: await service.currentOperatorName(),
+      );
+      if (!mounted) return;
+      setState(() {
+        _delivered = delivered;
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      final msg = e.toString().replaceFirst('Invalid argument(s): ', '');
+      setState(() {
+        _isLoading = false;
+        // Item 9: erro de código fica no campo (shake + vermelho);
+        // qualquer outro erro vai para o mesmo lugar, com a mensagem
+        // do serviço — a folha continua aberta nos dois casos.
+        _codeError = msg.contains('Código incorreto')
+            ? msg
+            : 'Não foi possível confirmar: $msg';
+        _shakeCount++;
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final residentName =
         widget.packages.firstOrNull?.resident?.fullName ?? 'Morador';
-    final deliveredCount =
-        _results?.where((r) => r.delivered).length ?? 0;
-    final failed = _results?.where((r) => !r.delivered).toList() ?? [];
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final deliveredCount = _delivered?.length ?? 0;
+    final done = _delivered != null;
 
     return Container(
       decoration: BoxDecoration(
@@ -185,7 +161,7 @@ class _BatchDeliverySheetState extends State<BatchDeliverySheet> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Informe o código de retirada de cada encomenda (o código de 6 dígitos enviado no WhatsApp).',
+                  'Informe UM código de retirada — o código de 6 dígitos de qualquer encomenda do lote (enviado no WhatsApp) vale para todas.',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: Theme.of(context)
                             .colorScheme
@@ -194,98 +170,86 @@ class _BatchDeliverySheetState extends State<BatchDeliverySheet> {
                 ),
                 const SizedBox(height: 16),
                 ...widget.packages.map((pkg) {
-                  final result = _results?.firstWhere(
-                    (r) => r.package.id == pkg.id,
-                    orElse: () =>
-                        _BatchResult(package: pkg, delivered: false),
-                  );
-                  final showResult = _results != null;
-                  final delivered = result?.delivered ?? false;
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    child: Row(
                       children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                pkg.packageCode ?? 'Sem código',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .titleMedium
-                                    ?.copyWith(
-                                      fontFeatures: const [
-                                        FontFeature.tabularFigures(),
-                                      ],
-                                    ),
-                              ),
-                            ),
-                            Text(
-                              pkg.deliveryTypeName.isEmpty
-                                  ? ''
-                                  : pkg.deliveryTypeName,
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                            if (showResult) ...[
-                              const SizedBox(width: 8),
-                              Icon(
-                                delivered
-                                    ? Icons.check_circle_rounded
-                                    : Icons.error_outline_rounded,
-                                size: 20,
-                                color: delivered
-                                    ? Theme.of(context)
-                                        .colorScheme
-                                        .onSurfaceVariant
-                                    : Theme.of(context).colorScheme.error,
-                              ),
-                            ],
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        TextFormField(
-                          controller: _codeCtrls[pkg.id],
-                          enabled: _results == null && !_isLoading,
-                          // Teclado completo: códigos antigos podem ter
-                          // letras (ver delivery_sheet).
-                          keyboardType: TextInputType.text,
-                          textCapitalization: TextCapitalization.characters,
-                          inputFormatters: [
-                            LengthLimitingTextInputFormatter(6),
-                          ],
-                          style: const TextStyle(
-                            // Von Restorff (item 8): o código é o
-                            // elemento mais saliente da confirmação
-                            // — dígitos grandes e espaçados.
-                            fontSize: 20,
-                            letterSpacing: 4,
-                            fontFeatures: [FontFeature.tabularFigures()],
-                          ),
-                          decoration: InputDecoration(
-                            labelText: 'Código de retirada',
-                            hintText: 'Código de 6 dígitos',
-                            prefixIcon: const Icon(Icons.key_outlined),
-                            errorText: showResult && !delivered
-                                ? result?.reason
-                                : null,
+                        Expanded(
+                          child: Text(
+                            pkg.packageCode ?? 'Sem código',
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleMedium
+                                ?.copyWith(
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
                           ),
                         ),
+                        Text(
+                          pkg.deliveryTypeName.isEmpty
+                              ? ''
+                              : pkg.deliveryTypeName,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        if (done) ...[
+                          const SizedBox(width: 8),
+                          Icon(
+                            Icons.check_circle_rounded,
+                            size: 20,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
+                          ),
+                        ],
                       ],
                     ),
                   );
                 }),
-                if (_results != null) ...[
+                if (!done) ...[
+                  const SizedBox(height: 4),
+                  ShakeField(
+                    shakeCount: _shakeCount,
+                    child: TextFormField(
+                      controller: _codeCtrl,
+                      enabled: !_isLoading,
+                      // Teclado completo: códigos antigos podem ter
+                      // letras (ver delivery_sheet).
+                      keyboardType: TextInputType.text,
+                      textCapitalization: TextCapitalization.characters,
+                      inputFormatters: [
+                        LengthLimitingTextInputFormatter(6),
+                      ],
+                      onChanged: (_) {
+                        if (_codeError != null) {
+                          setState(() => _codeError = null);
+                        }
+                      },
+                      style: const TextStyle(
+                        // Von Restorff (item 8): o código é o
+                        // elemento mais saliente da confirmação
+                        // — dígitos grandes e espaçados.
+                        fontSize: 20,
+                        letterSpacing: 4,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                      decoration: InputDecoration(
+                        labelText: 'Código de retirada',
+                        hintText: 'Código de 6 dígitos',
+                        prefixIcon: const Icon(Icons.key_outlined),
+                        errorText: _codeError,
+                      ),
+                    ),
+                  ),
+                ],
+                if (done) ...[
                   const SizedBox(height: 4),
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: failed.isEmpty
-                          ? Theme.of(context).colorScheme.outlineVariant
-                          : (isDark
-                              ? AppColors.darkPendingContainer
-                              : AppColors.pendingContainer),
+                      color: Theme.of(context).colorScheme.outlineVariant,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     // Pico-fim (item 15): com tudo entregue, o resumo
@@ -294,28 +258,19 @@ class _BatchDeliverySheetState extends State<BatchDeliverySheet> {
                     // da entrega individual.
                     child: Row(
                       children: [
-                        if (failed.isEmpty)
-                          const Icon(
-                            Icons.check_circle_rounded,
-                            color: AppColors.azul,
-                            size: 28,
-                          ),
-                        if (failed.isEmpty) const SizedBox(width: 8),
+                        const Icon(
+                          Icons.check_circle_rounded,
+                          color: AppColors.azul,
+                          size: 28,
+                        ),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            failed.isEmpty
-                                ? '$deliveredCount de ${widget.packages.length} encomenda(s) entregue(s).'
-                                : '$deliveredCount de ${widget.packages.length} entregue(s). '
-                                    '${failed.length} não ${failed.length == 1 ? 'foi entregue' : 'foram entregues'} e continua(m) aguardando retirada.',
+                            '$deliveredCount de ${widget.packages.length} encomenda(s) entregue(s).',
                             style: Theme.of(context)
                                 .textTheme
                                 .labelLarge
                                 ?.copyWith(
-                                  color: failed.isEmpty
-                                      ? Theme.of(context).colorScheme.onSurface
-                                      : (isDark
-                                          ? AppColors.darkPending
-                                          : AppColors.pending),
                                   fontFeatures: const [
                                     FontFeature.tabularFigures(),
                                   ],
@@ -334,10 +289,10 @@ class _BatchDeliverySheetState extends State<BatchDeliverySheet> {
               FilledButton.icon(
                 onPressed: _isLoading
                     ? null
-                    : _results == null
-                        ? _confirm
-                        : () => Navigator.of(context)
-                            .pop(deliveredCount > 0),
+                    : done
+                        ? () => Navigator.of(context)
+                            .pop(deliveredCount > 0)
+                        : _confirm,
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.azul,
                   foregroundColor: Colors.white,
@@ -353,14 +308,14 @@ class _BatchDeliverySheetState extends State<BatchDeliverySheet> {
                         child: CircularProgressIndicator(
                             strokeWidth: 2, color: Colors.white),
                       )
-                    : Icon(_results == null
-                        ? Icons.check_circle_outline
-                        : Icons.done_rounded),
+                    : Icon(done
+                        ? Icons.done_rounded
+                        : Icons.check_circle_outline),
                 label: Text(_isLoading
                     ? 'Confirmando...'
-                    : _results == null
-                        ? 'Confirmar retirada (${widget.packages.length})'
-                        : 'Concluir'),
+                    : done
+                        ? 'Concluir'
+                        : 'Confirmar retirada (${widget.packages.length})'),
               ),
             ],
           ),

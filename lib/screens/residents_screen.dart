@@ -39,6 +39,10 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
   /// Encomendas aguardando retirada por morador (morador_id -> qtd).
   Map<String, int> _pendingByResident = {};
 
+  /// Item 6.1 (1.0.30+31): PIN fixo habilitado no condomínio?
+  /// Default true (como hoje) até as configurações carregarem.
+  bool _pinEnabled = true;
+
   @override
   void initState() {
     super.initState();
@@ -75,6 +79,8 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
               : TextNormalize.noAccents(_searchQuery),
         ),
         supabase.getPackageCountsByResident(),
+        // Item 6.1: PIN fixo habilitado no condomínio?
+        supabase.isPinEnabled(),
       ]);
       final residents = results[0] as List<Resident>;
       final counts =
@@ -85,6 +91,7 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
       setState(() {
         _residents = residents;
         _pendingByResident = pendingByResident;
+        _pinEnabled = results[2] as bool;
         _isLoading = false;
       });
     } catch (e) {
@@ -231,12 +238,13 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
       return;
     }
 
-    // R3: checa ANTES — moradores com encomendas não podem ser
-    // excluídos (as FKs de protocolos/notificacoes não têm
-    // ON DELETE) e o erro do banco não explicava isso.
-    int total;
+    // Item 8 (1.0.30+31): a regra mudou — só encomenda PENDENTE
+    // barra a exclusão. As entregues ficam no histórico, sem o
+    // morador vinculado (SQL 013; sem ele, a exclusão falha na FK
+    // e o erro real aparece no aviso).
+    int pending;
     try {
-      total = await SupabaseService().countPackagesByResident(resident.id);
+      pending = await SupabaseService().countPendingByResident(resident.id);
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -250,15 +258,15 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
       return;
     }
     if (!mounted) return;
-    if (total > 0) {
+    if (pending > 0) {
       await showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
           title: const Text('Não é possível excluir'),
           content: Text(
-            'Este morador tem $total encomenda${total == 1 ? '' : 's'} '
-            'registrada${total == 1 ? '' : 's'} — exclua ou arquive as '
-            'encomendas primeiro.',
+            'Este morador tem $pending encomenda${pending == 1 ? '' : 's'} '
+            'pendente${pending == 1 ? '' : 's'} aguardando retirada — '
+            'entregue ${pending == 1 ? 'a encomenda' : 'as encomendas'} primeiro.',
             style: AppText.tabular(Theme.of(context).textTheme.bodyMedium),
           ),
           actions: [
@@ -277,7 +285,8 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Excluir Morador'),
         content: Text(
-          'Deseja excluir "${resident.fullName}"? Esta ação não pode ser desfeita.',
+          'Deseja excluir "${resident.fullName}"? Esta ação não pode ser desfeita. '
+          'O histórico das encomendas já entregues fica registrado, sem o morador vinculado.',
         ),
         actions: [
           TextButton(
@@ -421,7 +430,9 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
                               onDelete: _isAdmin
                                   ? () => _deleteResident(resident)
                                   : null,
-                              onSetPin: () => _setResidentPin(resident),
+                              onSetPin: _pinEnabled
+                                  ? () => _setResidentPin(resident)
+                                  : null,
                               onAuthorized: () => _manageAuthorized(resident),
                             ),
                           );
@@ -630,67 +641,6 @@ class _AuthorizedSheetState extends State<_AuthorizedSheet> {
     });
   }
 
-  Future<void> _add() async {
-    final nome = TextEditingController();
-    final parentesco = TextEditingController();
-    final telefone = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Autorizar retirada'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nome,
-              decoration: const InputDecoration(
-                labelText: 'Nome *',
-              ),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: parentesco,
-              decoration: const InputDecoration(
-                labelText: 'Parentesco (ex.: filho, cônjuge)',
-              ),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: telefone,
-              keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(
-                labelText: 'Telefone (opcional)',
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Autorizar'),
-          ),
-        ],
-      ),
-    );
-    if (ok == true && nome.text.trim().isNotEmpty) {
-      await _service.addAuthorizedPerson(
-        residentId: widget.resident.id,
-        nome: nome.text.trim(),
-        parentesco:
-            parentesco.text.trim().isEmpty ? null : parentesco.text.trim(),
-        telefone: telefone.text.trim().isEmpty ? null : telefone.text.trim(),
-      );
-      _load();
-    }
-    nome.dispose();
-    parentesco.dispose();
-    telefone.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -735,8 +685,7 @@ class _AuthorizedSheetState extends State<_AuthorizedSheet> {
                         child: Padding(
                           padding: EdgeInsets.all(24),
                           child: Text(
-                            'Nenhuma pessoa autorizada cadastrada.\n'
-                            'Use o botão abaixo para autorizar.',
+                            'Nenhuma pessoa autorizada cadastrada.',
                             textAlign: TextAlign.center,
                           ),
                         ),
@@ -765,17 +714,6 @@ class _AuthorizedSheetState extends State<_AuthorizedSheet> {
                           );
                         },
                       ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: FilledButton.icon(
-              onPressed: _add,
-              style: FilledButton.styleFrom(
-                minimumSize: const Size(double.infinity, 48),
-              ),
-              icon: const Icon(Icons.person_add_alt_1_outlined),
-              label: const Text('Adicionar autorizado'),
-            ),
           ),
         ],
       ),

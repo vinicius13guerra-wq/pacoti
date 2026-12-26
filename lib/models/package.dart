@@ -68,6 +68,10 @@ class Package {
   final DateTime? contestadaEm;
   final String? contestacaoMotivo;
 
+  /// Quem registrou a encomenda na portaria (nome/e-mail gravado no
+  /// cadastro — item 11, 1.0.30+31). Null em registros antigos.
+  final String? registradoPorNome;
+
   Package({
     required this.id,
     this.residentId,
@@ -99,6 +103,7 @@ class Package {
     this.confirmacaoPendente = false,
     this.contestadaEm,
     this.contestacaoMotivo,
+    this.registradoPorNome,
   });
 
   /// Dados de entrega agrupados (para modal/comprovante).
@@ -158,9 +163,16 @@ class Package {
       confirmacaoPendente: json['confirmacao_pendente'] == true,
       contestadaEm: _parseDate(json['contestada_em']),
       contestacaoMotivo: _str(json['contestacao_motivo']),
+      registradoPorNome: _str(json['registrado_por_nome']),
     );
   }
 
+  /// Item 12 (1.0.30+31): o copyWith anterior descartava todos os
+  /// campos de entrega (retirante, entregue_por, confirmação
+  /// pendente...) — a atualização otimista do Rastreio perdia a
+  /// confirmação pendente e a folha de detalhes deixava de mostrar
+  /// os botões "Morador confirmou / Contestar" até o reload. Agora
+  /// carrega tudo.
   Package copyWith({
     String? id,
     String? residentId,
@@ -177,6 +189,22 @@ class Package {
     DateTime? updatedAt,
     Resident? resident,
     DateTime? lastNotifiedAt,
+    String? destinatario,
+    String? codigoRetirada,
+    DateTime? codigoRetiradaUsadoEm,
+    String? retiranteNome,
+    String? retiranteDocumento,
+    String? retiranteTipo,
+    String? retiranteAutorizadoPor,
+    String? retiradaMetodo,
+    String? assinaturaUrl,
+    String? fotoEntregaUrl,
+    String? entreguePor,
+    String? observacaoEntrega,
+    bool? confirmacaoPendente,
+    DateTime? contestadaEm,
+    String? contestacaoMotivo,
+    String? registradoPorNome,
   }) {
     return Package(
       id: id ?? this.id,
@@ -194,6 +222,25 @@ class Package {
       updatedAt: updatedAt ?? this.updatedAt,
       resident: resident ?? this.resident,
       lastNotifiedAt: lastNotifiedAt ?? this.lastNotifiedAt,
+      destinatario: destinatario ?? this.destinatario,
+      codigoRetirada: codigoRetirada ?? this.codigoRetirada,
+      codigoRetiradaUsadoEm:
+          codigoRetiradaUsadoEm ?? this.codigoRetiradaUsadoEm,
+      retiranteNome: retiranteNome ?? this.retiranteNome,
+      retiranteDocumento: retiranteDocumento ?? this.retiranteDocumento,
+      retiranteTipo: retiranteTipo ?? this.retiranteTipo,
+      retiranteAutorizadoPor:
+          retiranteAutorizadoPor ?? this.retiranteAutorizadoPor,
+      retiradaMetodo: retiradaMetodo ?? this.retiradaMetodo,
+      assinaturaUrl: assinaturaUrl ?? this.assinaturaUrl,
+      fotoEntregaUrl: fotoEntregaUrl ?? this.fotoEntregaUrl,
+      entreguePor: entreguePor ?? this.entreguePor,
+      observacaoEntrega: observacaoEntrega ?? this.observacaoEntrega,
+      confirmacaoPendente:
+          confirmacaoPendente ?? this.confirmacaoPendente,
+      contestadaEm: contestadaEm ?? this.contestadaEm,
+      contestacaoMotivo: contestacaoMotivo ?? this.contestacaoMotivo,
+      registradoPorNome: registradoPorNome ?? this.registradoPorNome,
     );
   }
 }

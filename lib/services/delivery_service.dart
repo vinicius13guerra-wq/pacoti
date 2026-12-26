@@ -188,6 +188,11 @@ class DeliveryService {
     String? observacao,
     Uint8List? assinaturaBytes,
     Uint8List? fotoBytes,
+    // Item 5 (lote): o código já foi validado contra o lote — não
+    // revalida por encomenda (cada código só vale uma vez).
+    bool codigoJaValidado = false,
+    // Item 5: no lote, só a encomenda dona do código marca o uso.
+    bool marcarCodigoUsado = true,
   }) async {
     final residentId = pkg.residentId;
 
@@ -202,8 +207,9 @@ class DeliveryService {
       }
     }
     if (metodo == 'codigo_retirada' || metodo.startsWith('codigo_')) {
-      if (codigoRetirada == null ||
-          !await validatePickupCode(pkg.id, codigoRetirada)) {
+      if (!codigoJaValidado &&
+          (codigoRetirada == null ||
+              !await validatePickupCode(pkg.id, codigoRetirada))) {
         throw ArgumentError('Código de retirada inválido ou já utilizado.');
       }
     }
@@ -261,7 +267,7 @@ class DeliveryService {
       'confirmacao_pendente': true,
       'updated_at': now,
     };
-    if (metodo.contains('codigo')) {
+    if (metodo.contains('codigo') && marcarCodigoUsado) {
       data['codigo_retirada_usado_em'] = now;
     }
 
@@ -285,6 +291,65 @@ class DeliveryService {
     } catch (_) {}
 
     return Package.fromJson(Map<String, dynamic>.from(updated as Map));
+  }
+
+  /// Nome de quem está operando (item 11): nome do perfil, ou o
+  /// e-mail do login quando o perfil não carrega. Vai para
+  /// `entregue_por` em cada entrega confirmada.
+  Future<String?> currentOperatorName() async {
+    try {
+      final profile = await SupabaseService().getCurrentUserProfile();
+      final name = profile?.displayName.trim();
+      if (name != null && name.isNotEmpty) return name;
+    } catch (_) {}
+    return _client.auth.currentUser?.email;
+  }
+
+  /// Item 5 (1.0.30+31): retirada em lote — UM único código retira
+  /// 2+ encomendas do MESMO morador. O código é validado contra
+  /// qualquer encomenda do lote (a primeira que aceitar); o
+  /// histórico continua por encomenda (um `confirmDelivery` por
+  /// pacote, com o mesmo método e retirante). Só a encomenda dona
+  /// do código marca `codigo_retirada_usado_em`.
+  ///
+  /// Código errado: ArgumentError com a mensagem amigável — a folha
+  /// fica na tela, balança o campo e mostra o que fazer.
+  Future<List<Package>> confirmBatchDelivery({
+    required List<Package> packages,
+    required String codigoRetirada,
+    String? retiranteNome,
+    String? retiranteTipo,
+    String? entreguePor,
+  }) async {
+    if (packages.isEmpty) {
+      throw ArgumentError('Selecione ao menos uma encomenda.');
+    }
+    // O código vale se for o de QUALQUER encomenda do lote.
+    String? matchedId;
+    for (final pkg in packages) {
+      if (await validatePickupCode(pkg.id, codigoRetirada)) {
+        matchedId = pkg.id;
+        break;
+      }
+    }
+    if (matchedId == null) {
+      throw ArgumentError(
+          'Código incorreto. Confira os 6 dígitos com o morador e tente de novo.');
+    }
+    final delivered = <Package>[];
+    for (final pkg in packages) {
+      delivered.add(await confirmDelivery(
+        pkg: pkg,
+        metodo: 'codigo_retirada',
+        codigoRetirada: codigoRetirada,
+        retiranteNome: retiranteNome,
+        retiranteTipo: retiranteTipo,
+        entreguePor: entreguePor,
+        codigoJaValidado: true,
+        marcarCodigoUsado: pkg.id == matchedId,
+      ));
+    }
+    return delivered;
   }
 
   /// Morador confirma que recebeu (encerra a janela de 24h).

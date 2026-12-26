@@ -52,7 +52,8 @@ class SupabaseService {
       'created_at, updated_at, last_notified_at, destinatario, '
       'retirante_nome, retirante_documento, retirante_tipo, '
       'retirante_autorizado_por, retirada_metodo, assinatura_url, '
-      'foto_entrega_url, entregue_por, observacao_entrega, '
+      'foto_entrega_url, entregue_por, registrado_por_nome, '
+      'observacao_entrega, '
       'confirmacao_pendente, contestada_em, contestacao_motivo';
   static const packageSelect =
       '$packageColumns, morador:moradores($residentColumns), '
@@ -108,9 +109,26 @@ class SupabaseService {
     }
   }
 
-  /// Resolve o nome do tipo de entrega para UUID
+  /// Resolve o nome do tipo de entrega para UUID.
+  ///
+  /// Item 2 (1.0.30+31): o filtro do Rastreio digitava o nome
+  /// ("correios") e a busca aqui era exata e sensível a caixa e
+  /// acento — "correios" não achava "Correios", devolvia null e o
+  /// filtro era silenciosamente ignorado. Agora aceita o nome como
+  /// digitado (sem diferenciar maiúsculas/acentos) e também o
+  /// próprio UUID, quando o filtro já traz o id.
   String? getDeliveryTypeId(String name) {
-    return _deliveryTypeNameToId[name];
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return null;
+    // Já é um UUID conhecido: usa direto.
+    if (_deliveryTypeIdToName.containsKey(trimmed)) return trimmed;
+    final exact = _deliveryTypeNameToId[trimmed];
+    if (exact != null) return exact;
+    final norm = _normalize(trimmed);
+    for (final entry in _deliveryTypeNameToId.entries) {
+      if (_normalize(entry.key) == norm) return entry.value;
+    }
+    return null;
   }
 
   /// Resolve UUID para nome do tipo de entrega
@@ -260,6 +278,76 @@ class SupabaseService {
     _cachedCondoId = null;
     _cachedCondoUid = null;
     _condoLoaded = false;
+    _condoSettingsCache = null;
+  }
+
+  // --- Configurações por condomínio (item 6, SQL 012) ---
+  //
+  // Tabela configuracoes_condominio (uma linha por condomínio):
+  // pin_fixo_habilitado (o PIN de 4 dígitos do morador vale no
+  // condomínio) e logout_horas (tempo do turno do porteiro).
+  // Fail-open com os defaults atuais (PIN ligado, 12h) quando a
+  // tabela ainda não existe (SQL 012 não rodado) ou sem condomínio:
+  // sem o SQL, o app mantém o comportamento de hoje.
+
+  ({bool pinEnabled, int logoutHours})? _condoSettingsCache;
+
+  /// Configurações do condomínio atual, com cache em memória.
+  /// [forceRefresh] recarrega do banco (usar depois de salvar).
+  Future<({bool pinEnabled, int logoutHours})> getCondoSettings({
+    bool forceRefresh = false,
+  }) async {
+    if (_condoSettingsCache != null && !forceRefresh) {
+      return _condoSettingsCache!;
+    }
+    const defaults = (pinEnabled: true, logoutHours: 12);
+    try {
+      final condoId = await ensureCurrentCondominiumId();
+      if (condoId == null) return _condoSettingsCache = defaults;
+      final row = await Supabase.instance.client
+          .from('configuracoes_condominio')
+          .select('pin_fixo_habilitado, logout_horas')
+          .eq('condominio_id', condoId)
+          .maybeSingle();
+      if (row == null) return _condoSettingsCache = defaults;
+      final settings = (
+        pinEnabled: (row['pin_fixo_habilitado'] as bool?) ?? true,
+        logoutHours: (row['logout_horas'] as num?)?.toInt() ?? 12,
+      );
+      return _condoSettingsCache = settings;
+    } catch (_) {
+      return _condoSettingsCache = defaults;
+    }
+  }
+
+  /// O PIN fixo do morador está habilitado neste condomínio?
+  Future<bool> isPinEnabled() async =>
+      (await getCondoSettings()).pinEnabled;
+
+  /// Salva as configurações do condomínio atual (só admin/síndico:
+  /// o RLS da 012 barra os demais). Atualiza o cache em memória.
+  Future<void> saveCondoSettings({
+    required bool pinEnabled,
+    required int logoutHours,
+  }) async {
+    final condoId = await ensureCurrentCondominiumId();
+    if (condoId == null) throw Exception('Sem condomínio vinculado');
+    await Supabase.instance.client
+        .from('configuracoes_condominio')
+        .upsert({
+          'condominio_id': condoId,
+          'pin_fixo_habilitado': pinEnabled,
+          'logout_horas': logoutHours,
+          'updated_at': DateTime.now().toIso8601String(),
+        }, onConflict: 'condominio_id');
+    _condoSettingsCache =
+        (pinEnabled: pinEnabled, logoutHours: logoutHours);
+  }
+
+  /// Limpa o cache das configurações (usar ao sair da conta ou
+  /// depois de salvar por fora do app).
+  void clearCondoSettingsCache() {
+    _condoSettingsCache = null;
   }
 
   /// Vincula o usuário logado a um condomínio (e atualiza o cache).
@@ -505,7 +593,22 @@ class SupabaseService {
     return Resident.fromJson(response);
   }
 
+  /// Item 8 (1.0.30+31): exclui o morador pela RPC delete_morador
+  /// (SQL 013) — ela barra quando há encomenda pendente e mantém
+  /// o histórico das entregues (desvincula, não apaga). Sem o SQL
+  /// 013, cai no DELETE direto de antes: a exclusão de quem só tem
+  /// entregues falha na FK e o erro real aparece na tela.
   Future<void> deleteResident(String id) async {
+    try {
+      await Supabase.instance.client.rpc(
+        'delete_morador',
+        params: {'p_morador_id': id},
+      );
+      return;
+    } on PostgrestException catch (e) {
+      if (!e.message.contains('delete_morador')) rethrow;
+      // SQL 013 não rodado: DELETE direto (comportamento antigo).
+    }
     final condoId = await ensureCurrentCondominiumId();
     var query = Supabase.instance.client
         .from(SupabaseConfig.residentsTable)
@@ -523,6 +626,12 @@ class SupabaseService {
   /// moradores), sobre o conjunto já limitado.
   /// [notifyFilter]: 'avisadas' (last_notified_at não nulo) ou
   /// 'nao_avisadas' (nulo). [limit]: teto de linhas (padrão 500).
+  ///
+  /// Item 17 (1.0.30+31): cada situação tem o seu próprio campo de
+  /// data — recebimento (data_recebimento), entrega (data_entrega)
+  /// e aviso (last_notified_at). [dateFrom]/[dateTo] continuam
+  /// valendo para o recebimento (compat: a Home usa dateTo para
+  /// contar pendentes antigas).
   Future<List<Package>> getPackages({
     String? residentId,
     String? deliveryTypeId,
@@ -531,6 +640,12 @@ class SupabaseService {
     String? apartment,
     DateTime? dateFrom,
     DateTime? dateTo,
+    DateTime? receivedDateFrom,
+    DateTime? receivedDateTo,
+    DateTime? deliveredDateFrom,
+    DateTime? deliveredDateTo,
+    DateTime? notifiedDateFrom,
+    DateTime? notifiedDateTo,
     String? status,
     String? notifyFilter,
     int limit = 500,
@@ -551,13 +666,50 @@ class SupabaseService {
     } else if (notifyFilter == 'avisadas') {
       query = query.not('last_notified_at', 'is', null);
     }
-    if (dateFrom != null) {
-      final start = DateTime(dateFrom.year, dateFrom.month, dateFrom.day);
+    // Item 17: cada data filtra a sua coluna. O intervalo é
+    // inclusivo nos dois lados (o "até" usa o dia seguinte com
+    // lt, como o filtro antigo já fazia).
+    final rFrom = receivedDateFrom ?? dateFrom;
+    final rTo = receivedDateTo ?? dateTo;
+    if (rFrom != null) {
+      final start = DateTime(rFrom.year, rFrom.month, rFrom.day);
       query = query.gte('data_recebimento', start.toIso8601String());
     }
-    if (dateTo != null) {
-      final nextDay = DateTime(dateTo.year, dateTo.month, dateTo.day + 1);
+    if (rTo != null) {
+      final nextDay = DateTime(rTo.year, rTo.month, rTo.day + 1);
       query = query.lt('data_recebimento', nextDay.toIso8601String());
+    }
+    if (deliveredDateFrom != null) {
+      final start = DateTime(
+        deliveredDateFrom.year,
+        deliveredDateFrom.month,
+        deliveredDateFrom.day,
+      );
+      query = query.gte('data_entrega', start.toIso8601String());
+    }
+    if (deliveredDateTo != null) {
+      final nextDay = DateTime(
+        deliveredDateTo.year,
+        deliveredDateTo.month,
+        deliveredDateTo.day + 1,
+      );
+      query = query.lt('data_entrega', nextDay.toIso8601String());
+    }
+    if (notifiedDateFrom != null) {
+      final start = DateTime(
+        notifiedDateFrom.year,
+        notifiedDateFrom.month,
+        notifiedDateFrom.day,
+      );
+      query = query.gte('last_notified_at', start.toIso8601String());
+    }
+    if (notifiedDateTo != null) {
+      final nextDay = DateTime(
+        notifiedDateTo.year,
+        notifiedDateTo.month,
+        notifiedDateTo.day + 1,
+      );
+      query = query.lt('last_notified_at', nextDay.toIso8601String());
     }
     var response = await query
         .order('data_recebimento', ascending: false)
@@ -691,6 +843,14 @@ class SupabaseService {
   Future<int> countPackagesByResident(String residentId) async {
     final counts = await getPackageCountsByResident();
     return counts[residentId]?.total ?? 0;
+  }
+
+  /// Encomendas PENDENTES de um morador (item 8, 1.0.30+31): a nova
+  /// regra de exclusão só barra quando há pendente — entregues não
+  /// bloqueiam mais. Usa a mesma contagem por morador (009).
+  Future<int> countPendingByResident(String residentId) async {
+    final counts = await getPackageCountsByResident();
+    return counts[residentId]?.pendentes ?? 0;
   }
 
   Future<Package> createPackage(Map<String, dynamic> data) async {

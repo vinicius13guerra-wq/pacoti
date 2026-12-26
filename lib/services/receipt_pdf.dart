@@ -56,6 +56,10 @@ class ReceiptPdf {
               _row('Documento', pkg.retiranteDocumento!),
             _row('Validação', proof.metodoLabel),
             if (pkg.entreguePor != null) _row('Porteiro', pkg.entreguePor!),
+            // Item 11 (1.0.30+31): quem cadastrou a encomenda na
+            // portaria (nulo em registros antigos).
+            if (pkg.registradoPorNome != null)
+              _row('Registrado por', pkg.registradoPorNome!),
             _row('Status', proof.statusLabel),
             pw.SizedBox(height: 16),
             pw.Text(

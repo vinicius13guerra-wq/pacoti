@@ -9,6 +9,18 @@ import '../services/supabase_service.dart';
 
 /// Relatórios do Pacoti (só admin_master e admin_condominio).
 ///
+/// Item 13 (1.0.30+31): a tela virou um hub — 8 botões, um por
+/// relatório específico. Cada botão abre o conteúdo que já existia
+/// (nada foi recriado):
+/// - Operações -> seção "Totais" (cards de contagem)
+/// - Operações com restrição -> lista de auditoria (SQL 007)
+/// - Moradores -> contagem + ranking por morador
+/// - Entregas realizadas -> entregues + por tipo (só entregues)
+/// - Entregas pendentes -> a receber + por tipo (só pendentes)
+/// - Porteiros -> "Encomendas por porteiro"
+/// - Condomínios (só master) -> "Encomendas por condomínio"
+/// - Tipos de entrega -> "Encomendas por tipo de entrega"
+///
 /// Agregação no cliente, a partir das leituras que já existem:
 /// - protocolos e moradores: leitura direta via PostgREST com
 ///   `.eq('condominio_id', ...)` — o `Package`/`Resident` não
@@ -29,6 +41,22 @@ class ReportsScreen extends StatefulWidget {
 
   @override
   State<ReportsScreen> createState() => _ReportsScreenState();
+}
+
+/// Um relatório do hub (item 13).
+enum _ReportKind {
+  operacoes('Operações', Icons.dashboard_rounded),
+  restricao('Operações com restrição', Icons.shield_rounded),
+  moradores('Moradores', Icons.people_rounded),
+  entregues('Entregas realizadas', Icons.check_circle_rounded),
+  pendentes('Entregas pendentes', Icons.hourglass_top_rounded),
+  porteiros('Porteiros', Icons.badge_rounded),
+  condominios('Condomínios', Icons.apartment_rounded),
+  tipos('Tipos de entrega', Icons.local_shipping_rounded);
+
+  const _ReportKind(this.title, this.icon);
+  final String title;
+  final IconData icon;
 }
 
 class _ReportsScreenState extends State<ReportsScreen> {
@@ -61,6 +89,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   /// Operações com restrição (auditoria), mais recentes primeiro.
   List<Map<String, dynamic>> _audit = [];
+
+  /// Item 13: relatório selecionado no hub (null = o hub).
+  _ReportKind? _selected;
 
   @override
   void initState() {
@@ -100,8 +131,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final condoFilter = _selectedCondoId;
 
     var pkgQuery = client.from('protocolos').select(
-      'id, status, condominio_id, tipo_entrega_id, tipo_entrega_outro, '
-      'registrado_por, registrado_por_nome',
+      'id, status, condominio_id, morador_id, tipo_entrega_id, '
+      'tipo_entrega_outro, registrado_por, registrado_por_nome',
     );
     if (condoFilter != null) {
       pkgQuery = pkgQuery.eq('condominio_id', condoFilter);
@@ -116,7 +147,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
         .order('data_recebimento', ascending: false)
         .limit(500);
 
-    var resQuery = client.from('moradores').select('id, condominio_id');
+    var resQuery = client
+        .from('moradores')
+        .select('id, condominio_id, nome, sobrenome');
     if (condoFilter != null) {
       resQuery = resQuery.eq('condominio_id', condoFilter);
     }
@@ -203,10 +236,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
     return 'Não identificado';
   }
 
-  /// Encomendas por tipo de entrega.
-  List<MapEntry<String, int>> get _byType {
+  /// Encomendas por tipo de entrega, opcionalmente só de um status
+  /// ('entregue' / 'recebido') — item 13.
+  List<MapEntry<String, int>> _byTypeFor(String? status) {
     final counts = <String, int>{};
     for (final p in _packages) {
+      if (status != null && p['status'] != status) continue;
       final typeId = p['tipo_entrega_id']?.toString();
       var name = typeId != null ? (_typeNames[typeId] ?? '') : '';
       if (name.isEmpty) name = 'Sem tipo';
@@ -219,6 +254,35 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final entries = counts.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
     return entries;
+  }
+
+  List<MapEntry<String, int>> get _byType => _byTypeFor(null);
+
+  /// Encomendas por morador (item 13): conta as encomendas
+  /// carregadas por morador_id e resolve o nome nas linhas de
+  /// moradores. Moradores sem encomenda no período não aparecem.
+  List<MapEntry<String, int>> get _byResident {
+    final counts = <String, int>{};
+    for (final p in _packages) {
+      final id = p['morador_id']?.toString();
+      if (id == null) continue;
+      counts[id] = (counts[id] ?? 0) + 1;
+    }
+    final entries = counts.entries
+        .map((e) => MapEntry(_residentName(e.key), e.value))
+        .toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    return entries;
+  }
+
+  String _residentName(String id) {
+    for (final r in _residents) {
+      if (r['id']?.toString() == id) {
+        final nome = '${r['nome'] ?? ''} ${r['sobrenome'] ?? ''}'.trim();
+        if (nome.isNotEmpty) return nome;
+      }
+    }
+    return 'Morador';
   }
 
   /// Encomendas por condomínio (só o master, com todos os condomínios).
@@ -315,7 +379,16 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Relatórios'),
+        // Item 13: no detalhe, o título é o relatório e a seta
+        // volta ao hub; no hub, o título é "Relatórios".
+        title: Text(_selected == null ? 'Relatórios' : _selected!.title),
+        leading: _selected == null
+            ? null
+            : IconButton(
+                icon: const Icon(Icons.arrow_back_rounded),
+                tooltip: 'Voltar aos relatórios',
+                onPressed: () => setState(() => _selected = null),
+              ),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
@@ -339,55 +412,208 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   if (_isMaster) _buildCondoFilter(scheme),
                   _buildPeriodFilter(),
                   const SizedBox(height: 8),
-                  _buildSectionTitle(
-                    scheme,
-                    Icons.dashboard_rounded,
-                    'Totais',
-                  ),
-                  _buildCountCards(scheme),
-                  const SizedBox(height: 24),
-                  _buildSectionTitle(
-                    scheme,
-                    Icons.inventory_2_rounded,
-                    'Encomendas por porteiro',
-                  ),
-                  _buildRankedList(
-                    scheme,
-                    _byPorter.map((e) => MapEntry(_porterName(e.key), e.value)),
-                    emptyText: 'Nenhuma encomenda registrada.',
-                  ),
-                  const SizedBox(height: 24),
-                  _buildSectionTitle(
-                    scheme,
-                    Icons.local_shipping_rounded,
-                    'Encomendas por tipo de entrega',
-                  ),
-                  _buildRankedList(scheme, _byType),
-                  if (_isMaster) ...[
-                    const SizedBox(height: 24),
-                    _buildSectionTitle(
-                      scheme,
-                      Icons.apartment_rounded,
-                      'Encomendas por condomínio',
-                    ),
-                    _buildRankedList(
-                      scheme,
-                      _byCondo.map(
-                        (e) => MapEntry(_condoName(e.key), e.value),
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 24),
-                  _buildSectionTitle(
-                    scheme,
-                    Icons.shield_rounded,
-                    'Operações com restrição',
-                  ),
-                  _buildAuditList(scheme),
+                  // Item 13: hub de relatórios — os filtros acima
+                  // valem para qualquer relatório selecionado.
+                  if (_selected == null)
+                    _buildHub(scheme)
+                  else
+                    _buildSelectedReport(scheme),
                 ],
               ),
             ),
     );
+  }
+
+  /// Item 13: o hub — um botão por relatório específico, com o
+  /// número principal de cada um. "Condomínios" só para o master.
+  Widget _buildHub(ColorScheme scheme) {
+    final kinds = _ReportKind.values.where((k) {
+      if (k == _ReportKind.condominios) return _isMaster;
+      return true;
+    }).toList();
+    return GridView.count(
+      crossAxisCount: 2,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      mainAxisSpacing: 12,
+      crossAxisSpacing: 12,
+      childAspectRatio: 1.6,
+      children: [
+        for (final kind in kinds)
+          _ReportButton(
+            scheme: scheme,
+            title: kind.title,
+            icon: kind.icon,
+            value: _hubValue(kind),
+            onTap: () => setState(() => _selected = kind),
+          ),
+      ],
+    );
+  }
+
+  int _hubValue(_ReportKind kind) {
+    return switch (kind) {
+      _ReportKind.operacoes => _total,
+      _ReportKind.restricao => _audit.length,
+      _ReportKind.moradores => _residents.length,
+      _ReportKind.entregues => _delivered,
+      _ReportKind.pendentes => _received,
+      _ReportKind.porteiros => _porteiros.length,
+      _ReportKind.condominios => _condos.length,
+      _ReportKind.tipos => _byType.length,
+    };
+  }
+
+  /// Item 13: o conteúdo do relatório selecionado — sempre o
+  /// conteúdo que já existia na tela, sem recriar nada.
+  Widget _buildSelectedReport(ColorScheme scheme) {
+    switch (_selected!) {
+      case _ReportKind.operacoes:
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildSectionTitle(scheme, Icons.dashboard_rounded, 'Totais'),
+            _buildCountCards(scheme),
+          ],
+        );
+      case _ReportKind.restricao:
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildSectionTitle(
+              scheme,
+              Icons.shield_rounded,
+              'Operações com restrição',
+            ),
+            _buildAuditList(scheme),
+          ],
+        );
+      case _ReportKind.moradores:
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildSectionTitle(scheme, Icons.people_rounded, 'Moradores'),
+            _CountCard(
+              scheme: scheme,
+              label: 'Moradores',
+              value: _residents.length,
+              icon: Icons.people_rounded,
+            ),
+            const SizedBox(height: 16),
+            _buildSectionTitle(
+              scheme,
+              Icons.inventory_2_rounded,
+              'Encomendas por morador',
+            ),
+            _buildRankedList(
+              scheme,
+              _byResident,
+              emptyText: 'Nenhuma encomenda registrada no período.',
+            ),
+          ],
+        );
+      case _ReportKind.entregues:
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildSectionTitle(
+              scheme,
+              Icons.check_circle_rounded,
+              'Entregas realizadas',
+            ),
+            _CountCard(
+              scheme: scheme,
+              label: 'Entregues',
+              value: _delivered,
+              icon: Icons.check_circle_rounded,
+            ),
+            const SizedBox(height: 16),
+            _buildSectionTitle(
+              scheme,
+              Icons.local_shipping_rounded,
+              'Por tipo de entrega',
+            ),
+            _buildRankedList(
+              scheme,
+              _byTypeFor('entregue'),
+              emptyText: 'Nenhuma entrega no período.',
+            ),
+          ],
+        );
+      case _ReportKind.pendentes:
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildSectionTitle(
+              scheme,
+              Icons.hourglass_top_rounded,
+              'Entregas pendentes',
+            ),
+            _CountCard(
+              scheme: scheme,
+              label: 'A receber',
+              value: _received,
+              icon: Icons.hourglass_top_rounded,
+            ),
+            const SizedBox(height: 16),
+            _buildSectionTitle(
+              scheme,
+              Icons.local_shipping_rounded,
+              'Por tipo de entrega',
+            ),
+            _buildRankedList(
+              scheme,
+              _byTypeFor('recebido'),
+              emptyText: 'Nenhuma encomenda pendente no período.',
+            ),
+          ],
+        );
+      case _ReportKind.porteiros:
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildSectionTitle(
+              scheme,
+              Icons.inventory_2_rounded,
+              'Encomendas por porteiro',
+            ),
+            _buildRankedList(
+              scheme,
+              _byPorter.map((e) => MapEntry(_porterName(e.key), e.value)),
+              emptyText: 'Nenhuma encomenda registrada.',
+            ),
+          ],
+        );
+      case _ReportKind.condominios:
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildSectionTitle(
+              scheme,
+              Icons.apartment_rounded,
+              'Encomendas por condomínio',
+            ),
+            _buildRankedList(
+              scheme,
+              _byCondo.map(
+                (e) => MapEntry(_condoName(e.key), e.value),
+              ),
+            ),
+          ],
+        );
+      case _ReportKind.tipos:
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildSectionTitle(
+              scheme,
+              Icons.local_shipping_rounded,
+              'Encomendas por tipo de entrega',
+            ),
+            _buildRankedList(scheme, _byType),
+          ],
+        );
+    }
   }
 
   Widget _buildCondoFilter(ColorScheme scheme) {
@@ -661,6 +887,77 @@ class _ReportsScreenState extends State<ReportsScreen> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Botão do hub de relatórios (item 13): ícone + título + o número
+/// principal do relatório.
+class _ReportButton extends StatelessWidget {
+  const _ReportButton({
+    required this.scheme,
+    required this.title,
+    required this.icon,
+    required this.value,
+    required this.onTap,
+  });
+
+  final ColorScheme scheme;
+  final String title;
+  final IconData icon;
+  final int value;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: EdgeInsets.zero,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    icon,
+                    color: scheme.brightness == Brightness.dark
+                        ? AppColors.azulOnDark
+                        : AppColors.azul,
+                    size: 22,
+                  ),
+                  const Spacer(),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    color: scheme.onSurfaceVariant,
+                    size: 20,
+                  ),
+                ],
+              ),
+              const Spacer(),
+              Text(
+                '$value',
+                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                      color: scheme.onSurface,
+                      fontWeight: FontWeight.w700,
+                    ),
+              ),
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context)
+                    .textTheme
+                    .bodySmall
+                    ?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../config/app_theme.dart';
 import '../services/supabase_service.dart';
 import '../services/resident_notifier.dart';
@@ -19,7 +20,17 @@ class TrackingScreen extends StatefulWidget {
   final ValueListenable<int>? refreshNotifier;
   final VoidCallback? onOpenDrawer;
 
-  const TrackingScreen({super.key, this.refreshNotifier, this.onOpenDrawer});
+  /// Item 4 (1.0.30+31): pedido de filtro de status vindo da Home
+  /// (card Pendentes/Entregues) — o MainScreen escreve o status
+  /// aqui e a tela aplica. Null = sem pedido.
+  final ValueListenable<String>? statusFilterRequest;
+
+  const TrackingScreen({
+    super.key,
+    this.refreshNotifier,
+    this.onOpenDrawer,
+    this.statusFilterRequest,
+  });
 
   @override
   State<TrackingScreen> createState() => _TrackingScreenState();
@@ -62,17 +73,30 @@ class _TrackingScreenState extends State<TrackingScreen> {
   void initState() {
     super.initState();
     widget.refreshNotifier?.addListener(_onRefreshRequested);
+    widget.statusFilterRequest?.addListener(_onStatusFilterRequested);
     _loadPackages();
   }
 
   @override
   void dispose() {
     widget.refreshNotifier?.removeListener(_onRefreshRequested);
+    widget.statusFilterRequest?.removeListener(_onStatusFilterRequested);
     super.dispose();
   }
 
   void _onRefreshRequested() {
     if (mounted) _loadPackages();
+  }
+
+  /// Item 4 (1.0.30+31): pedido de filtro vindo da Home (card
+  /// Pendentes/Entregues) — aplica o status e recarrega. Null é
+  /// ignorado (o MainScreen limpa antes de repetir o mesmo filtro,
+  /// para o pedido valer de novo).
+  void _onStatusFilterRequested() {
+    final status = widget.statusFilterRequest?.value;
+    if (status == null || !mounted) return;
+    setState(() => _statusFilter = status);
+    _loadPackages();
   }
 
   /// [silent]: recarrega sem mostrar o skeleton nem o estado de
@@ -113,7 +137,11 @@ class _TrackingScreenState extends State<TrackingScreen> {
                   false) ||
               deliveryTypeId != null ||
               _filters['dateFrom'] != null ||
-              _filters['dateTo'] != null;
+              _filters['dateTo'] != null ||
+              _filters['deliveredDateFrom'] != null ||
+              _filters['deliveredDateTo'] != null ||
+              _filters['notifiedDateFrom'] != null ||
+              _filters['notifiedDateTo'] != null;
       Map<String, int>? summary;
       if (!hasAdvancedFilters) {
         try {
@@ -131,6 +159,11 @@ class _TrackingScreenState extends State<TrackingScreen> {
         deliveryTypeId: deliveryTypeId,
         dateFrom: _filters['dateFrom'],
         dateTo: _filters['dateTo'],
+        // Item 17: cada data filtra a sua coluna.
+        deliveredDateFrom: _filters['deliveredDateFrom'],
+        deliveredDateTo: _filters['deliveredDateTo'],
+        notifiedDateFrom: _filters['notifiedDateFrom'],
+        notifiedDateTo: _filters['notifiedDateTo'],
         status: useServerFilters && _statusFilter != 'todos'
             ? _statusFilter
             : null,
@@ -166,7 +199,11 @@ class _TrackingScreenState extends State<TrackingScreen> {
                 hasApartment ||
                 hasDeliveryType ||
                 _filters['dateFrom'] != null ||
-                _filters['dateTo'] != null);
+                _filters['dateTo'] != null ||
+                _filters['deliveredDateFrom'] != null ||
+                _filters['deliveredDateTo'] != null ||
+                _filters['notifiedDateFrom'] != null ||
+                _filters['notifiedDateTo'] != null);
       });
     } catch (e) {
       if (!mounted) return;
@@ -228,16 +265,20 @@ class _TrackingScreenState extends State<TrackingScreen> {
   }
 
   /// Marca os pacotes como entregues na lista local, na hora.
-  /// Usa copyWith (status + data); os demais campos de entrega
-  /// (retirante, comprovantes) chegam no reload silencioso que
-  /// vem em seguida — o copyWith não os preserva, então o cartão
-  /// otimista mostra só status/data até a reconciliação.
+  /// Usa copyWith (status + data + confirmação pendente, que a
+  /// entrega confirmada no servidor sempre marca); os demais
+  /// campos de entrega (retirante, comprovantes) chegam no reload
+  /// silencioso que vem em seguida.
   void _applyDeliveredOptimistic(List<String> ids) {
     final now = DateTime.now();
     setState(() {
       _packages = _packages
           .map((p) => ids.contains(p.id)
-              ? p.copyWith(status: 'entregue', deliveredAt: now)
+              ? p.copyWith(
+                    status: 'entregue',
+                    deliveredAt: now,
+                    confirmacaoPendente: true,
+                  )
               : p)
           .toList();
     });
@@ -431,13 +472,19 @@ class _TrackingScreenState extends State<TrackingScreen> {
     var deleted = 0;
     var failed = 0;
     final failedIds = <String>[];
+    // Item 7 (1.0.30+31): guarda o motivo real da primeira falha
+    // (ex.: 'sem permissao' da RPC) para mostrar no aviso — sem
+    // ele, uma exclusão que falha no servidor parecia só "não
+    // funcionar". Mesmo padrão do diálogo de excluir porteiro.
+    String? firstError;
     for (final id in ids) {
       try {
         await SupabaseService().deletePackage(id);
         deleted++;
-      } catch (_) {
+      } catch (e) {
         failed++;
         failedIds.add(id);
+        firstError ??= _shortError(e);
       }
     }
     if (!mounted) return;
@@ -470,11 +517,22 @@ class _TrackingScreenState extends State<TrackingScreen> {
               ? deleted == 1
                   ? '1 encomenda excluída'
                   : '$deleted encomendas excluídas'
-              : '$deleted excluídas, $failed falharam e voltaram para a lista. Tente novamente.',
+              : '$deleted excluídas, $failed falharam e voltaram para a lista.'
+                  '${firstError == null ? '' : ' Motivo: $firstError'}',
         ),
         backgroundColor: failed == 0 ? AppColors.marrom : AppColors.error,
       ),
     );
+  }
+
+  /// Mensagem curta de erro do banco (item 7): o PostgrestException
+  /// traz code + message; a tela mostra só o essencial.
+  String _shortError(Object e) {
+    if (e is PostgrestException) {
+      final code = e.code == null ? '' : ' (${e.code})';
+      return '${e.message}$code';
+    }
+    return e.toString();
   }
 
   Future<void> _deleteSelected() async {
@@ -693,7 +751,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
                   fontFeatures: [FontFeature.tabularFigures()],
                 ),
               )
-            : const Text('Rastreio de Encomendas'),
+            : const Text('Encomendas'),
         actions: [
           if (_selectionMode)
             IconButton(

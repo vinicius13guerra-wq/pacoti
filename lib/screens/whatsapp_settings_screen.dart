@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../config/app_theme.dart';
+import '../services/role_service.dart';
 import '../services/supabase_service.dart';
 
 class WhatsAppSettingsScreen extends StatefulWidget {
@@ -14,6 +15,12 @@ class _WhatsAppSettingsScreenState extends State<WhatsAppSettingsScreen> {
   final _messageController = TextEditingController();
   bool _isLoading = true;
   bool _isSaving = false;
+
+  /// Item 16 (1.0.30+31): a tela não tem gate de papel — o porteiro
+  /// abria o formulário, mas o salvar falhava por RLS sem explicar.
+  /// A entrada em Ajustes agora fica em GESTÃO (só admin/síndico);
+  /// a tela também bloqueia aqui, caso seja aberta por rota direta.
+  bool _isRestricted = false;
 
   static const _defaultMessage =
       'Olá {nome}, sua encomenda chegou na portaria! Veja sua encomenda e o código de retirada aqui: {link}';
@@ -32,6 +39,15 @@ class _WhatsAppSettingsScreenState extends State<WhatsAppSettingsScreen> {
   }
 
   Future<void> _loadSettings() async {
+    if (!RoleService().isLoaded) await RoleService().load();
+    if (!mounted) return;
+    if (!RoleService().isAdmin) {
+      setState(() {
+        _isRestricted = true;
+        _isLoading = false;
+      });
+      return;
+    }
     final settings = await SupabaseService().getWhatsAppSettings();
     if (mounted) {
       setState(() {
@@ -80,7 +96,18 @@ class _WhatsAppSettingsScreenState extends State<WhatsAppSettingsScreen> {
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
-          : ListView(
+          : _isRestricted
+              ? const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Text(
+                      'Acesso restrito — só o síndico ou o master do '
+                      'condomínio podem alterar a mensagem do WhatsApp.',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                )
+              : ListView(
               padding: const EdgeInsets.all(16),
               children: [
                 Text(

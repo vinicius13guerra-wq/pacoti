@@ -1,7 +1,7 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Sessão por turno (a partir da 1.0.26+27): vários porteiros dividem
-/// o MESMO celular, revezando a portaria em turnos de 12h. A sessão
+/// o MESMO celular, revezando a portaria em turnos. A sessão
 /// do Supabase persiste (e instalar uma versão nova por cima mantém
 /// o último login), então sem uma regra do app as encomendas poderiam
 /// ser registradas no nome do porteiro errado.
@@ -9,7 +9,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// A regra é do app, por cima do Supabase Auth — NÃO confundir com o
 /// JWT do Supabase (expira em 1h e auto-renova). Ao login, grava-se
 /// o instante (`login_at`) e o papel; a sessão do porteiro expira
-/// 12h depois do login. Master e síndico não expiram.
+/// quando passa a duração do turno desde o login (item 6, 1.0.30+31:
+/// duração configurável por condomínio, default 12h). Master e
+/// síndico não expiram.
 ///
 /// Tudo client-side (SharedPreferences), sem mudança de banco. A
 /// verificação acontece só em dois pontos — na splash e ao voltar do
@@ -26,15 +28,38 @@ class SessionService {
   static const String _loginAtKey = 'pacoti_login_at_ms';
   static const String _loginRoleKey = 'pacoti_login_role';
 
-  /// Duração do turno do porteiro.
-  static const Duration shiftDuration = Duration(hours: 12);
-
-  /// Mensagem mostrada no login quando o turno termina.
-  static const String shiftEndedMessage =
-      'Seu turno de 12h terminou. Faça login novamente.';
+  /// Item 6 (1.0.30+31): duração do turno por condomínio, em horas.
+  /// Gravada no aparelho quando o app carrega as configurações do
+  /// condomínio (MainScreen); default 12h = comportamento atual.
+  static const String _shiftHoursKey = 'pacoti_logout_horas';
+  static const int defaultShiftHours = 12;
 
   /// Papel ao qual a expiração se aplica (valor de profiles.papel).
   static const String shiftRole = 'porteiro';
+
+  /// Horas configuradas do turno (default 12h).
+  Future<int> getShiftHours() async {
+    final prefs = await SharedPreferences.getInstance();
+    final hours = prefs.getInt(_shiftHoursKey);
+    if (hours == null || hours < 1 || hours > 24) return defaultShiftHours;
+    return hours;
+  }
+
+  /// Grava a duração do turno configurada pelo síndico/master.
+  Future<void> cacheShiftHours(int hours) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_shiftHoursKey, hours.clamp(1, 24));
+  }
+
+  /// Duração efetiva do turno (horas configuradas, ou 12h).
+  Future<Duration> get effectiveShiftDuration async =>
+      Duration(hours: await getShiftHours());
+
+  /// Mensagem mostrada no login quando o turno termina.
+  Future<String> shiftEndedMessageText() async {
+    final hours = await getShiftHours();
+    return 'Seu turno de ${hours}h terminou. Faça login novamente.';
+  }
 
   /// Marca o início da sessão (chamar no login bem-sucedido).
   Future<void> markLogin() async {
@@ -58,11 +83,12 @@ class SessionService {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_loginAtKey);
     await prefs.remove(_loginRoleKey);
+    await prefs.remove(_shiftHoursKey);
   }
 
-  /// True se a sessão atual é de porteiro e já passou das 12h desde
-  /// o login. Fail-open: sem `login_at`, sem papel gravado ou com
-  /// qualquer outro papel, nunca expira.
+  /// True se a sessão atual é de porteiro e já passou da duração
+  /// do turno desde o login. Fail-open: sem `login_at`, sem papel
+  /// gravado ou com qualquer outro papel, nunca expira.
   Future<bool> isShiftExpired() async {
     final prefs = await SharedPreferences.getInstance();
     if (prefs.getString(_loginRoleKey) != shiftRole) return false;
@@ -70,6 +96,6 @@ class SessionService {
     if (loginAt == null) return false;
     final elapsed =
         DateTime.now().millisecondsSinceEpoch - loginAt;
-    return elapsed > shiftDuration.inMilliseconds;
+    return elapsed > (await effectiveShiftDuration).inMilliseconds;
   }
 }

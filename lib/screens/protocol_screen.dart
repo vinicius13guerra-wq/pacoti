@@ -61,6 +61,10 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
   /// 1 morador, 2 tipo de entrega, 3 confirmar.
   int _step = 0;
 
+  /// Seção "Dados avançados" do passo Confirmar, aberta ou
+  /// fechada (item 1, 1.0.30+31 — ver _buildConfirmStep).
+  bool _showAdvanced = false;
+
   /// Quem está registrando (sessão por turno): nome + código do
   /// porteiro logado. Null = perfil não carregou — mostra
   /// "Porteiro não identificado" e NÃO bloqueia o cadastro.
@@ -607,6 +611,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
       _isLoading = false;
       _errorMessage = null;
       _step = 0;
+      _showAdvanced = false;
     });
   }
 
@@ -629,6 +634,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
       _isLoading = false;
       _errorMessage = null;
       _step = 0;
+      _showAdvanced = false;
     });
   }
 
@@ -872,7 +878,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                         _step > 0 ? StepState.complete : StepState.indexed,
                   ),
                   Step(
-                    title: const Text('Morador'),
+                    title: const Text('Moradores'),
                     subtitle: Text(
                         _selectedResident?.fullName ?? 'Quem vai receber'),
                     content: _buildResidentStep(),
@@ -986,7 +992,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Morador',
+              'Moradores',
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 12),
@@ -1310,33 +1316,84 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        ExpansionTile(
-          title: const Text('Dados avançados (opcional)'),
-          subtitle: const Text('Destinatário no rótulo'),
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Preencha se a encomenda está em nome de outra pessoa '
-                    'que não seja o morador responsável (ex.: um parente).',
-                    style: Theme.of(context).textTheme.bodySmall,
+        // Item 1 (1.0.30+31): o ExpansionTile dentro do Stepper
+        // quebrava a rolagem — o Stepper vertical é um ListView com
+        // shrinkWrap por dentro, e a altura animada do tile não
+        // propagava para o SingleChildScrollView externo (conteúdo
+        // expandido cortado / overflow). A seção agora é um Card
+        // com cabeçalho tocável + conteúdo condicional: filho
+        // direto da Column do passo, cresce e rola normalmente.
+        Card(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              InkWell(
+                onTap: () =>
+                    setState(() => _showAdvanced = !_showAdvanced),
+                borderRadius: BorderRadius.circular(16),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Dados avançados (opcional)',
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Destinatário no rótulo',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
+                                  ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Icon(
+                        _showAdvanced
+                            ? Icons.expand_less_rounded
+                            : Icons.expand_more_rounded,
+                        color:
+                            Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _destinatarioController,
-                    textCapitalization: TextCapitalization.words,
-                    decoration: const InputDecoration(
-                      hintText: 'Ex: Ana Paula Souza',
-                      prefixIcon: Icon(Icons.local_shipping_outlined),
-                    ),
-                  ),
-                ],
+                ),
               ),
-            ),
-          ],
+              if (_showAdvanced)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Preencha se a encomenda está em nome de outra pessoa '
+                        'que não seja o morador responsável (ex.: um parente).',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _destinatarioController,
+                        textCapitalization: TextCapitalization.words,
+                        decoration: const InputDecoration(
+                          hintText: 'Ex: Ana Paula Souza',
+                          prefixIcon: Icon(Icons.local_shipping_outlined),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
         ),
       ],
     );
