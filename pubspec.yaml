@@ -40,6 +40,12 @@ dependencies:
   cached_network_image: ^3.3.0
   flutter_svg: ^2.0.17
 
+  # Icons
+  icons_d2:
+    git:
+      url: https://github.com/godwin159/icons-d2
+      path: packages/flutter
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
