@@ -187,9 +187,7 @@ class _HomeScreenState extends State<HomeScreen> {
         onRefresh: _loadData,
         color: AppColors.azul,
         child: _isLoading
-            ? const Center(
-                child: CircularProgressIndicator(color: AppColors.azul),
-              )
+            ? const _HomeSkeleton()
             : _loadError
                 ? ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
@@ -223,34 +221,43 @@ class _HomeScreenState extends State<HomeScreen> {
                     Row(
                       children: [
                         Expanded(
-                          child: _StatCard(
-                            icon: Icons.inventory_2_rounded,
-                            label: 'Pendentes',
-                            value: _pendingCount,
-                            color: isDark
-                                ? AppColors.darkPending
-                                : AppColors.pending,
-                            onTap: () => widget.onNavigateToTab?.call(2),
+                          child: _StaggeredItem(
+                            index: 0,
+                            child: _StatCard(
+                              icon: Icons.inventory_2_rounded,
+                              label: 'Pendentes',
+                              value: _pendingCount,
+                              color: isDark
+                                  ? AppColors.darkPending
+                                  : AppColors.pending,
+                              onTap: () => widget.onNavigateToTab?.call(2),
+                            ),
                           ),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
-                          child: _StatCard(
-                            icon: Icons.verified_rounded,
-                            label: 'Entregues',
-                            value: _deliveredCount,
-                            color: colorScheme.onSurfaceVariant,
-                            onTap: () => widget.onNavigateToTab?.call(2),
+                          child: _StaggeredItem(
+                            index: 1,
+                            child: _StatCard(
+                              icon: Icons.verified_rounded,
+                              label: 'Entregues',
+                              value: _deliveredCount,
+                              color: colorScheme.onSurfaceVariant,
+                              onTap: () => widget.onNavigateToTab?.call(2),
+                            ),
                           ),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
-                          child: _StatCard(
-                            icon: Icons.groups_rounded,
-                            label: 'Moradores',
-                            value: _residentsCount,
-                            color: linkColor,
-                            onTap: () => widget.onNavigateToTab?.call(3),
+                          child: _StaggeredItem(
+                            index: 2,
+                            child: _StatCard(
+                              icon: Icons.groups_rounded,
+                              label: 'Moradores',
+                              value: _residentsCount,
+                              color: linkColor,
+                              onTap: () => widget.onNavigateToTab?.call(3),
+                            ),
                           ),
                         ),
                       ],
@@ -291,24 +298,30 @@ class _HomeScreenState extends State<HomeScreen> {
                     Row(
                       children: [
                         Expanded(
-                          child: _QuickActionCard(
-                            icon: Icons.visibility_rounded,
-                            label: 'Pendentes',
-                            subtitle: 'Aguardando retirada',
-                            color: isDark
-                                ? AppColors.darkPending
-                                : AppColors.pending,
-                            onTap: () => widget.onNavigateToTab?.call(2),
+                          child: _StaggeredItem(
+                            index: 0,
+                            child: _QuickActionCard(
+                              icon: Icons.visibility_rounded,
+                              label: 'Pendentes',
+                              subtitle: 'Aguardando retirada',
+                              color: isDark
+                                  ? AppColors.darkPending
+                                  : AppColors.pending,
+                              onTap: () => widget.onNavigateToTab?.call(2),
+                            ),
                           ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
-                          child: _QuickActionCard(
-                            icon: Icons.notifications_active_rounded,
-                            label: 'Notificar',
-                            subtitle: 'Avisar morador',
-                            color: linkColor,
-                            onTap: () => widget.onNavigateToTab?.call(2),
+                          child: _StaggeredItem(
+                            index: 1,
+                            child: _QuickActionCard(
+                              icon: Icons.notifications_active_rounded,
+                              label: 'Notificar',
+                              subtitle: 'Avisar morador',
+                              color: linkColor,
+                              onTap: () => widget.onNavigateToTab?.call(2),
+                            ),
                           ),
                         ),
                       ],
@@ -327,6 +340,9 @@ class _HomeScreenState extends State<HomeScreen> {
                           onPressed: () => widget.onNavigateToTab?.call(2),
                           style: TextButton.styleFrom(
                             foregroundColor: linkColor,
+                            // Item 5: altura mínima 48dp de alvo de
+                            // toque (o padrão do TextButton é menor).
+                            minimumSize: const Size(0, 48),
                           ),
                           icon:
                               const Icon(Icons.arrow_forward_rounded, size: 16),
@@ -480,8 +496,10 @@ class _HeroBanner extends StatelessWidget {
                             pendingCount == 0
                                 ? 'Tudo em dia'
                                 : '$pendingCount aguardando retirada',
-                            style: textTheme.labelMedium?.copyWith(
-                              color: AppColors.papelao,
+                            style: AppText.tabular(
+                              textTheme.labelMedium?.copyWith(
+                                color: AppColors.papelao,
+                              ),
                             ),
                           ),
                         ],
@@ -582,7 +600,7 @@ class _StatCard extends StatelessWidget {
                 builder: (context, animatedValue, _) {
                   return Text(
                     animatedValue.toString(),
-                    style: textTheme.titleLarge,
+                    style: AppText.tabular(textTheme.titleLarge),
                   );
                 },
               ),
@@ -671,6 +689,115 @@ class _QuickActionCard extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Entrada em cascata sutil (item 6): fade + subida de 10dp.
+/// Duração base 150ms + 35ms por índice, limitada aos 10 primeiros
+/// itens — não atrasa a rolagem. TweenAnimationBuilder, sem
+/// controller e sem dependência nova. Os cards de encomendas
+/// recentes já tinham a mesma técnica e foram mantidos como estão.
+/// O Expanded fica FORA daqui (Expanded só funciona como filho
+/// direto do Row).
+class _StaggeredItem extends StatelessWidget {
+  final int index;
+  final Widget child;
+
+  const _StaggeredItem({required this.index, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final step = index > 9 ? 9 : index;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Duration(milliseconds: 150 + step * 35),
+      curve: Curves.easeOutCubic,
+      builder: (context, value, child) {
+        return Opacity(
+          opacity: value,
+          child: Transform.translate(
+            offset: Offset(0, 10 * (1 - value)),
+            child: child,
+          ),
+        );
+      },
+      child: child,
+    );
+  }
+}
+
+/// Skeleton estático (item 10): caixa cinza no lugar do conteúdo
+/// enquanto carrega. Sem animação/shimmer — sem dependência nova.
+class _SkeletonBox extends StatelessWidget {
+  final double? width;
+  final double height;
+  final double radius;
+
+  const _SkeletonBox({this.width, required this.height, this.radius = 8});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(radius),
+      ),
+    );
+  }
+}
+
+/// Skeleton da Home (item 10): espelha o layout real (banner,
+/// 3 stats, botão de turno, 2 ações rápidas, 3 encomendas)
+/// enquanto `_isLoading`. Só aparece no primeiro carregamento;
+/// sem rede continua caindo no `LoadErrorState` com
+/// "Tentar novamente" (R5 preservado).
+class _HomeSkeleton extends StatelessWidget {
+  const _HomeSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return const SingleChildScrollView(
+      physics: AlwaysScrollableScrollPhysics(),
+      padding: EdgeInsets.fromLTRB(16, 8, 16, 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _SkeletonBox(height: 194, radius: 16),
+          SizedBox(height: 20),
+          Row(
+            children: [
+              Expanded(child: _SkeletonBox(height: 140, radius: 16)),
+              SizedBox(width: 10),
+              Expanded(child: _SkeletonBox(height: 140, radius: 16)),
+              SizedBox(width: 10),
+              Expanded(child: _SkeletonBox(height: 140, radius: 16)),
+            ],
+          ),
+          SizedBox(height: 24),
+          _SkeletonBox(height: 48, radius: 13),
+          SizedBox(height: 24),
+          _SkeletonBox(width: 130, height: 20),
+          SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(child: _SkeletonBox(height: 76, radius: 16)),
+              SizedBox(width: 12),
+              Expanded(child: _SkeletonBox(height: 76, radius: 16)),
+            ],
+          ),
+          SizedBox(height: 24),
+          _SkeletonBox(width: 180, height: 20),
+          SizedBox(height: 8),
+          _SkeletonBox(height: 104, radius: 16),
+          SizedBox(height: 8),
+          _SkeletonBox(height: 104, radius: 16),
+          SizedBox(height: 8),
+          _SkeletonBox(height: 104, radius: 16),
+        ],
       ),
     );
   }

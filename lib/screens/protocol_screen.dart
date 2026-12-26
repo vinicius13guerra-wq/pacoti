@@ -227,6 +227,10 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(ctx).pop(),
+                  // Alvo de toque 48dp (item 1).
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                  ),
                   child: const Text('OK'),
                 ),
               ],
@@ -303,6 +307,10 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(ctx).pop(),
+                  // Alvo de toque 48dp (item 1).
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                  ),
                   child: const Text('OK'),
                 ),
               ],
@@ -327,6 +335,10 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(ctx).pop(),
+                  // Alvo de toque 48dp (item 1).
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                  ),
                   child: const Text('Cancelar'),
                 ),
                 FilledButton(
@@ -444,6 +456,10 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
           TextButton(
             onPressed: () =>
                 Navigator.of(ctx).pop(_PostRegisterAction.tracking),
+            // Alvo de toque 48dp (item 1).
+            style: TextButton.styleFrom(
+              minimumSize: const Size(48, 48),
+            ),
             child: const Text('Ver entregas'),
           ),
           OutlinedButton.icon(
@@ -846,6 +862,10 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                                   ),
                                   TextButton.icon(
                                     onPressed: _showRegisterResident,
+                                    // Alvo de toque 48dp (item 1).
+                                    style: TextButton.styleFrom(
+                                      minimumSize: const Size(48, 48),
+                                    ),
                                     icon: const Icon(Icons.add, size: 18),
                                     label: const Text('Cadastrar'),
                                   ),

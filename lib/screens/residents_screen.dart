@@ -254,6 +254,7 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
             'Este morador tem $total encomenda${total == 1 ? '' : 's'} '
             'registrada${total == 1 ? '' : 's'} — exclua ou arquive as '
             'encomendas primeiro.',
+            style: AppText.tabular(Theme.of(context).textTheme.bodyMedium),
           ),
           actions: [
             FilledButton(
@@ -351,7 +352,7 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
           ),
           Expanded(
             child: _isLoading
-                ? const Center(child: CircularProgressIndicator())
+                ? const _ResidentsSkeleton()
                 : _loadError
                     ? LoadErrorState(
                         message:
@@ -401,20 +402,23 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
                         itemCount: _residents.length,
                         itemBuilder: (context, index) {
                           final resident = _residents[index];
-                          return ResidentCard(
-                            resident: resident,
-                            pendingCount:
-                                _pendingByResident[resident.id] ?? 0,
-                            // S2: editar/excluir moradores é só para
-                            // admin (o menu some para o porteiro).
-                            onEdit: _isAdmin
-                                ? () => _editResident(resident)
-                                : null,
-                            onDelete: _isAdmin
-                                ? () => _deleteResident(resident)
-                                : null,
-                            onSetPin: () => _setResidentPin(resident),
-                            onAuthorized: () => _manageAuthorized(resident),
+                          return _StaggeredItem(
+                            index: index,
+                            child: ResidentCard(
+                              resident: resident,
+                              pendingCount:
+                                  _pendingByResident[resident.id] ?? 0,
+                              // S2: editar/excluir moradores é só para
+                              // admin (o menu some para o porteiro).
+                              onEdit: _isAdmin
+                                  ? () => _editResident(resident)
+                                  : null,
+                              onDelete: _isAdmin
+                                  ? () => _deleteResident(resident)
+                                  : null,
+                              onSetPin: () => _setResidentPin(resident),
+                              onAuthorized: () => _manageAuthorized(resident),
+                            ),
                           );
                         },
                       ),
@@ -766,6 +770,123 @@ class _AuthorizedSheetState extends State<_AuthorizedSheet> {
               ),
               icon: const Icon(Icons.person_add_alt_1_outlined),
               label: const Text('Adicionar autorizado'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Entrada em cascata sutil (item 6): fade + subida de 10dp.
+/// Duração base 150ms + 35ms por índice, limitada aos 10 primeiros
+/// itens — não atrasa a rolagem. TweenAnimationBuilder, sem
+/// controller e sem dependência nova.
+class _StaggeredItem extends StatelessWidget {
+  final int index;
+  final Widget child;
+
+  const _StaggeredItem({required this.index, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final step = index > 9 ? 9 : index;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Duration(milliseconds: 150 + step * 35),
+      curve: Curves.easeOutCubic,
+      builder: (context, value, child) {
+        return Opacity(
+          opacity: value,
+          child: Transform.translate(
+            offset: Offset(0, 10 * (1 - value)),
+            child: child,
+          ),
+        );
+      },
+      child: child,
+    );
+  }
+}
+
+/// Skeleton estático (item 10): caixa cinza no lugar do conteúdo
+/// enquanto carrega. Sem animação/shimmer — sem dependência nova.
+class _SkeletonBox extends StatelessWidget {
+  final double? width;
+  final double height;
+  final double radius;
+
+  const _SkeletonBox({this.width, required this.height, this.radius = 8});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(radius),
+      ),
+    );
+  }
+}
+
+/// Skeleton da lista de moradores (item 10): 6 cartões no formato
+/// do ResidentCard (avatar + 2 linhas) enquanto carrega. Só aparece
+/// com `_isLoading`; sem rede continua caindo no `LoadErrorState`
+/// com "Tentar novamente" (R5 preservado).
+class _ResidentsSkeleton extends StatelessWidget {
+  const _ResidentsSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView.builder(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      itemCount: 6,
+      itemBuilder: (context, index) => const Padding(
+        padding: EdgeInsets.only(bottom: 8),
+        child: _ResidentSkeletonCard(),
+      ),
+    );
+  }
+}
+
+class _ResidentSkeletonCard extends StatelessWidget {
+  const _ResidentSkeletonCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final cardColor =
+        Theme.of(context).cardTheme.color ?? colorScheme.surface;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: colorScheme.outline),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 54,
+            height: 54,
+            decoration: BoxDecoration(
+              color: colorScheme.surfaceContainerHighest,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 16),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _SkeletonBox(width: 160, height: 16),
+                SizedBox(height: 8),
+                _SkeletonBox(width: 200, height: 12),
+                SizedBox(height: 8),
+                _SkeletonBox(width: 140, height: 12),
+              ],
             ),
           ),
         ],

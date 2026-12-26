@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -157,7 +159,9 @@ class _BatchDeliverySheetState extends State<BatchDeliverySheet> {
                 const SizedBox(height: 4),
                 Text(
                   '${widget.packages.length} encomenda(s) • $residentName',
-                  style: Theme.of(context).textTheme.bodySmall,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -187,8 +191,14 @@ class _BatchDeliverySheetState extends State<BatchDeliverySheet> {
                             Expanded(
                               child: Text(
                                 pkg.packageCode ?? 'Sem código',
-                                style:
-                                    Theme.of(context).textTheme.titleMedium,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleMedium
+                                    ?.copyWith(
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
                               ),
                             ),
                             Text(
@@ -224,6 +234,9 @@ class _BatchDeliverySheetState extends State<BatchDeliverySheet> {
                           inputFormatters: [
                             LengthLimitingTextInputFormatter(6),
                           ],
+                          style: const TextStyle(
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
                           decoration: InputDecoration(
                             labelText: 'Código de retirada',
                             hintText: 'Código de 6 dígitos',
@@ -264,6 +277,9 @@ class _BatchDeliverySheetState extends State<BatchDeliverySheet> {
                                 : (isDark
                                     ? AppColors.darkPending
                                     : AppColors.pending),
+                            fontFeatures: const [
+                              FontFeature.tabularFigures(),
+                            ],
                           ),
                     ),
                   ),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../models/resident.dart';
 
@@ -24,6 +26,10 @@ class _ResidentSearchState extends State<ResidentSearch> {
   bool _isLoading = false;
   bool _showResults = false;
 
+  /// Debounce (item 9): espera ~300ms sem tecla nova antes de
+  /// disparar a busca — antes cada tecla recarregava.
+  Timer? _debounce;
+
   @override
   void initState() {
     super.initState();
@@ -36,9 +42,25 @@ class _ResidentSearchState extends State<ResidentSearch> {
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _controller.dispose();
     _focusNode.dispose();
     super.dispose();
+  }
+
+  /// Chamado a cada tecla: cancela o timer anterior e agenda a
+  /// busca 300ms depois da última tecla. Query vazia dispara na
+  /// hora (limpar o campo não deve esperar o debounce).
+  void _onQueryChanged(String query) {
+    _debounce?.cancel();
+    if (query.isEmpty) {
+      _search(query);
+      return;
+    }
+    _debounce = Timer(const Duration(milliseconds: 300), () {
+      if (!mounted) return;
+      _search(query);
+    });
   }
 
   Future<void> _search(String query) async {
@@ -54,9 +76,6 @@ class _ResidentSearchState extends State<ResidentSearch> {
       _isLoading = true;
       _showResults = true;
     });
-
-    // Debounce
-    await Future.delayed(const Duration(milliseconds: 300));
 
     // Use SupabaseService to search
     // This will be provided via context
@@ -88,7 +107,7 @@ class _ResidentSearchState extends State<ResidentSearch> {
         TextField(
           controller: _controller,
           focusNode: _focusNode,
-          onChanged: _search,
+          onChanged: _onQueryChanged,
           decoration: InputDecoration(
             hintText: widget.hintText,
             prefixIcon: Icon(
@@ -98,6 +117,7 @@ class _ResidentSearchState extends State<ResidentSearch> {
             suffixIcon: _controller.text.isNotEmpty
                 ? IconButton(
                     onPressed: () {
+                      _debounce?.cancel();
                       _controller.clear();
                       setState(() {
                         _results = [];

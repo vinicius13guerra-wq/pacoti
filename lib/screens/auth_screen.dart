@@ -331,6 +331,9 @@ class _AuthScreenState extends State<AuthScreen> {
                                 _isLoading ? null : _showForgotPasswordDialog,
                             style: TextButton.styleFrom(
                               foregroundColor: linkColor,
+                              // Alvo de toque 48dp (item 1): o padrão do
+                              // TextButton é 40dp de altura.
+                              minimumSize: const Size(48, 48),
                             ),
                             child: const Text('Esqueci a senha'),
                           ),
@@ -355,6 +358,8 @@ class _AuthScreenState extends State<AuthScreen> {
                       onPressed: _isLoading ? null : _showSignUpDialog,
                       style: TextButton.styleFrom(
                         foregroundColor: linkColor,
+                        // Alvo de toque 48dp (item 1).
+                        minimumSize: const Size(48, 48),
                       ),
                       child: const Text('Criar conta'),
                     ),
@@ -371,6 +376,8 @@ class _AuthScreenState extends State<AuthScreen> {
                     },
                     style: TextButton.styleFrom(
                       foregroundColor: linkColor,
+                      // Alvo de toque 48dp (item 1).
+                      minimumSize: const Size(48, 48),
                     ),
                     icon: const Icon(Icons.privacy_tip_outlined, size: 18),
                     label: const Text('Política de Privacidade'),
@@ -569,6 +576,8 @@ class _SignUpDialogState extends State<_SignUpDialog> {
                     : () => Navigator.of(context).pop(),
                 style: TextButton.styleFrom(
                   foregroundColor: linkColor,
+                  // Alvo de toque 48dp (item 1).
+                  minimumSize: const Size(48, 48),
                 ),
                 child: const Text('Cancelar'),
               ),
@@ -752,6 +761,9 @@ class _SignUpDialogState extends State<_SignUpDialog> {
                   avatar: const Icon(Icons.security_outlined, size: 18),
                   selected: _papel == 'porteiro',
                   selectedColor: colorScheme.primaryContainer,
+                  // Alvo de toque 48dp (item 1): o chip visual continua
+                  // com ~32dp, só a área de toque cresce.
+                  materialTapTargetSize: MaterialTapTargetSize.padded,
                   onSelected: (_) => setState(() {
                     _papel = 'porteiro';
                     _papelError = null;
@@ -765,6 +777,9 @@ class _SignUpDialogState extends State<_SignUpDialog> {
                   avatar: const Icon(Icons.home_outlined, size: 18),
                   selected: _papel == 'morador',
                   selectedColor: colorScheme.primaryContainer,
+                  // Alvo de toque 48dp (item 1): o chip visual continua
+                  // com ~32dp, só a área de toque cresce.
+                  materialTapTargetSize: MaterialTapTargetSize.padded,
                   onSelected: (_) => setState(() {
                     _papel = 'morador';
                     _papelError = null;
@@ -914,6 +929,8 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
                     _isLoading ? null : () => Navigator.of(context).pop(),
                 style: TextButton.styleFrom(
                   foregroundColor: linkColor,
+                  // Alvo de toque 48dp (item 1).
+                  minimumSize: const Size(48, 48),
                 ),
                 child: const Text('Cancelar'),
               ),

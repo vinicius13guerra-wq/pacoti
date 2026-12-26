@@ -265,6 +265,10 @@ class _MainScreenState extends State<MainScreen>
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),
+              // Alvo de toque 48dp (item 1).
+              style: TextButton.styleFrom(
+                minimumSize: const Size(48, 48),
+              ),
               child: const Text('Continuar'),
             ),
             FilledButton(
@@ -509,34 +513,48 @@ class _MainScreenState extends State<MainScreen>
                 ],
               ),
             ),
-            const Divider(height: 1),
-            ListTile(
-              leading: Icon(
-                Icons.logout_rounded,
-                color: Theme.of(context).colorScheme.error,
-              ),
-              title: Text(
-                'Sair da conta',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            // Safe area inferior (item 7): sem ela, "Sair da conta" e a
+            // versão ficam sob a barra de gestos em telas edge-to-edge.
+            // O topo já é tratado pelo DrawerHeader — por isso
+            // top: false. Não envolve a lista rolável (Expanded) acima.
+            SafeArea(
+              top: false,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: Icon(
+                      Icons.logout_rounded,
                       color: Theme.of(context).colorScheme.error,
                     ),
-              ),
-              onTap: () {
-                Navigator.of(context).pop();
-                _logout(context);
-              },
-            ),
-            FutureBuilder<String>(
-              future: getAppVersion(),
-              builder: (context, snapshot) => ListTile(
-                enabled: false,
-                title: Text(
-                  'Versão ${snapshot.data ?? '...'}',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color:
-                            Theme.of(context).colorScheme.onSurfaceVariant,
+                    title: Text(
+                      'Sair da conta',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                    ),
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      _logout(context);
+                    },
+                  ),
+                  FutureBuilder<String>(
+                    future: getAppVersion(),
+                    builder: (context, snapshot) => ListTile(
+                      enabled: false,
+                      title: Text(
+                        'Versão ${snapshot.data ?? '...'}',
+                        style:
+                            Theme.of(context).textTheme.bodySmall?.copyWith(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
+                                ),
                       ),
-                ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -554,6 +572,10 @@ class _MainScreenState extends State<MainScreen>
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
+            // Alvo de toque 48dp (item 1).
+            style: TextButton.styleFrom(
+              minimumSize: const Size(48, 48),
+            ),
             child: const Text('Cancelar'),
           ),
           FilledButton(

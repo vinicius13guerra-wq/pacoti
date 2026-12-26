@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -401,6 +403,9 @@ class _DeliverySheetState extends State<DeliverySheet> {
                               inputFormatters: [
                                 LengthLimitingTextInputFormatter(6),
                               ],
+                              style: const TextStyle(
+                                fontFeatures: [FontFeature.tabularFigures()],
+                              ),
                               decoration: const InputDecoration(
                                 labelText: 'Código de retirada (6 dígitos)',
                                 prefixIcon: Icon(Icons.key_outlined),
@@ -414,7 +419,14 @@ class _DeliverySheetState extends State<DeliverySheet> {
                             padding: const EdgeInsets.only(bottom: 8),
                             child: Text(
                               'Código do pacote: $_codigoPacote (confira com o morador se necessário)',
-                              style: Theme.of(context).textTheme.bodySmall,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
                             ),
                           ),
                         _CheckTile(
@@ -436,6 +448,9 @@ class _DeliverySheetState extends State<DeliverySheet> {
                                 FilteringTextInputFormatter.digitsOnly,
                                 LengthLimitingTextInputFormatter(4),
                               ],
+                              style: const TextStyle(
+                                fontFeatures: [FontFeature.tabularFigures()],
+                              ),
                               decoration: const InputDecoration(
                                 labelText: 'PIN (4 dígitos)',
                                 prefixIcon: Icon(Icons.password_rounded),
@@ -463,6 +478,8 @@ class _DeliverySheetState extends State<DeliverySheet> {
                                         Brightness.dark
                                     ? AppColors.azulOnDark
                                     : AppColors.azul,
+                                // Alvo de toque 48dp (item 1).
+                                minimumSize: const Size(0, 48),
                               ),
                               icon: const Icon(Icons.refresh_rounded, size: 18),
                               label: const Text('Limpar'),

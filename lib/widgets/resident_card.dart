@@ -141,10 +141,12 @@ class ResidentCard extends StatelessWidget {
                                     : '$pendingCount encomendas aguardando retirada',
                                 maxLines: 2,
                                 softWrap: true,
-                                style: textTheme.labelMedium?.copyWith(
-                                  color: isDark
-                                      ? AppColors.darkPending
-                                      : AppColors.pending,
+                                style: AppText.tabular(
+                                  textTheme.labelMedium?.copyWith(
+                                    color: isDark
+                                        ? AppColors.darkPending
+                                        : AppColors.pending,
+                                  ),
                                 ),
                               ),
                             ),
@@ -161,9 +163,12 @@ class ResidentCard extends StatelessWidget {
                   onAuthorized != null) ...[
                 const SizedBox(width: 4),
                 PopupMenuButton<String>(
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 32),
+                  // Item 5: sem padding/constraints customizados — o
+                  // IconButton interno volta ao padrão 48×48 de
+                  // alvo de toque (antes: minWidth 32 + padding
+                  // zero deixavam o ⋮ com ~32dp de largura).
                   iconSize: 22,
+                  tooltip: 'Opções',
                   iconColor:
                       Theme.of(context).colorScheme.onSurfaceVariant,
                   onSelected: (value) {
@@ -229,6 +234,16 @@ class ResidentCard extends StatelessWidget {
                   ],
                 ),
               ],
+              // Item 7: chevron só quando o card abre detalhes
+              // (onTap != null) — hoje nenhum uso passa onTap, então
+              // nada muda na tela de Moradores; o ⋮ continua sendo
+              // o indício das opções, e o ripple do InkWell só
+              // existe quando há onTap de verdade.
+              if (onTap != null)
+                Icon(
+                  Icons.chevron_right_rounded,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
             ],
           ),
         ),

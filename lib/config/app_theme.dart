@@ -112,6 +112,21 @@ class AppSpacing {
   static const double xxl = 32.0;
 }
 
+/// Texto numérico tabular (item 2): dígitos com largura fixa
+/// (figuras tabulares) para contagens que mudam de valor não
+/// "dançarem" na tela (ex.: 9 → 10). `FontFeature` está em `dart:ui`,
+/// que `material.dart` já reexporta — nenhum import novo.
+/// Uso: `AppText.tabular(textTheme.titleLarge)`.
+class AppText {
+  static const List<FontFeature> tabularFigures = [
+    FontFeature.tabularFigures(),
+  ];
+
+  /// Aplica figuras tabulares ao estilo base, sem tocar no resto.
+  static TextStyle tabular(TextStyle? base) =>
+      (base ?? const TextStyle()).copyWith(fontFeatures: tabularFigures);
+}
+
 /// Escala tipográfica M3 do manual (Roboto). [textColor] é a cor do texto
 /// principal e [secondaryColor] a do texto secundário — marrom/marrom70 no
 /// light, #ECE5D8/#B9A98F no dark.

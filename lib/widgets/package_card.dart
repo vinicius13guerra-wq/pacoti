@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../config/app_theme.dart';
@@ -17,6 +19,11 @@ class PackageCard extends StatelessWidget {
   final ValueChanged<bool?>? onSelectionChanged;
   final VoidCallback? onLongPress;
 
+  /// Tag do Hero da transição para os detalhes. Null = sem Hero.
+  /// Só o Rastreio passa (a Home usa o mesmo card no IndexedStack
+  /// e duas tags iguais na mesma rota quebram a transição).
+  final String? heroTag;
+
   const PackageCard({
     super.key,
     required this.package,
@@ -28,6 +35,7 @@ class PackageCard extends StatelessWidget {
     this.selected = false,
     this.onSelectionChanged,
     this.onLongPress,
+    this.heroTag,
   });
 
   /// Cores do selo de status (fundo, texto) conforme o manual:
@@ -77,6 +85,24 @@ class PackageCard extends StatelessWidget {
       default:
         return package.status;
     }
+  }
+
+  /// Código da encomenda: origem do Hero para os detalhes (item 4)
+  /// e números tabulares (item 2) — o código muda de tamanho sem
+  /// "dançar". Sem heroTag, é só o texto de antes.
+  Widget _buildCode(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final colorScheme = Theme.of(context).colorScheme;
+    final code = Text(
+      package.packageCode ?? 'Sem código',
+      style: textTheme.titleMedium?.copyWith(
+        color: colorScheme.onSurface,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
+    );
+    final tag = heroTag;
+    if (tag == null) return code;
+    return Hero(tag: tag, child: code);
   }
 
   @override
@@ -145,12 +171,7 @@ class PackageCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          package.packageCode ?? 'Sem código',
-                          style: textTheme.titleMedium?.copyWith(
-                            color: colorScheme.onSurface,
-                          ),
-                        ),
+                        _buildCode(context),
                         const SizedBox(height: 2),
                         Text(
                           package.deliveryTypeName,
@@ -177,6 +198,16 @@ class PackageCard extends StatelessWidget {
                       ),
                     ),
                   ),
+                  // Affordance (item 8): o card abre os detalhes — o
+                  // chevron diz isso. Só quando o toque abre detalhes
+                  // (fora do modo de seleção, onde o toque seleciona).
+                  if (onTap != null && !showSelection) ...[
+                    const SizedBox(width: 4),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ],
                 ],
               ),
               if (package.resident != null) ...[
@@ -218,6 +249,7 @@ class PackageCard extends StatelessWidget {
                     'Recebido em ${dateFormat.format(package.receivedAt.toLocal())} às ${timeFormat.format(package.receivedAt.toLocal())}',
                     style: textTheme.bodySmall?.copyWith(
                       color: colorScheme.onSurfaceVariant,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                 ],
@@ -233,6 +265,7 @@ class PackageCard extends StatelessWidget {
                       'Notificado em ${dateFormat.format(package.lastNotifiedAt!.toLocal())} às ${timeFormat.format(package.lastNotifiedAt!.toLocal())}',
                       style: textTheme.bodySmall?.copyWith(
                             color: azulText,
+                            fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                     ),
                   ],
@@ -277,6 +310,7 @@ class PackageCard extends StatelessWidget {
                       'Entregue em ${dateFormat.format(package.deliveredAt!.toLocal())} às ${timeFormat.format(package.deliveredAt!.toLocal())}',
                       style: textTheme.bodySmall?.copyWith(
                             color: colorScheme.onSurfaceVariant,
+                            fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                     ),
                   ],
@@ -315,6 +349,8 @@ class PackageCard extends StatelessWidget {
                           style: OutlinedButton.styleFrom(
                             foregroundColor: colorScheme.onSurface,
                             side: BorderSide(color: colorScheme.outline),
+                            // Alvo de toque 48dp (item 1).
+                            minimumSize: const Size(0, 48),
                           ),
                         ),
                       ),
@@ -329,6 +365,8 @@ class PackageCard extends StatelessWidget {
                           style: FilledButton.styleFrom(
                             backgroundColor: AppColors.azul,
                             foregroundColor: AppColors.cardLight,
+                            // Alvo de toque 48dp (item 1).
+                            minimumSize: const Size(0, 48),
                           ),
                         ),
                       ),

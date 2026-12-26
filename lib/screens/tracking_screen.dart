@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../config/app_theme.dart';
@@ -67,11 +69,17 @@ class _TrackingScreenState extends State<TrackingScreen> {
     if (mounted) _loadPackages();
   }
 
-  Future<void> _loadPackages() async {
-    setState(() {
-      _isLoading = true;
-      _loadError = false;
-    });
+  /// [silent]: recarrega sem mostrar o skeleton nem o estado de
+  /// erro (usado para reconciliar depois de uma atualização
+  /// otimista que já está na tela: se falhar, a lista otimista
+  /// fica e só aparece um aviso — nunca o erro em tela cheia).
+  Future<void> _loadPackages({bool silent = false}) async {
+    if (!silent) {
+      setState(() {
+        _isLoading = true;
+        _loadError = false;
+      });
+    }
 
     try {
       final supabase = SupabaseService();
@@ -130,6 +138,10 @@ class _TrackingScreenState extends State<TrackingScreen> {
       setState(() {
         _packages = packages;
         _summary = summary;
+        // O recarregamento silencioso também limpa um erro anterior:
+        // sem isso, um _loadError antigo continuaria exibindo a tela
+        // de erro mesmo com a lista nova em mãos.
+        _loadError = false;
         // A seleção só vale para o que está carregado: descarta ids
         // que sumiram (ex.: após excluir ou mudar o filtro).
         _selectedIds.removeWhere(
@@ -152,6 +164,19 @@ class _TrackingScreenState extends State<TrackingScreen> {
       });
     } catch (e) {
       if (!mounted) return;
+      if (silent) {
+        // A lista otimista já está na tela e é verdadeira (o
+        // servidor confirmou); só avisa que a reconciliação falhou.
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Não foi possível atualizar a lista. Puxe para atualizar.',
+            ),
+            backgroundColor: AppColors.marrom,
+          ),
+        );
+        return;
+      }
       setState(() {
         _isLoading = false;
         _loadError = true;
@@ -176,17 +201,40 @@ class _TrackingScreenState extends State<TrackingScreen> {
     );
   }
 
+  /// A folha só devolve true DEPOIS que o servidor confirmou a
+  /// entrega — nada aqui marca nada antes da confirmação real. O
+  /// otimista é só visual: o card vira "Entregue" na hora, sem
+  /// esperar o recarregamento, e o reload silencioso reconcilia
+  /// com os dados reais (se ele falhar, o card continua "Entregue"
+  /// porque o servidor já confirmou).
   Future<void> _markDelivered(Package pkg) async {
     final ok = await DeliverySheet.show(context, pkg);
     if (ok == true && mounted) {
+      _applyDeliveredOptimistic([pkg.id]);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Entrega registrada com comprovante'),
           backgroundColor: AppColors.marrom,
         ),
       );
-      _loadPackages();
+      _loadPackages(silent: true);
     }
+  }
+
+  /// Marca os pacotes como entregues na lista local, na hora.
+  /// Usa copyWith (status + data); os demais campos de entrega
+  /// (retirante, comprovantes) chegam no reload silencioso que
+  /// vem em seguida — o copyWith não os preserva, então o cartão
+  /// otimista mostra só status/data até a reconciliação.
+  void _applyDeliveredOptimistic(List<String> ids) {
+    final now = DateTime.now();
+    setState(() {
+      _packages = _packages
+          .map((p) => ids.contains(p.id)
+              ? p.copyWith(status: 'entregue', deliveredAt: now)
+              : p)
+          .toList();
+    });
   }
 
   /// Abre a lista das encomendas pendentes de um morador (card
@@ -202,6 +250,9 @@ class _TrackingScreenState extends State<TrackingScreen> {
       onConfirmDelivery: (selected) async {
         final ok = await BatchDeliverySheet.show(context, selected);
         if (ok == true && mounted) {
+          // O lote só devolve true para o que o servidor confirmou;
+          // atualiza esses na hora e reconcilia em silêncio.
+          _applyDeliveredOptimistic(selected.map((p) => p.id).toList());
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text('Retirada registrada'),
@@ -212,7 +263,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
         return ok;
       },
     );
-    if (changed == true && mounted) _loadPackages();
+    if (changed == true && mounted) _loadPackages(silent: true);
   }
 
   /// Aviso por WhatsApp (lógica em ResidentNotifier, compartilhada
@@ -232,6 +283,10 @@ class _TrackingScreenState extends State<TrackingScreen> {
   Widget _individualCard(Package pkg) {
     return PackageCard(
       package: pkg,
+      // Hero só aqui: o mesmo card existe na Home (IndexedStack
+      // monta as duas telas juntas) e duas tags iguais na mesma
+      // rota quebram a transição — a Home não abre detalhes.
+      heroTag: 'package-code-${pkg.id}',
       showActions: !_selectionMode && pkg.status == 'recebido',
       showSelection: _selectionMode,
       selected: _selectedIds.contains(pkg.id),
@@ -279,6 +334,11 @@ class _TrackingScreenState extends State<TrackingScreen> {
   /// na auditoria. O DELETE direto em protocolos virou admin-only
   /// na 010 — o porteiro continua excluindo por aqui, e o morador
   /// é barrado na própria RPC.
+  ///
+  /// Otimista COM rollback: os itens somem da lista na hora
+  /// (guardando a posição original de cada um); se a RPC de algum
+  /// falhar, ele volta NA MESMA POSIÇÃO e o erro é avisado. Só o
+  /// que o servidor confirmou some de verdade.
   Future<void> _deleteSelected() async {
     final count = _selectedIds.length;
     if (count == 0) return;
@@ -314,21 +374,54 @@ class _TrackingScreenState extends State<TrackingScreen> {
     if (confirmed != true) return;
 
     final ids = _selectedIds.toList();
+    // Posição original de cada item, para o rollback exato.
+    final originalIndex = <String, int>{};
+    for (var i = 0; i < _packages.length; i++) {
+      originalIndex[_packages[i].id] = i;
+    }
+    final removed = <String, Package>{
+      for (final p in _packages)
+        if (ids.contains(p.id)) p.id: p,
+    };
+    setState(() {
+      _packages.removeWhere((p) => ids.contains(p.id));
+      _selectionMode = false;
+      _selectedIds.clear();
+    });
+
     var deleted = 0;
     var failed = 0;
+    final failedIds = <String>[];
     for (final id in ids) {
       try {
         await SupabaseService().deletePackage(id);
         deleted++;
       } catch (_) {
         failed++;
+        failedIds.add(id);
       }
     }
     if (!mounted) return;
-    setState(() {
-      _selectionMode = false;
-      _selectedIds.clear();
-    });
+    if (failedIds.isNotEmpty) {
+      // Rollback: os que falharam voltam na posição original
+      // (ordem crescente de índice; clamp cobre o caso de a lista
+      // ter encolhido enquanto isso).
+      setState(() {
+        failedIds.sort(
+          (a, b) => (originalIndex[a] ?? 0).compareTo(originalIndex[b] ?? 0),
+        );
+        for (final id in failedIds) {
+          final pkg = removed[id];
+          if (pkg == null) continue;
+          // clamp manual: int.clamp devolve num e insert exige int.
+          final index = originalIndex[id] ?? _packages.length;
+          _packages.insert(
+            index < _packages.length ? index : _packages.length,
+            pkg,
+          );
+        }
+      });
+    }
     await _loadPackages();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -338,7 +431,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
               ? deleted == 1
                   ? '1 encomenda excluída'
                   : '$deleted encomendas excluídas'
-              : '$deleted excluídas, $failed falharam. Tente novamente.',
+              : '$deleted excluídas, $failed falharam e voltaram para a lista. Tente novamente.',
         ),
         backgroundColor: failed == 0 ? AppColors.marrom : AppColors.error,
       ),
@@ -495,6 +588,13 @@ class _TrackingScreenState extends State<TrackingScreen> {
       items.add(_individualCard(pkg));
     }
 
+    // Entrada em cascata (só os 10 primeiros; o resto entra direto
+    // para não travar a rolagem nem criar centenas de animações).
+    final staggeredItems = <Widget>[
+      for (var i = 0; i < items.length; i++)
+        if (i < 10) _StaggerIn(index: i, child: items[i]) else items[i],
+    ];
+
     // Fundo e AppBar vêm do tema (scaffoldBackgroundColor /
     // appBarTheme): papelão + título marrom no claro, #211710 +
     // título #ECE5D8 no escuro. O backgroundColor fixo em
@@ -513,6 +613,9 @@ class _TrackingScreenState extends State<TrackingScreen> {
                 _selectedIds.isEmpty
                     ? 'Selecionar encomendas'
                     : '${_selectedIds.length} selecionadas',
+                style: const TextStyle(
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
               )
             : const Text('Rastreio de Encomendas'),
         actions: [
@@ -637,10 +740,11 @@ class _TrackingScreenState extends State<TrackingScreen> {
             ),
           ),
           Expanded(
-            child: _isLoading
-                ? const Center(
-                    child: CircularProgressIndicator(color: AppColors.azul),
-                  )
+            // Skeleton só no primeiro carregamento (lista vazia): num
+            // recarregamento com dados, a lista fica na tela. Sem
+            // rede o erro continua aparecendo (R5) — nunca lista vazia.
+            child: _isLoading && _packages.isEmpty
+                ? const _TrackingSkeleton()
                 : _loadError
                     ? LoadErrorState(
                         message:
@@ -709,7 +813,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
                         color: AppColors.azul,
                         child: ListView(
                           padding: const EdgeInsets.symmetric(vertical: 8),
-                          children: items,
+                          children: staggeredItems,
                         ),
                       ),
           ),
@@ -819,6 +923,7 @@ class _ResidentGroupCard extends StatelessWidget {
                     _pendingCountLabel(packages),
                     style: textTheme.labelMedium?.copyWith(
                       color: pendingFg,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                 ),
@@ -830,7 +935,9 @@ class _ResidentGroupCard extends StatelessWidget {
               InkWell(
                 onTap: () => onToggleSelection?.call(pkg),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  // Altura mínima de 48dp no alvo de toque: o Checkbox
+                  // compacto tem 40dp + 2x4 de padding = 48.
+                  padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Row(
                     children: [
                       Checkbox(
@@ -963,6 +1070,7 @@ class _ResidentGroupCard extends StatelessWidget {
                   _pendingCountLabel(packages),
                   style: textTheme.labelMedium?.copyWith(
                     color: pendingFg,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
               ),
@@ -1010,7 +1118,112 @@ class _StatusFilterChip extends StatelessWidget {
       ),
       labelStyle: Theme.of(context).textTheme.labelMedium?.copyWith(
             color: selected ? Colors.white : colorScheme.onSurface,
+            // Números tabulares: as contagens dos chips mudam sem
+            // "dançar" a largura do texto.
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
+    );
+  }
+}
+
+/// Entrada em cascata sutil (item 6): fade + subida de 10dp.
+/// O atraso vem da duração maior por índice (mesmo padrão da
+/// Home), limitado aos 10 primeiros — sem controller próprio,
+/// sem dependência nova, e sem replay quando a lista recarrega
+/// (o tween é constante).
+class _StaggerIn extends StatelessWidget {
+  final int index;
+  final Widget child;
+
+  const _StaggerIn({required this.index, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      // clamp manual: int.clamp devolve num e Duration exige int.
+      duration: Duration(milliseconds: 160 + (index < 9 ? index : 9) * 30),
+      curve: Curves.easeOut,
+      builder: (context, value, child) {
+        return Opacity(
+          opacity: value,
+          child: Transform.translate(
+            offset: Offset(0, 10 * (1 - value)),
+            child: child,
+          ),
+        );
+      },
+      child: child,
+    );
+  }
+}
+
+/// Skeleton inline do Rastreio (item 10): 6 cartões-placeholder no
+/// formato do card real, sem pular o conteúdo enquanto carrega.
+/// Estático (sem shimmer) de propósito: o mínimo que resolve.
+/// Não é widget compartilhado e não toca em load_error_state.dart.
+class _TrackingSkeleton extends StatelessWidget {
+  const _TrackingSkeleton();
+
+  Widget _bar(double width, double height, Color color) {
+    return Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(4),
+      ),
+    );
+  }
+
+  Widget _cardSkeleton(BuildContext context) {
+    final color = Theme.of(context).colorScheme.surfaceContainerHighest;
+    return Card(
+      color: Theme.of(context).cardTheme.color ??
+          Theme.of(context).colorScheme.surface,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: color,
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _bar(140, 14, color),
+                      const SizedBox(height: 8),
+                      _bar(100, 12, color),
+                    ],
+                  ),
+                ),
+                _bar(72, 24, color),
+              ],
+            ),
+            const SizedBox(height: 12),
+            _bar(double.infinity, 12, color),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      children: List.generate(6, (_) => _cardSkeleton(context)),
     );
   }
 }

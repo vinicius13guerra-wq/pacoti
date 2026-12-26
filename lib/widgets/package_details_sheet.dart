@@ -1,4 +1,7 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:printing/printing.dart';
 
@@ -134,9 +137,21 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            pkg.packageCode ?? 'Sem código',
-                            style: Theme.of(context).textTheme.titleLarge,
+                          // Destino do Hero do card (item 4): o código
+                          // cresce do Rastreio até aqui — e volta.
+                          Hero(
+                            tag: 'package-code-${pkg.id}',
+                            child: Text(
+                              pkg.packageCode ?? 'Sem código',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleLarge
+                                  ?.copyWith(
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                            ),
                           ),
                           const SizedBox(height: 2),
                           Text(
@@ -177,7 +192,9 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                   controller: scrollController,
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
                   children: [
-                    // Morador / destinatário
+                    // Essencial primeiro (item 5): morador, código de
+                    // retirada e status (no cabeçalho). O resto fica
+                    // atrás de expansões, fechadas por padrão.
                     _SectionTitle(
                         icon: Icons.person_outline,
                         title: 'Morador responsável'),
@@ -208,125 +225,196 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                       ),
                     ],
 
-                    const SizedBox(height: 16),
-                    // Logística
-                    _SectionTitle(
-                        icon: Icons.inventory_2_outlined, title: 'Encomenda'),
-                    _InfoRow(label: 'Código', value: pkg.packageCode ?? '—'),
-                    _InfoRow(
-                      label: 'Transportadora',
-                      value: pkg.deliveryTypeName.isEmpty
-                          ? '—'
-                          : pkg.deliveryTypeName,
-                    ),
-                    if (pkg.customDeliveryType != null &&
-                        pkg.customDeliveryType!.isNotEmpty)
-                      _InfoRow(
-                          label: 'Outra transportadora',
-                          value: pkg.customDeliveryType!),
-                    _InfoRow(
-                      label: 'Recebido na portaria',
-                      value: _fmt(pkg.receivedAt),
-                    ),
-                    if (pkg.lastNotifiedAt != null)
-                      _InfoRow(
-                        label: 'Última notificação (WhatsApp)',
-                        value: _fmt(pkg.lastNotifiedAt),
-                      ),
+                    // Código de retirada — essencial, com botão de
+                    // cópia de 48dp (item 1).
                     if (_codigoRetirada != null && _codigoRetirada!.isNotEmpty)
-                      _InfoRow(
-                        label: 'Código de retirada',
-                        value: _codigoRetiradaUsadoEm != null
-                            ? '$_codigoRetirada (usado em ${_fmt(_codigoRetiradaUsadoEm)})'
-                            : _codigoRetirada!,
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context)
+                                .colorScheme
+                                .surfaceContainerHighest,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.key_outlined,
+                                size: 18,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Código de retirada',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                          ),
+                                    ),
+                                    Text(
+                                      _codigoRetiradaUsadoEm != null
+                                          ? '$_codigoRetirada (usado em ${_fmt(_codigoRetiradaUsadoEm)})'
+                                          : _codigoRetirada!,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleMedium
+                                          ?.copyWith(
+                                            fontFeatures: const [
+                                              FontFeature.tabularFigures(),
+                                            ],
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              IconButton(
+                                onPressed: _copiarCodigoRetirada,
+                                icon: const Icon(Icons.copy_rounded),
+                                tooltip: 'Copiar código',
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
+
+                    const SizedBox(height: 16),
+                    // Logística atrás de expansão, fechada por padrão.
+                    _DetailsExpansion(
+                      title: 'Detalhes da encomenda',
+                      icon: Icons.inventory_2_outlined,
+                      children: [
+                        _InfoRow(
+                            label: 'Código', value: pkg.packageCode ?? '—'),
+                        _InfoRow(
+                          label: 'Transportadora',
+                          value: pkg.deliveryTypeName.isEmpty
+                              ? '—'
+                              : pkg.deliveryTypeName,
+                        ),
+                        if (pkg.customDeliveryType != null &&
+                            pkg.customDeliveryType!.isNotEmpty)
+                          _InfoRow(
+                              label: 'Outra transportadora',
+                              value: pkg.customDeliveryType!),
+                        _InfoRow(
+                          label: 'Recebido na portaria',
+                          value: _fmt(pkg.receivedAt),
+                        ),
+                        if (pkg.lastNotifiedAt != null)
+                          _InfoRow(
+                            label: 'Última notificação (WhatsApp)',
+                            value: _fmt(pkg.lastNotifiedAt),
+                          ),
+                      ],
+                    ),
 
                     if (isEntregue) ...[
-                      const SizedBox(height: 16),
-                      _SectionTitle(
-                          icon: Icons.check_circle_outline, title: 'Entrega'),
-                      _InfoRow(
-                        label: 'Entregue em',
-                        value: _fmt(pkg.deliveredAt),
-                      ),
-                      _InfoRow(
-                        label: 'Quem recebeu',
-                        value:
-                            pkg.retiranteNome ?? pkg.resident?.fullName ?? '—',
-                      ),
-                      if (pkg.retiranteDocumento != null &&
-                          pkg.retiranteDocumento!.isNotEmpty)
-                        _InfoRow(
-                            label: 'Documento', value: pkg.retiranteDocumento!),
-                      _InfoRow(
-                        label: 'Vínculo',
-                        value: _retiranteTipoLabel(pkg.retiranteTipo),
-                      ),
-                      if (pkg.retiranteAutorizadoPor != null &&
-                          pkg.retiranteAutorizadoPor!.isNotEmpty)
-                        _InfoRow(
-                            label: 'Autorizado por',
-                            value: pkg.retiranteAutorizadoPor!),
-                      if (pkg.entreguePor != null &&
-                          pkg.entreguePor!.isNotEmpty)
-                        _InfoRow(
-                            label: 'Porteiro que entregou',
-                            value: pkg.entreguePor!),
-                      _InfoRow(
-                        label: 'Validação',
-                        value: proof.metodoLabel,
-                      ),
-                      _InfoRow(
-                        label: 'Status de confirmação',
-                        value: proof.statusLabel,
-                      ),
-                      if (pkg.contestadaEm != null)
-                        _HighlightBox(
-                          icon: Icons.report_problem_outlined,
-                          color: Theme.of(context).colorScheme.error,
-                          text: 'Contestada em ${_fmt(pkg.contestadaEm)}'
-                              '${(pkg.contestacaoMotivo ?? '').isNotEmpty ? ' — ${pkg.contestacaoMotivo}' : ''}',
-                        ),
-                      if (pkg.observacaoEntrega != null &&
-                          pkg.observacaoEntrega!.isNotEmpty)
-                        _InfoRow(
-                            label: 'Observação', value: pkg.observacaoEntrega!),
+                      const SizedBox(height: 8),
+                      _DetailsExpansion(
+                        title: 'Dados da entrega',
+                        icon: Icons.check_circle_outline,
+                        children: [
+                          _InfoRow(
+                            label: 'Entregue em',
+                            value: _fmt(pkg.deliveredAt),
+                          ),
+                          _InfoRow(
+                            label: 'Quem recebeu',
+                            value: pkg.retiranteNome ??
+                                pkg.resident?.fullName ??
+                                '—',
+                          ),
+                          if (pkg.retiranteDocumento != null &&
+                              pkg.retiranteDocumento!.isNotEmpty)
+                            _InfoRow(
+                                label: 'Documento',
+                                value: pkg.retiranteDocumento!),
+                          _InfoRow(
+                            label: 'Vínculo',
+                            value: _retiranteTipoLabel(pkg.retiranteTipo),
+                          ),
+                          if (pkg.retiranteAutorizadoPor != null &&
+                              pkg.retiranteAutorizadoPor!.isNotEmpty)
+                            _InfoRow(
+                                label: 'Autorizado por',
+                                value: pkg.retiranteAutorizadoPor!),
+                          if (pkg.entreguePor != null &&
+                              pkg.entreguePor!.isNotEmpty)
+                            _InfoRow(
+                                label: 'Porteiro que entregou',
+                                value: pkg.entreguePor!),
+                          _InfoRow(
+                            label: 'Validação',
+                            value: proof.metodoLabel,
+                          ),
+                          _InfoRow(
+                            label: 'Status de confirmação',
+                            value: proof.statusLabel,
+                          ),
+                          if (pkg.contestadaEm != null)
+                            _HighlightBox(
+                              icon: Icons.report_problem_outlined,
+                              color: Theme.of(context).colorScheme.error,
+                              text: 'Contestada em ${_fmt(pkg.contestadaEm)}'
+                                  '${(pkg.contestacaoMotivo ?? '').isNotEmpty ? ' — ${pkg.contestacaoMotivo}' : ''}',
+                            ),
+                          if (pkg.observacaoEntrega != null &&
+                              pkg.observacaoEntrega!.isNotEmpty)
+                            _InfoRow(
+                                label: 'Observação',
+                                value: pkg.observacaoEntrega!),
 
-                      // Comprovantes (links/URLs)
-                      if (pkg.assinaturaUrl != null ||
-                          pkg.fotoEntregaUrl != null) ...[
-                        const SizedBox(height: 12),
-                        Text(
-                          'Comprovantes',
-                          style: Theme.of(context).textTheme.titleSmall,
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            if (pkg.assinaturaUrl != null)
-                              Expanded(
-                                child: _ProofThumb(
-                                  url: pkg.assinaturaUrl!,
-                                  label: 'Assinatura',
-                                  icon: Icons.draw_outlined,
-                                ),
-                              ),
-                            if (pkg.assinaturaUrl != null &&
-                                pkg.fotoEntregaUrl != null)
-                              const SizedBox(width: 8),
-                            if (pkg.fotoEntregaUrl != null)
-                              Expanded(
-                                child: _ProofThumb(
-                                  url: pkg.fotoEntregaUrl!,
-                                  label: 'Foto',
-                                  icon: Icons.photo_camera_outlined,
-                                ),
-                              ),
+                          // Comprovantes (links/URLs)
+                          if (pkg.assinaturaUrl != null ||
+                              pkg.fotoEntregaUrl != null) ...[
+                            const SizedBox(height: 12),
+                            Text(
+                              'Comprovantes',
+                              style: Theme.of(context).textTheme.titleSmall,
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                if (pkg.assinaturaUrl != null)
+                                  Expanded(
+                                    child: _ProofThumb(
+                                      url: pkg.assinaturaUrl!,
+                                      label: 'Assinatura',
+                                      icon: Icons.draw_outlined,
+                                    ),
+                                  ),
+                                if (pkg.assinaturaUrl != null &&
+                                    pkg.fotoEntregaUrl != null)
+                                  const SizedBox(width: 8),
+                                if (pkg.fotoEntregaUrl != null)
+                                  Expanded(
+                                    child: _ProofThumb(
+                                      url: pkg.fotoEntregaUrl!,
+                                      label: 'Foto',
+                                      icon: Icons.photo_camera_outlined,
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ],
-                        ),
-                      ],
+                        ],
+                      ),
 
-                      // Ações de confirmação
+                      // Ações de confirmação ficam FORA da expansão:
+                      // são urgentes (janela de 24h).
                       if (pkg.confirmacaoPendente &&
                           pkg.contestadaEm == null) ...[
                         const SizedBox(height: 16),
@@ -354,6 +442,7 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                                       color: Theme.of(context)
                                           .colorScheme
                                           .onSurface),
+                                  minimumSize: const Size(0, 48),
                                 ),
                                 icon: const Icon(
                                     Icons.check_circle_outline_rounded),
@@ -372,6 +461,7 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                                       color: Theme.of(context)
                                           .colorScheme
                                           .error),
+                                  minimumSize: const Size(0, 48),
                                 ),
                                 icon: const Icon(Icons.report_problem_outlined),
                                 label: const Text('Contestar'),
@@ -425,6 +515,16 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
           ),
         );
       },
+    );
+  }
+
+  Future<void> _copiarCodigoRetirada() async {
+    final codigo = _codigoRetirada;
+    if (codigo == null || codigo.isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: codigo));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Código de retirada copiado')),
     );
   }
 
@@ -516,6 +616,39 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
   }
 }
 
+/// Expansão do disclosure progressivo (item 5): título sempre
+/// visível, conteúdo fechado por padrão. Sem borda e sem padding
+/// extra, para alinhar com as seções fixas da folha.
+class _DetailsExpansion extends StatelessWidget {
+  final String title;
+  final IconData icon;
+  final List<Widget> children;
+
+  const _DetailsExpansion({
+    required this.title,
+    required this.icon,
+    required this.children,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ExpansionTile(
+      leading: Icon(icon,
+          size: 18, color: Theme.of(context).colorScheme.onSurface),
+      title: Text(
+        title.toUpperCase(),
+        style: Theme.of(context).textTheme.titleSmall,
+      ),
+      tilePadding: EdgeInsets.zero,
+      childrenPadding: const EdgeInsets.only(bottom: 8),
+      expandedCrossAxisAlignment: CrossAxisAlignment.start,
+      shape: const Border(),
+      collapsedShape: const Border(),
+      children: children,
+    );
+  }
+}
+
 class _SectionTitle extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -566,7 +699,9 @@ class _InfoRow extends StatelessWidget {
           Expanded(
             child: Text(
               value,
-              style: Theme.of(context).textTheme.bodyMedium,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
             ),
           ),
         ],
