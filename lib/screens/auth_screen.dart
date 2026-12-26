@@ -224,6 +224,18 @@ class _AuthScreenState extends State<AuthScreen> {
                           'Acesse sua conta',
                           style: textTheme.titleMedium,
                         ),
+                        const SizedBox(height: 4),
+                        // Item 3 (Jakob): o login por códigos não é um
+                        // padrão familiar (sem e-mail) — explica antes
+                        // dos campos o que é cada código.
+                        Text(
+                          'Você entra com 3 informações — sem e-mail: '
+                          'o código do condomínio, o seu código pessoal '
+                          'e a senha que você criou no cadastro.',
+                          style: textTheme.bodySmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
                         const SizedBox(height: 20),
 
                         // Mensagem informativa (ex.: turno encerrado)
@@ -407,6 +419,8 @@ class _AuthScreenState extends State<AuthScreen> {
         decoration: const InputDecoration(
           labelText: 'Código do condomínio',
           hintText: 'Ex: K7M2PQ',
+          // Item 3 (Jakob): o que é o código e onde conseguir.
+          helperText: 'Código de 6 letras do condomínio. Peça ao síndico.',
           prefixIcon: Icon(Icons.key_outlined),
         ),
       ),
@@ -419,6 +433,8 @@ class _AuthScreenState extends State<AuthScreen> {
         decoration: const InputDecoration(
           labelText: 'Seu código',
           hintText: 'Ex: 12',
+          // Item 3 (Jakob): o que é o código pessoal.
+          helperText: 'Número que você recebeu ao criar a conta.',
           prefixIcon: Icon(Icons.badge_outlined),
         ),
       ),

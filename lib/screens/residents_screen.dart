@@ -7,6 +7,7 @@ import '../models/delivery_proof.dart';
 import '../services/role_service.dart';
 import '../services/supabase_service.dart';
 import '../services/delivery_service.dart';
+import '../utils/text_normalize.dart';
 import '../widgets/load_error_state.dart';
 import '../widgets/resident_card.dart';
 import '../widgets/resident_register_popup.dart';
@@ -67,7 +68,11 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
       // (009), com fallback para o caminho antigo sem o SQL.
       final results = await Future.wait([
         supabase.getResidents(
-          searchQuery: _searchQuery.isEmpty ? null : _searchQuery,
+          // Postel (item 10): busca sem acento — "João" acha "Joao"
+          // e vice-versa; o utilitário tira acentos e baixa a caixa.
+          searchQuery: _searchQuery.isEmpty
+              ? null
+              : TextNormalize.noAccents(_searchQuery),
         ),
         supabase.getPackageCountsByResident(),
       ]);

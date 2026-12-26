@@ -41,6 +41,12 @@ class _TrackingScreenState extends State<TrackingScreen> {
   /// erro com retry em vez de lista vazia.
   bool _loadError = false;
 
+  /// Doherty (item 4): ids das encomendas com o aviso em andamento
+  /// — o botão "Notificar" do card mostra "Avisando..." com spinner
+  /// na hora do toque (o notifier faz várias chamadas de rede antes
+  /// de qualquer retorno).
+  final Set<String> _notifyingIds = {};
+
   /// P1: matriz status x aviso da RPC contagem_resumo_condominio
   /// (009). Null = sem o SQL 009 (ou com filtros avançados): os
   /// chips voltam a contar sobre a lista carregada, como antes.
@@ -267,21 +273,30 @@ class _TrackingScreenState extends State<TrackingScreen> {
   }
 
   /// Aviso por WhatsApp (lógica em ResidentNotifier, compartilhada
-  /// com o pop-up pós-registro do Protocolo).
+  /// com o pop-up pós-registro do Protocolo). Doherty (item 4): o
+  /// botão mostra "Avisando..." com spinner na hora do toque — o
+  /// notifier faz várias chamadas de rede antes de qualquer retorno,
+  /// e sem isso o toque parecia não ter feito nada.
   Future<void> _notifyResident(Package pkg) async {
     final resident = pkg.resident;
     if (resident == null) return;
-    await ResidentNotifier.notifyResident(
-      context,
-      resident,
-      fallbackPackage: pkg,
-    );
+    if (_notifyingIds.contains(pkg.id)) return;
+    setState(() => _notifyingIds.add(pkg.id));
+    try {
+      await ResidentNotifier.notifyResident(
+        context,
+        resident,
+        fallbackPackage: pkg,
+      );
+    } finally {
+      if (mounted) setState(() => _notifyingIds.remove(pkg.id));
+    }
   }
 
   /// Card individual de uma encomenda (usado para entregues, sem
   /// morador e demais casos fora do agrupamento por morador).
   Widget _individualCard(Package pkg) {
-    return PackageCard(
+    final card = PackageCard(
       package: pkg,
       // Hero só aqui: o mesmo card existe na Home (IndexedStack
       // monta as duas telas juntas) e duas tags iguais na mesma
@@ -301,7 +316,27 @@ class _TrackingScreenState extends State<TrackingScreen> {
         onChanged: _loadPackages,
       ),
       onNotify: () => _notifyResident(pkg),
+      isNotifying: _notifyingIds.contains(pkg.id),
       onMarkDelivered: () => _markDelivered(pkg),
+    );
+    // Deslizar-para-excluir (item 3 Jakob): só na lista normal —
+    // no modo de seleção o toque seleciona e o swipe não faz nada.
+    // O swipe abre o MESMO diálogo de confirmação e a MESMA
+    // exclusão otimista com rollback do modo de seleção (não há
+    // caminho novo de exclusão).
+    if (_selectionMode) return card;
+    return Dismissible(
+      key: ValueKey('dismiss-${pkg.id}'),
+      direction: DismissDirection.horizontal,
+      background: const _DismissBackground(
+        alignment: Alignment.centerLeft,
+      ),
+      secondaryBackground: const _DismissBackground(
+        alignment: Alignment.centerRight,
+      ),
+      confirmDismiss: (_) => _confirmDelete(1),
+      onDismissed: (_) => _deletePackagesConfirmed([pkg.id]),
+      child: card,
     );
   }
 
@@ -329,19 +364,10 @@ class _TrackingScreenState extends State<TrackingScreen> {
     });
   }
 
-  /// Exclui os protocolos selecionados pela RPC delete_protocolo
-  /// (007, 010): ela apaga notificações + confirmações e registra
-  /// na auditoria. O DELETE direto em protocolos virou admin-only
-  /// na 010 — o porteiro continua excluindo por aqui, e o morador
-  /// é barrado na própria RPC.
-  ///
-  /// Otimista COM rollback: os itens somem da lista na hora
-  /// (guardando a posição original de cada um); se a RPC de algum
-  /// falhar, ele volta NA MESMA POSIÇÃO e o erro é avisado. Só o
-  /// que o servidor confirmou some de verdade.
-  Future<void> _deleteSelected() async {
-    final count = _selectedIds.length;
-    if (count == 0) return;
+  /// Diálogo de confirmação de exclusão, compartilhado pelo botão
+  /// "Excluir" do modo de seleção e pelo deslizar-para-excluir
+  /// (Dismissible): o mesmo texto, o mesmo fluxo.
+  Future<bool> _confirmDelete(int count) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -371,9 +397,22 @@ class _TrackingScreenState extends State<TrackingScreen> {
         ],
       ),
     );
-    if (confirmed != true) return;
+    return confirmed == true;
+  }
 
-    final ids = _selectedIds.toList();
+  /// Exclui protocolos pela RPC delete_protocolo (007, 010): ela
+  /// apaga notificações + confirmações e registra na auditoria. O
+  /// DELETE direto em protocolos virou admin-only na 010 — o
+  /// porteiro continua excluindo por aqui, e o morador é barrado na
+  /// própria RPC.
+  ///
+  /// Otimista COM rollback: os itens somem da lista na hora
+  /// (guardando a posição original de cada um); se a RPC de algum
+  /// falhar, ele volta NA MESMA POSIÇÃO e o erro é avisado. Só o
+  /// que o servidor confirmou some de verdade. Um só caminho de
+  /// exclusão: usado pelo modo de seleção e pelo
+  /// deslizar-para-excluir.
+  Future<void> _deletePackagesConfirmed(List<String> ids) async {
     // Posição original de cada item, para o rollback exato.
     final originalIndex = <String, int>{};
     for (var i = 0; i < _packages.length; i++) {
@@ -438,6 +477,13 @@ class _TrackingScreenState extends State<TrackingScreen> {
     );
   }
 
+  Future<void> _deleteSelected() async {
+    final count = _selectedIds.length;
+    if (count == 0) return;
+    if (!await _confirmDelete(count)) return;
+    await _deletePackagesConfirmed(_selectedIds.toList());
+  }
+
   /// Avisada = já recebeu o WhatsApp (lastNotifiedAt preenchido pelo
   /// notifier). Vale para todos os status: uma entregue que nunca foi
   /// avisada continua como não avisada.
@@ -449,6 +495,19 @@ class _TrackingScreenState extends State<TrackingScreen> {
         return pkg.lastNotifiedAt != null;
       default:
         return true;
+    }
+  }
+
+  /// Rótulo do filtro de aviso ativo, exibido no título da expansão
+  /// (item 5): o estado não some quando a linha está colapsada.
+  String _notifyLabel() {
+    switch (_notifyFilter) {
+      case 'nao_avisadas':
+        return 'Não avisadas (${_notifyCount('nao_avisadas')})';
+      case 'avisadas':
+        return 'Avisadas (${_notifyCount('avisadas')})';
+      default:
+        return 'Todos (${_notifyCount('todos')})';
     }
   }
 
@@ -566,8 +625,25 @@ class _TrackingScreenState extends State<TrackingScreen> {
       final key = pkg.residentId ?? 'sem-morador:${pkg.id}';
       groups.putIfAbsent(key, () => []).add(pkg);
     }
-    final items = <Widget>[];
+    // Posição serial (item 14): pendentes NÃO avisadas primeiro —
+    // são as que pedem ação. Dentro de cada grupo, as não avisadas
+    // também vêm antes; o resto mantém a ordem da lista (o sort do
+    // Dart é estável).
     for (final pkgs in groups.values) {
+      pkgs.sort(
+        (a, b) => (a.lastNotifiedAt == null ? 0 : 1)
+            .compareTo(b.lastNotifiedAt == null ? 0 : 1),
+      );
+    }
+    final sortedGroups = groups.values.toList()
+      ..sort(
+        (a, b) =>
+            (a.any((p) => p.lastNotifiedAt == null) ? 0 : 1).compareTo(
+              b.any((p) => p.lastNotifiedAt == null) ? 0 : 1,
+            ),
+      );
+    final items = <Widget>[];
+    for (final pkgs in sortedGroups) {
       final resident = pkgs.first.resident;
       if (resident == null) {
         for (final pkg in pkgs) {
@@ -699,45 +775,57 @@ class _TrackingScreenState extends State<TrackingScreen> {
               ],
             ),
           ),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-            child: Row(
-              children: [
-                Text(
-                  'Aviso:',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurface,
-                        fontWeight: FontWeight.w600,
-                      ),
-                ),
-                const SizedBox(width: 8),
-                _StatusFilterChip(
-                  label: 'Todos (${_notifyCount('todos')})',
-                  icon: Icons.notifications_rounded,
-                  selected: _notifyFilter == 'todos',
-                  onSelected: () =>
-                      _applyChipFilter(() => _notifyFilter = 'todos'),
-                ),
-                const SizedBox(width: 8),
-                _StatusFilterChip(
-                  label: 'Não avisadas (${_notifyCount('nao_avisadas')})',
-                  icon: Icons.notification_important_rounded,
-                  selected: _notifyFilter == 'nao_avisadas',
-                  onSelected: () => _applyChipFilter(
-                    () => _notifyFilter = 'nao_avisadas',
+          // Miller (item 5): duas linhas de chips ao mesmo tempo
+          // (status × aviso) passam do limite do que se lê de uma
+          // vez. A linha de status fica sempre visível; a de aviso
+          // fica colapsada atrás de uma expansão que mostra o filtro
+          // ativo — nenhum filtro foi removido, só organizado.
+          ExpansionTile(
+            title: Text(
+              'Aviso: ${_notifyLabel()}',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurface,
+                    fontWeight: FontWeight.w600,
                   ),
-                ),
-                const SizedBox(width: 8),
-                _StatusFilterChip(
-                  label: 'Avisadas (${_notifyCount('avisadas')})',
-                  icon: Icons.notifications_active_rounded,
-                  selected: _notifyFilter == 'avisadas',
-                  onSelected: () =>
-                      _applyChipFilter(() => _notifyFilter = 'avisadas'),
-                ),
-              ],
             ),
+            tilePadding: const EdgeInsets.symmetric(horizontal: 16),
+            childrenPadding: EdgeInsets.zero,
+            shape: const Border(),
+            collapsedShape: const Border(),
+            children: [
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Row(
+                  children: [
+                    _StatusFilterChip(
+                      label: 'Todos (${_notifyCount('todos')})',
+                      icon: Icons.notifications_rounded,
+                      selected: _notifyFilter == 'todos',
+                      onSelected: () =>
+                          _applyChipFilter(() => _notifyFilter = 'todos'),
+                    ),
+                    const SizedBox(width: 8),
+                    _StatusFilterChip(
+                      label: 'Não avisadas (${_notifyCount('nao_avisadas')})',
+                      icon: Icons.notification_important_rounded,
+                      selected: _notifyFilter == 'nao_avisadas',
+                      onSelected: () => _applyChipFilter(
+                        () => _notifyFilter = 'nao_avisadas',
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    _StatusFilterChip(
+                      label: 'Avisadas (${_notifyCount('avisadas')})',
+                      icon: Icons.notifications_active_rounded,
+                      selected: _notifyFilter == 'avisadas',
+                      onSelected: () =>
+                          _applyChipFilter(() => _notifyFilter = 'avisadas'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
           Expanded(
             // Skeleton só no primeiro carregamento (lista vazia): num
@@ -956,14 +1044,17 @@ class _ResidentGroupCard extends StatelessWidget {
                       if (pkg.lastNotifiedAt == null) ...[
                         const SizedBox(width: 6),
                         Container(
+                          // Semelhança (item 12): o selo "não avisada"
+                          // usa o mesmo padding do selo do card
+                          // (10/4, raio 20) e o mesmo texto.
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 3),
+                              horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
                             color: pendingBg,
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(
-                            'não avisada',
+                            'Não avisada',
                             style: textTheme.labelMedium?.copyWith(
                               color: pendingFg,
                             ),
@@ -1224,6 +1315,33 @@ class _TrackingSkeleton extends StatelessWidget {
       physics: const NeverScrollableScrollPhysics(),
       padding: const EdgeInsets.symmetric(vertical: 8),
       children: List.generate(6, (_) => _cardSkeleton(context)),
+    );
+  }
+}
+
+/// Fundo vermelho do deslizar-para-excluir: o ícone de lixeira fica
+/// do lado para onde o card está sendo arrastado (o Dismissible usa
+/// este widget como background e como secondaryBackground).
+class _DismissBackground extends StatelessWidget {
+  final Alignment alignment;
+
+  const _DismissBackground({required this.alignment});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: AppColors.error,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      alignment: alignment,
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: const Icon(
+        Icons.delete_outline_rounded,
+        color: Colors.white,
+        size: 28,
+      ),
     );
   }
 }

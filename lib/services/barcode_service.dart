@@ -13,12 +13,20 @@ class BarcodeService {
 
   /// Alguns códigos (ex.: etiquetas de logística com QR) devolvem um
   /// JSON em vez do código de rastreio — ex.:
-  /// `{"id":"48898933679","t":"lm"}`. Nesse caso salva só o "id";
-  /// qualquer outro valor volta intacto (digitação manual não passa
-  /// por aqui e não muda).
+  /// `{"id":"48898933679","t":"lm"}`. Nesse caso salva só o "id".
+  /// Também é o caminho do código digitado/escaneado no Protocolo
+  /// (ver `ProtocolScreen._scanBarcode`).
+  ///
+  /// Item 10 (Postel): códigos escaneados/digitados chegam com
+  /// espaços e traços (leitura/OCR, digitação) — esses são removidos
+  /// antes de devolver. Códigos de rastreio são alfanuméricos, por
+  /// isso NÃO se usa `digitsOnly` aqui (ele apagaria as letras);
+  /// o caminho JSON não muda: continua devolvendo só o "id".
   static String extractTrackingCode(String raw) {
     final value = raw.trim();
-    if (!value.startsWith('{')) return value;
+    if (!value.startsWith('{')) {
+      return value.replaceAll(RegExp(r'[\s-]'), '');
+    }
     try {
       final decoded = jsonDecode(value);
       if (decoded is Map<String, dynamic>) {

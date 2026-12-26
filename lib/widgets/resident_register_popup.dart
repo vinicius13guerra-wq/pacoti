@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../models/resident.dart';
 import '../config/app_theme.dart';
+import '../utils/text_normalize.dart';
 
 class ResidentRegisterPopup extends StatefulWidget {
   final Function(Resident)? onResidentCreated;
@@ -60,7 +61,9 @@ class _ResidentRegisterPopupState extends State<ResidentRegisterPopup> {
     setState(() => _isLoading = true);
 
     try {
-      final whatsapp = _whatsappController.text.trim();
+      // Postel (item 10): salva só os dígitos — a máscara
+      // "(00) 00000-0000" é só visual, na digitação.
+      final whatsapp = TextNormalize.digitsOnly(_whatsappController.text);
       final residentData = {
         'nome': _nameController.text.trim(),
         'sobrenome': _surnameController.text.trim(),
@@ -213,7 +216,9 @@ class _ResidentRegisterPopupState extends State<ResidentRegisterPopup> {
                     // Corta em 11 dígitos (DDD + 9 dígitos): 11 dígitos
                     // formatados são '(00) 00000-0000', 15 caracteres —
                     // o LengthLimiting(15) acima passa a ser exato.
-                    var digits = value.replaceAll(RegExp(r'[^\d]'), '');
+                    // Postel (item 10): a máscara é aplicada na
+                    // digitação; ao salvar vão só os dígitos.
+                    var digits = TextNormalize.digitsOnly(value);
                     if (digits.length > 11) {
                       digits = digits.substring(0, 11);
                     }

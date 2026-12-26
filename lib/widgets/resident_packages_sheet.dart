@@ -57,6 +57,10 @@ class _ResidentPackagesSheetState extends State<ResidentPackagesSheet> {
   /// o porteiro desmarca as que ficam.
   late final Set<String> _selected;
 
+  /// Doherty (item 4): aviso em andamento — o botão "Notificar"
+  /// mostra "Avisando..." com spinner na hora do toque.
+  bool _notifying = false;
+
   @override
   void initState() {
     super.initState();
@@ -146,30 +150,85 @@ class _ResidentPackagesSheetState extends State<ResidentPackagesSheet> {
                   itemBuilder: (context, index) {
                     final pkg = widget.packages[index];
                     final checked = _selected.contains(pkg.id);
-                    return CheckboxListTile(
-                      value: checked,
-                      onChanged: (v) {
-                        setState(() {
-                          if (v == true) {
-                            _selected.add(pkg.id);
-                          } else {
-                            _selected.remove(pkg.id);
-                          }
-                        });
-                      },
-                      activeColor: AppColors.azul,
-                      checkColor: Colors.white,
-                      contentPadding: EdgeInsets.zero,
-                      controlAffinity: ListTileControlAffinity.leading,
-                      title: Text(
-                        pkg.packageCode ?? 'Sem código',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      subtitle: Text(
-                        '${pkg.deliveryTypeName.isEmpty ? 'Tipo não informado' : pkg.deliveryTypeName}'
-                        '${pkg.customDeliveryType != null && pkg.customDeliveryType!.isNotEmpty ? ' (${pkg.customDeliveryType})' : ''}'
-                        ' • Recebido em ${dateFormat.format(pkg.receivedAt.toLocal())}',
-                        style: Theme.of(context).textTheme.bodySmall,
+                    final isLast = index == widget.packages.length - 1;
+                    // Conectividade uniforme (item 13): as encomendas
+                    // ficam ligadas por uma linha vertical com um
+                    // ponto por item — não uma lista de itens soltos.
+                    // O ponto fica azul quando a encomenda está
+                    // selecionada para a retirada.
+                    return IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          SizedBox(
+                            width: 20,
+                            child: Column(
+                              children: [
+                                const SizedBox(height: 18),
+                                Container(
+                                  width: 12,
+                                  height: 12,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: checked
+                                        ? AppColors.azul
+                                        : Theme.of(context)
+                                            .colorScheme
+                                            .surface,
+                                    border: Border.all(
+                                      color: checked
+                                          ? AppColors.azul
+                                          : Theme.of(context)
+                                              .colorScheme
+                                              .outline,
+                                      width: 2,
+                                    ),
+                                  ),
+                                ),
+                                if (!isLast)
+                                  Expanded(
+                                    child: Container(
+                                      width: 2,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .outlineVariant,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          Expanded(
+                            child: CheckboxListTile(
+                              value: checked,
+                              onChanged: (v) {
+                                setState(() {
+                                  if (v == true) {
+                                    _selected.add(pkg.id);
+                                  } else {
+                                    _selected.remove(pkg.id);
+                                  }
+                                });
+                              },
+                              activeColor: AppColors.azul,
+                              checkColor: Colors.white,
+                              contentPadding: EdgeInsets.zero,
+                              controlAffinity:
+                                  ListTileControlAffinity.leading,
+                              title: Text(
+                                pkg.packageCode ?? 'Sem código',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleMedium,
+                              ),
+                              subtitle: Text(
+                                '${pkg.deliveryTypeName.isEmpty ? 'Tipo não informado' : pkg.deliveryTypeName}'
+                                '${pkg.customDeliveryType != null && pkg.customDeliveryType!.isNotEmpty ? ' (${pkg.customDeliveryType})' : ''}'
+                                ' • Recebido em ${dateFormat.format(pkg.receivedAt.toLocal())}',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     );
                   },
@@ -180,12 +239,29 @@ class _ResidentPackagesSheetState extends State<ResidentPackagesSheet> {
                 children: [
                   Expanded(
                     child: OutlinedButton.icon(
-                      onPressed: widget.onNotify == null
+                      onPressed: widget.onNotify == null || _notifying
                           ? null
-                          : () => widget.onNotify!(),
-                      icon: const Icon(Icons.notifications_active_rounded,
-                          size: 18),
-                      label: const Text('Notificar'),
+                          : () async {
+                              setState(() => _notifying = true);
+                              try {
+                                await widget.onNotify!();
+                              } finally {
+                                if (mounted) {
+                                  setState(() => _notifying = false);
+                                }
+                              }
+                            },
+                      icon: _notifying
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                              ),
+                            )
+                          : const Icon(Icons.notifications_active_rounded,
+                              size: 18),
+                      label: Text(_notifying ? 'Avisando...' : 'Notificar'),
                       style: OutlinedButton.styleFrom(
                         foregroundColor:
                             Theme.of(context).colorScheme.onSurface,

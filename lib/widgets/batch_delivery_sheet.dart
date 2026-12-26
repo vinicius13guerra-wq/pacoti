@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../config/app_theme.dart';
 import '../models/package.dart';
 import '../services/delivery_service.dart';
+import '../utils/text_normalize.dart';
 
 /// Retirada em lote: confirma a entrega de várias encomendas de uma vez,
 /// pedindo UM código de retirada para CADA encomenda (um campo por
@@ -66,12 +67,24 @@ class _BatchDeliverySheetState extends State<BatchDeliverySheet> {
     super.dispose();
   }
 
+  /// Postel (item 10): aceita espaços e traços no código ("123 456",
+  /// "123-456") — normaliza para só dígitos antes de validar.
+  /// Códigos antigos com letras passam como estão (o pickupCode só
+  /// vale para o caso só-dígitos).
+  String _normalizePickupCode(String input) {
+    final raw = input.trim();
+    if (RegExp(r'^[\d\s-]+$').hasMatch(raw)) {
+      return TextNormalize.pickupCode(raw);
+    }
+    return raw;
+  }
+
   Future<void> _confirm() async {
     setState(() => _isLoading = true);
     final service = DeliveryService();
     final results = <_BatchResult>[];
     for (final pkg in widget.packages) {
-      final code = _codeCtrls[pkg.id]?.text.trim() ?? '';
+      final code = _normalizePickupCode(_codeCtrls[pkg.id]?.text ?? '');
       if (code.isEmpty) {
         results.add(_BatchResult(
           package: pkg,
@@ -136,11 +149,18 @@ class _BatchDeliverySheetState extends State<BatchDeliverySheet> {
             top: 12,
             bottom: 24 + MediaQuery.of(context).viewInsets.bottom,
           ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+          // Fitts (item 2): o "Confirmar retirada" fica fixo embaixo,
+          // na zona do polegar — antes ele era o último item da
+          // rolagem e sumia com muitas encomendas.
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                 Center(
                   child: Container(
                     width: 40,
@@ -235,6 +255,11 @@ class _BatchDeliverySheetState extends State<BatchDeliverySheet> {
                             LengthLimitingTextInputFormatter(6),
                           ],
                           style: const TextStyle(
+                            // Von Restorff (item 8): o código é o
+                            // elemento mais saliente da confirmação
+                            // — dígitos grandes e espaçados.
+                            fontSize: 20,
+                            letterSpacing: 4,
                             fontFeatures: [FontFeature.tabularFigures()],
                           ),
                           decoration: InputDecoration(
@@ -263,61 +288,81 @@ class _BatchDeliverySheetState extends State<BatchDeliverySheet> {
                               : AppColors.pendingContainer),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Text(
-                      failed.isEmpty
-                          ? '$deliveredCount de ${widget.packages.length} encomenda(s) entregue(s).'
-                          : '$deliveredCount de ${widget.packages.length} entregue(s). '
-                              '${failed.length} não ${failed.length == 1 ? 'foi entregue' : 'foram entregues'} e continua(m) aguardando retirada.',
-                      style: Theme.of(context)
-                          .textTheme
-                          .labelLarge
-                          ?.copyWith(
-                            color: failed.isEmpty
-                                ? Theme.of(context).colorScheme.onSurface
-                                : (isDark
-                                    ? AppColors.darkPending
-                                    : AppColors.pending),
-                            fontFeatures: const [
-                              FontFeature.tabularFigures(),
-                            ],
+                    // Pico-fim (item 15): com tudo entregue, o resumo
+                    // ganha o check em destaque — o fim da retirada
+                    // em lote merece o mesmo estado de sucesso claro
+                    // da entrega individual.
+                    child: Row(
+                      children: [
+                        if (failed.isEmpty)
+                          const Icon(
+                            Icons.check_circle_rounded,
+                            color: AppColors.azul,
+                            size: 28,
                           ),
+                        if (failed.isEmpty) const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            failed.isEmpty
+                                ? '$deliveredCount de ${widget.packages.length} encomenda(s) entregue(s).'
+                                : '$deliveredCount de ${widget.packages.length} entregue(s). '
+                                    '${failed.length} não ${failed.length == 1 ? 'foi entregue' : 'foram entregues'} e continua(m) aguardando retirada.',
+                            style: Theme.of(context)
+                                .textTheme
+                                .labelLarge
+                                ?.copyWith(
+                                  color: failed.isEmpty
+                                      ? Theme.of(context).colorScheme.onSurface
+                                      : (isDark
+                                          ? AppColors.darkPending
+                                          : AppColors.pending),
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
-                const SizedBox(height: 16),
-                FilledButton.icon(
-                  onPressed: _isLoading
-                      ? null
-                      : _results == null
-                          ? _confirm
-                          : () => Navigator.of(context)
-                              .pop(deliveredCount > 0),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.azul,
-                    foregroundColor: Colors.white,
-                    minimumSize: const Size(double.infinity, 48),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(13),
-                    ),
-                  ),
-                  icon: _isLoading
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                              strokeWidth: 2, color: Colors.white),
-                        )
-                      : Icon(_results == null
-                          ? Icons.check_circle_outline
-                          : Icons.done_rounded),
-                  label: Text(_isLoading
-                      ? 'Confirmando...'
-                      : _results == null
-                          ? 'Confirmar retirada (${widget.packages.length})'
-                          : 'Concluir'),
-                ),
               ],
             ),
+          ),
+              ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: _isLoading
+                    ? null
+                    : _results == null
+                        ? _confirm
+                        : () => Navigator.of(context)
+                            .pop(deliveredCount > 0),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.azul,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size(double.infinity, 48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                ),
+                icon: _isLoading
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white),
+                      )
+                    : Icon(_results == null
+                        ? Icons.check_circle_outline
+                        : Icons.done_rounded),
+                label: Text(_isLoading
+                    ? 'Confirmando...'
+                    : _results == null
+                        ? 'Confirmar retirada (${widget.packages.length})'
+                        : 'Concluir'),
+              ),
+            ],
           ),
         ),
       ),

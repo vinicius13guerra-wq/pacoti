@@ -70,9 +70,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     final appTheme = context.watch<AppTheme>();
     final colorScheme = Theme.of(context).colorScheme;
-    final isDark = colorScheme.brightness == Brightness.dark;
-    // Azul de texto/link: #2879E4 no claro, #6FA8F0 no escuro.
-    final linkColor = isDark ? AppColors.azulOnDark : AppColors.azul;
     // Cor de card do tema (cardTheme.color: branco no claro,
     // #2C2015 no escuro). NÃO usar Theme.of(context).cardColor aqui:
     // ele cai para colorScheme.surface (papelão / #211710).
@@ -215,8 +212,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
               child: Text(
                 'GESTÃO',
-                style: Theme.of(context).textTheme.labelLarge
-                    ?.copyWith(color: linkColor),
+                // Item 5 (Miller): o cabeçalho desta seção usava
+                // labelLarge + azul, divergindo de APARÊNCIA/CONTA/
+                // APLICATIVO (titleSmall + onSurfaceVariant) — agora
+                // todas as seções usam o mesmo estilo.
+                style: Theme.of(context).textTheme.titleSmall
+                    ?.copyWith(color: colorScheme.onSurfaceVariant),
               ),
             ),
             if (RoleService().isMaster) ...[

@@ -8,6 +8,8 @@ import '../config/app_theme.dart';
 import '../models/delivery_proof.dart';
 import '../models/package.dart';
 import '../services/delivery_service.dart';
+import '../services/supabase_service.dart';
+import '../utils/text_normalize.dart';
 import '../widgets/signature_pad.dart';
 
 /// Folha de registro da entrega: quem retirou, como foi validado e os
@@ -54,9 +56,20 @@ class _DeliverySheetState extends State<DeliverySheet> {
 
   final _signature = SignaturePadController();
   Uint8List? _fotoBytes;
+  Uint8List? _assinaturaBytes;
   bool _isLoading = false;
   bool _carregando = true;
   String? _erro;
+
+  /// Pico-fim (item 15): entrega confirmada — resumo do sucesso
+  /// (morador, código usado, horário) em vez de só fechar a folha.
+  ({String nome, String? codigo, DateTime horario})? _success;
+
+  /// Murphy (item 7): a foto/assinatura foi enviada mas o upload
+  /// falhou (o serviço engole a falha e devolve a URL nula) — a
+  /// entrega está registrada, mas o comprovante não foi salvo.
+  bool _fotoFalhou = false;
+  bool _assinaturaFalhou = false;
 
   // Código de retirada deste pacote, lido sob demanda (C4): a
   // listagem não traz o código; a folha lê só o deste pacote.
@@ -130,16 +143,41 @@ class _DeliverySheetState extends State<DeliverySheet> {
   }
 
   Future<void> _pegarFoto() async {
-    final picker = ImagePicker();
-    final x = await picker.pickImage(
-      source: ImageSource.camera,
-      imageQuality: 70,
-      maxWidth: 1280,
-    );
-    if (x == null) return;
-    final bytes = await x.readAsBytes();
-    if (!mounted) return;
-    setState(() => _fotoBytes = bytes);
+    // Murphy (item 7): a câmera pode falhar (permissão, hardware) —
+    // avisa e deixa tentar de novo, em vez de estourar em silêncio.
+    try {
+      final picker = ImagePicker();
+      final x = await picker.pickImage(
+        source: ImageSource.camera,
+        imageQuality: 70,
+        maxWidth: 1280,
+      );
+      if (x == null) return;
+      final bytes = await x.readAsBytes();
+      if (!mounted) return;
+      setState(() => _fotoBytes = bytes);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Não foi possível tirar a foto. Verifique a câmera e tente novamente.',
+          ),
+        ),
+      );
+    }
+  }
+
+  /// Postel (item 10): aceita espaços e traços no código ("123 456",
+  /// "123-456") — normaliza para só dígitos antes de validar.
+  /// Códigos antigos com letras passam como estão (o pickupCode só
+  /// vale para o caso só-dígitos).
+  String _normalizePickupCode(String input) {
+    final raw = input.trim();
+    if (RegExp(r'^[\d\s-]+$').hasMatch(raw)) {
+      return TextNormalize.pickupCode(raw);
+    }
+    return raw;
   }
 
   Future<void> _confirmar() async {
@@ -163,7 +201,7 @@ class _DeliverySheetState extends State<DeliverySheet> {
           'A retirada excepcional precisa de uma justificativa.',
         );
       }
-      if (_usarCodigo && _codigoCtrl.text.trim().isEmpty) {
+      if (_usarCodigo && _normalizePickupCode(_codigoCtrl.text).isEmpty) {
         throw ArgumentError('Informe o código de retirada.');
       }
       if (_usarPin && _pinCtrl.text.trim().length != 4) {
@@ -180,12 +218,14 @@ class _DeliverySheetState extends State<DeliverySheet> {
           : (_retiranteTipo == 'autorizado'
               ? (_autorizadoSelecionado?.nome ?? _nomeCtrl.text)
               : _nomeCtrl.text);
+      final codigoRetirada =
+          _usarCodigo ? _normalizePickupCode(_codigoCtrl.text) : null;
 
-      await _service.confirmDelivery(
+      final confirmed = await _service.confirmDelivery(
         pkg: pkg,
         metodo: metodo,
         pin: _usarPin ? _pinCtrl.text.trim() : null,
-        codigoRetirada: _usarCodigo ? _codigoCtrl.text.trim() : null,
+        codigoRetirada: codigoRetirada,
         retiranteNome: nomeRetirante.trim(),
         retiranteDocumento:
             _docCtrl.text.trim().isEmpty ? null : _docCtrl.text.trim(),
@@ -198,7 +238,24 @@ class _DeliverySheetState extends State<DeliverySheet> {
         fotoBytes: _fotoBytes,
       );
       if (!mounted) return;
-      Navigator.of(context).pop(true);
+      // Pico-fim (item 15): em vez de fechar em silêncio, mostra o
+      // estado de sucesso com o resumo. Murphy (item 7): o upload
+      // de comprovante falha sem estourar (URL nula no retorno) —
+      // a entrega está válida, mas o comprovante não foi salvo: o
+      // sucesso avisa e oferece tentar de novo, nunca some quieto.
+      setState(() {
+        _isLoading = false;
+        _assinaturaBytes = assinatura;
+        _success = (
+          nome: nomeRetirante.trim(),
+          codigo: codigoRetirada,
+          horario: DateTime.now(),
+        );
+        _fotoFalhou =
+            _fotoBytes != null && confirmed.fotoEntregaUrl == null;
+        _assinaturaFalhou =
+            assinatura != null && confirmed.assinaturaUrl == null;
+      });
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -208,9 +265,64 @@ class _DeliverySheetState extends State<DeliverySheet> {
     }
   }
 
+  /// Murphy (item 7): tenta de novo o upload do comprovante que
+  /// falhou — sobe o arquivo e grava a URL no pacote. A entrega já
+  /// está registrada e continua válida com as outras provas; só o
+  /// comprovante estava faltando.
+  Future<void> _retryProofUpload() async {
+    final pkg = widget.package;
+    var ok = true;
+    try {
+      if (_fotoFalhou && _fotoBytes != null) {
+        final url = await _service.uploadProof(
+          _fotoBytes!,
+          packageId: pkg.id,
+          kind: 'foto',
+        );
+        if (url == null) {
+          ok = false;
+        } else {
+          await SupabaseService()
+              .updatePackage(pkg.id, {'foto_entrega_url': url});
+          _fotoFalhou = false;
+        }
+      }
+      if (_assinaturaFalhou && _assinaturaBytes != null) {
+        final url = await _service.uploadProof(
+          _assinaturaBytes!,
+          packageId: pkg.id,
+          kind: 'assinatura',
+        );
+        if (url == null) {
+          ok = false;
+        } else {
+          await SupabaseService()
+              .updatePackage(pkg.id, {'assinatura_url': url});
+          _assinaturaFalhou = false;
+        }
+      }
+    } catch (_) {
+      ok = false;
+    }
+    if (!mounted) return;
+    setState(() {});
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          ok
+              ? 'Comprovante enviado.'
+              : 'Ainda não foi possível enviar. Verifique a conexão e tente novamente.',
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final pkg = widget.package;
+    // Pico-fim (item 15): depois de confirmar, o sucesso substitui
+    // o formulário (o "Concluir" dele fecha a folha com true).
+    if (_success != null) return _buildSuccessView(context);
     return Container(
       decoration: BoxDecoration(
         color: Theme.of(context).cardTheme.color ?? Theme.of(context).colorScheme.surface,
@@ -226,14 +338,22 @@ class _DeliverySheetState extends State<DeliverySheet> {
               ? const SizedBox(
                   height: 200,
                   child: Center(child: CircularProgressIndicator()))
-              : SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
+              // Fitts (item 2): o "Confirmar entrega" fica fixo
+              // embaixo, na zona do polegar — antes ele era o último
+              // item da rolagem e sumia em formulário longo.
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: SingleChildScrollView(
+                        padding:
+                            const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                        child: Form(
+                          key: _formKey,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
                         Center(
                           child: Container(
                             width: 40,
@@ -404,6 +524,11 @@ class _DeliverySheetState extends State<DeliverySheet> {
                                 LengthLimitingTextInputFormatter(6),
                               ],
                               style: const TextStyle(
+                                // Von Restorff (item 8): o código é o
+                                // elemento mais saliente da confirmação
+                                // — dígitos grandes e espaçados.
+                                fontSize: 20,
+                                letterSpacing: 4,
                                 fontFeatures: [FontFeature.tabularFigures()],
                               ),
                               decoration: const InputDecoration(
@@ -417,16 +542,72 @@ class _DeliverySheetState extends State<DeliverySheet> {
                             !_usarCodigo)
                           Padding(
                             padding: const EdgeInsets.only(bottom: 8),
-                            child: Text(
-                              'Código do pacote: $_codigoPacote (confira com o morador se necessário)',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodySmall
-                                  ?.copyWith(
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
+                            child: Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .surfaceContainerHighest,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.key_outlined,
+                                    size: 18,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
                                   ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'Código do pacote',
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodySmall
+                                              ?.copyWith(
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .onSurfaceVariant,
+                                              ),
+                                        ),
+                                        // Von Restorff (item 8): o código
+                                        // grande e espaçado, como nos
+                                        // detalhes — é o que se confere
+                                        // com o morador.
+                                        Text(
+                                          _codigoPacote!,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .titleLarge
+                                              ?.copyWith(
+                                                fontFeatures: const [
+                                                  FontFeature.tabularFigures(),
+                                                ],
+                                                letterSpacing: 4,
+                                              ),
+                                        ),
+                                        Text(
+                                          'Confira com o morador se necessário',
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodySmall
+                                              ?.copyWith(
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .onSurfaceVariant,
+                                              ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         _CheckTile(
@@ -572,66 +753,241 @@ class _DeliverySheetState extends State<DeliverySheet> {
                           ),
                         ),
 
-                        if (_erro != null) ...[
-                          const SizedBox(height: 12),
-                          Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .errorContainer,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(Icons.error_outline,
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .error,
-                                    size: 20),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    _erro!,
-                                    style: TextStyle(
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .error),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-
-                        const SizedBox(height: 16),
-                        FilledButton.icon(
-                          onPressed: _isLoading ? null : _confirmar,
-                          style: FilledButton.styleFrom(
-                            backgroundColor: AppColors.azul,
-                            foregroundColor: Colors.white,
-                            minimumSize: const Size(double.infinity, 48),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(13),
-                            ),
-                          ),
-                          icon: _isLoading
-                              ? const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                      strokeWidth: 2, color: Colors.white),
-                                )
-                              : const Icon(Icons.check_circle_outline),
-                          label: Text(_isLoading
-                              ? 'Registrando...'
-                              : 'Confirmar entrega'),
-                        ),
                       ],
                     ),
                   ),
                 ),
+              ),
+                    // O erro fica logo acima do botão fixo, sempre
+                    // visível — antes ficava no fim da rolagem e
+                    // podia passar despercebido.
+                    if (_erro != null)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                        child: Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context)
+                                .colorScheme
+                                .errorContainer,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(Icons.error_outline,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .error,
+                                  size: 20),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  _erro!,
+                                  style: TextStyle(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .error),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                      child: FilledButton.icon(
+                        onPressed: _isLoading ? null : _confirmar,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.azul,
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size(double.infinity, 48),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(13),
+                          ),
+                        ),
+                        icon: _isLoading
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                    strokeWidth: 2, color: Colors.white),
+                              )
+                            : const Icon(Icons.check_circle_outline),
+                        label: Text(_isLoading
+                            ? 'Registrando...'
+                            : 'Confirmar entrega'),
+                      ),
+                    ),
+                  ],
+                ),
         ),
+      ),
+    );
+  }
+
+  /// Pico-fim (item 15): estado de sucesso da entrega confirmada —
+  /// check + resumo (morador, código usado, horário). Se algum
+  /// comprovante falhou no upload (item 7), avisa aqui e oferece
+  /// tentar de novo; o "Concluir" fecha a folha com true.
+  Widget _buildSuccessView(BuildContext context) {
+    final success = _success!;
+    final dateFormat =
+        '${success.horario.day.toString().padLeft(2, '0')}/${success.horario.month.toString().padLeft(2, '0')}/${success.horario.year} às ${success.horario.hour.toString().padLeft(2, '0')}:${success.horario.minute.toString().padLeft(2, '0')}';
+    final failedProof =
+        _fotoFalhou && _assinaturaFalhou ? 'a foto e a assinatura' : _fotoFalhou ? 'a foto' : 'a assinatura';
+    return Container(
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardTheme.color ??
+            Theme.of(context).colorScheme.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Icon(
+                Icons.check_circle_rounded,
+                size: 72,
+                color: AppColors.azul,
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Entrega registrada',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Theme.of(context)
+                      .colorScheme
+                      .surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _SuccessRow(label: 'Retirado por', value: success.nome),
+                    if (success.codigo != null)
+                      _SuccessRow(
+                        label: 'Código usado',
+                        value: success.codigo!,
+                        tabular: true,
+                      ),
+                    _SuccessRow(label: 'Horário', value: dateFormat),
+                  ],
+                ),
+              ),
+              if (_fotoFalhou || _assinaturaFalhou) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? AppColors.darkPendingContainer
+                        : AppColors.pendingContainer,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.warning_amber_rounded,
+                        size: 20,
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? AppColors.darkPending
+                            : AppColors.pending,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'A entrega foi registrada, mas $failedProof não '
+                          'foi enviada. Verifique a conexão e tente novamente.',
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: _retryProofUpload,
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                  label: const Text('Tentar enviar novamente'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor:
+                        Theme.of(context).colorScheme.onSurface,
+                    side: BorderSide(
+                        color: Theme.of(context).colorScheme.outline),
+                    minimumSize: const Size(double.infinity, 48),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.azul,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size(double.infinity, 48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                ),
+                child: const Text('Concluir'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Linha "rótulo: valor" do resumo de sucesso (item 15).
+class _SuccessRow extends StatelessWidget {
+  final String label;
+  final String value;
+  final bool tabular;
+
+  const _SuccessRow({
+    required this.label,
+    required this.value,
+    this.tabular = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 110,
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    fontFeatures: tabular
+                        ? const [FontFeature.tabularFigures()]
+                        : null,
+                  ),
+            ),
+          ),
+        ],
       ),
     );
   }

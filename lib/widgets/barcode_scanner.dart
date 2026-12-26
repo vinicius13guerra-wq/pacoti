@@ -83,9 +83,13 @@ class _BarcodePickerSheetState extends State<_BarcodePickerSheet> {
     if (result != null && result.isNotEmpty) {
       Navigator.of(context).pop(result);
     } else {
+      // Murphy (item 7a): leitura falhou — orientação clara em vez
+      // de silêncio (o campo manual continua disponível na tela de
+      // protocolo).
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Nenhum código de barras identificado na imagem.'),
+          content: Text(
+              'Não consegui ler o código na imagem — tente aproximar/afastar ou digite o código manualmente.'),
         ),
       );
     }

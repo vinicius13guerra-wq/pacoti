@@ -12,6 +12,10 @@ class PackageCard extends StatelessWidget {
   final VoidCallback? onMarkDelivered;
   final bool showActions;
 
+  /// Doherty (item 4): aviso em andamento — o botão "Notificar"
+  /// mostra "Avisando..." com spinner na hora do toque.
+  final bool isNotifying;
+
   /// Modo de seleção (Rastreio > excluir): mostra um checkbox no
   /// card e destaca a seleção. Sem ele, o card se comporta como antes.
   final bool showSelection;
@@ -31,6 +35,7 @@ class PackageCard extends StatelessWidget {
     this.onNotify,
     this.onMarkDelivered,
     this.showActions = true,
+    this.isNotifying = false,
     this.showSelection = false,
     this.selected = false,
     this.onSelectionChanged,
@@ -289,7 +294,9 @@ class PackageCard extends StatelessWidget {
                           size: 14, color: pendingFg),
                       const SizedBox(width: 4),
                       Text(
-                        'Não avisada ainda',
+                        // Semelhança (item 12): mesmo texto do selo
+                        // "não avisada" do grupo no Rastreio.
+                        'Não avisada',
                         style: textTheme.labelMedium?.copyWith(
                           color: pendingFg,
                         ),
@@ -333,6 +340,16 @@ class PackageCard extends StatelessWidget {
                   ],
                 ),
               ],
+              // Gradiente de meta (item 9): o progresso em 3 passos
+              // (recebida → avisada → entregue) em vez de só o selo.
+              // Cancelada não tem progresso a mostrar.
+              if (package.status != 'cancelado') ...[
+                const SizedBox(height: 12),
+                _ProgressSteps(
+                  notified: package.lastNotifiedAt != null,
+                  delivered: package.status == 'entregue',
+                ),
+              ],
               if (showActions &&
                   package.status == 'recebido' &&
                   (onMarkDelivered != null || onNotify != null)) ...[
@@ -342,10 +359,21 @@ class PackageCard extends StatelessWidget {
                     if (onNotify != null) ...[
                       Expanded(
                         child: OutlinedButton.icon(
-                          onPressed: onNotify,
-                          icon: const Icon(Icons.notifications_active_rounded,
-                              size: 18),
-                          label: const Text('Notificar'),
+                          onPressed: isNotifying ? null : onNotify,
+                          icon: isNotifying
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(
+                                  Icons.notifications_active_rounded,
+                                  size: 18,
+                                ),
+                          label:
+                              Text(isNotifying ? 'Avisando...' : 'Notificar'),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: colorScheme.onSurface,
                             side: BorderSide(color: colorScheme.outline),
@@ -377,6 +405,103 @@ class PackageCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Gradiente de meta (item 9): o progresso da encomenda em 3 passos
+/// — recebida → avisada → entregue — em vez de só um selo de status.
+/// O passo atual em destaque, os próximos apagados; entregue = 3/3.
+/// O mesmo widget existe em package_details_sheet.dart (sem arquivo
+/// compartilhado novo: os dois arquivos são do mesmo worker).
+class _ProgressSteps extends StatelessWidget {
+  final bool notified;
+  final bool delivered;
+
+  const _ProgressSteps({required this.notified, required this.delivered});
+
+  /// Passo atual (0 recebida, 1 avisada, 2 entregue); -1 = tudo feito.
+  int get _current => delivered ? -1 : (notified ? 2 : 1);
+
+  bool _done(int i) => _current == -1 || i < _current;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    const labels = ['Recebida', 'Avisada', 'Entregue'];
+    final current = _current;
+
+    Widget dot(int i) {
+      final done = _done(i);
+      final isCurrent = i == current;
+      return Container(
+        width: 28,
+        height: 28,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: done
+              ? AppColors.azul
+              : colorScheme.surfaceContainerHighest,
+          border: isCurrent
+              ? Border.all(color: AppColors.azul, width: 2)
+              : null,
+        ),
+        child: Center(
+          child: done
+              ? const Icon(Icons.check_rounded, size: 16, color: Colors.white)
+              : Text(
+                  '${i + 1}',
+                  style: textTheme.labelMedium?.copyWith(
+                    color: isCurrent
+                        ? AppColors.azul
+                        : colorScheme.onSurfaceVariant,
+                    fontWeight:
+                        isCurrent ? FontWeight.bold : FontWeight.normal,
+                  ),
+                ),
+        ),
+      );
+    }
+
+    Widget line(int i) {
+      // O trecho antes do passo i: azul quando o passo anterior já
+      // foi feito (ou tudo feito).
+      final filled = current == -1 || i <= current;
+      return Expanded(
+        child: Container(
+          height: 2,
+          color: filled ? AppColors.azul : colorScheme.outlineVariant,
+        ),
+      );
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [dot(0), line(1), dot(1), line(2), dot(2)],
+        ),
+        const SizedBox(height: 4),
+        Row(
+          children: [
+            for (var i = 0; i < 3; i++)
+              Expanded(
+                child: Text(
+                  labels[i],
+                  textAlign: TextAlign.center,
+                  style: textTheme.labelSmall?.copyWith(
+                    color: _done(i) || i == current
+                        ? colorScheme.onSurface
+                        : colorScheme.onSurfaceVariant,
+                    fontWeight:
+                        i == current ? FontWeight.bold : FontWeight.normal,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ],
     );
   }
 }

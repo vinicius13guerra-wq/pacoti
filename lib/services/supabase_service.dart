@@ -1,8 +1,6 @@
 import 'dart:math';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
@@ -947,78 +945,4 @@ class SupabaseService {
     ], onConflict: 'chave');
   }
 
-  // --- Storage ---
-  Future<String?> uploadAvatar(String filePath, String fileName) async {
-    try {
-      final bytes = await _getFileBytes(filePath);
-      final path = '${SupabaseConfig.packagePhotosBucket}/$fileName';
-
-      await Supabase.instance.client.storage
-          .from(SupabaseConfig.packagePhotosBucket)
-          .uploadBinary(
-            path,
-            Uint8List.fromList(bytes),
-            fileOptions: const FileOptions(upsert: true),
-          );
-
-      final publicUrl = Supabase.instance.client.storage
-          .from(SupabaseConfig.packagePhotosBucket)
-          .getPublicUrl(path);
-
-      return publicUrl;
-    } catch (e) {
-      return null;
-    }
-  }
-
-  Future<void> deleteAvatar(String url) async {
-    try {
-      final path = _extractPathFromUrl(url, SupabaseConfig.packagePhotosBucket);
-      if (path != null) {
-        await Supabase.instance.client.storage
-            .from(SupabaseConfig.packagePhotosBucket)
-            .remove([path]);
-      }
-    } catch (e) {
-      // ignore
-    }
-  }
-
-  Future<String?> uploadPackagePhoto(String filePath, String packageId) async {
-    try {
-      final bytes = await _getFileBytes(filePath);
-      final path =
-          'packages/$packageId/${DateTime.now().millisecondsSinceEpoch}.jpg';
-
-      await Supabase.instance.client.storage
-          .from(SupabaseConfig.packagePhotosBucket)
-          .uploadBinary(
-            path,
-            Uint8List.fromList(bytes),
-            fileOptions: const FileOptions(upsert: true),
-          );
-
-      final publicUrl = Supabase.instance.client.storage
-          .from(SupabaseConfig.packagePhotosBucket)
-          .getPublicUrl(path);
-
-      return publicUrl;
-    } catch (e) {
-      return null;
-    }
-  }
-
-  Future<List<int>> _getFileBytes(String filePath) async {
-    return XFile(filePath).readAsBytes();
-  }
-
-  String? _extractPathFromUrl(String url, String bucket) {
-    final prefix = Supabase.instance.client.storage
-        .from(bucket)
-        .getPublicUrl('');
-    if (url.startsWith(prefix)) {
-      return url.substring(prefix.length);
-    }
-    return null;
-  }
 }

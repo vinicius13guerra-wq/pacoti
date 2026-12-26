@@ -117,8 +117,11 @@ class ResidentCard extends StatelessWidget {
                     if (pendingCount != null && pendingCount! > 0) ...[
                       const SizedBox(height: 8),
                       Container(
+                        // Semelhança (item 12): o selo usa o mesmo
+                        // padding do selo de status do card de
+                        // encomenda (10/4, raio 20).
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 5),
+                            horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(
                           color: isDark
                               ? AppColors.darkPendingContainer

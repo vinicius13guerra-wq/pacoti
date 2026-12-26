@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
@@ -41,6 +43,13 @@ class _LiveBarcodeScannerScreenState extends State<LiveBarcodeScannerScreen>
   bool _done = false;
   bool _torchOn = false;
 
+  /// Murphy (item 7a): se nada for lido em 8s, mostra orientação na
+  /// tela em vez de deixar o porteiro olhando para a câmera em
+  /// silêncio. O botão "Digitar o código manualmente" já existe
+  /// abaixo; a dica só explica o que tentar antes dele.
+  Timer? _hintTimer;
+  bool _showScanHint = false;
+
   @override
   void initState() {
     super.initState();
@@ -49,6 +58,9 @@ class _LiveBarcodeScannerScreenState extends State<LiveBarcodeScannerScreen>
     SystemChrome.setPreferredOrientations([
       DeviceOrientation.portraitUp,
     ]);
+    _hintTimer = Timer(const Duration(seconds: 8), () {
+      if (mounted && !_done) setState(() => _showScanHint = true);
+    });
     _controller = MobileScannerController(
       formats: const [
         BarcodeFormat.qrCode,
@@ -77,6 +89,7 @@ class _LiveBarcodeScannerScreenState extends State<LiveBarcodeScannerScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _hintTimer?.cancel();
     _scanLineController.dispose();
     _controller.dispose();
     SystemChrome.setPreferredOrientations(DeviceOrientation.values);
@@ -309,6 +322,22 @@ class _LiveBarcodeScannerScreenState extends State<LiveBarcodeScannerScreen>
                           fontSize: 13,
                         ),
                       ),
+                      // Murphy (item 7a): orientação quando a leitura
+                      // não acontece — aproximar/afastar ou digitar.
+                      if (_showScanHint) ...[
+                        const SizedBox(height: 12),
+                        const Text(
+                          'Não consegui ler o código — tente aproximar '
+                          'ou afastar a câmera, ou digite o código '
+                          'manualmente abaixo.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 16),
                       TextButton(
                         onPressed: () => Navigator.of(context).pop(),

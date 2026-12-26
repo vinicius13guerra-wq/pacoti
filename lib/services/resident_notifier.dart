@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../config/app_theme.dart';
@@ -184,14 +185,34 @@ class ResidentNotifier {
         mode: LaunchMode.externalApplication,
       );
       if (!opened) {
+        // Item 7 (Murphy): o wa.me não abriu (ex.: WhatsApp não
+        // instalado) — antes a mensagem dizia só "não foi possível
+        // abrir" e não dava saída. Agora diz o motivo provável e
+        // oferece a alternativa: copiar a mensagem pronta (que já
+        // traz o link do morador) e enviar por outro meio. Nada é
+        // marcado como avisado.
         if (!context.mounted) return false;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Não foi possível abrir o WhatsApp. '
-              'Nada foi marcado como avisado.',
+          SnackBar(
+            content: const Text(
+              'WhatsApp não instalado ou não foi possível abrir. '
+              'Nada foi marcado como avisado — copie a mensagem e '
+              'envie por outro meio.',
             ),
             backgroundColor: AppColors.pending,
+            duration: const Duration(seconds: 6),
+            action: SnackBarAction(
+              label: 'Copiar mensagem',
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: message));
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Mensagem copiada!'),
+                  ),
+                );
+              },
+            ),
           ),
         );
         return false;

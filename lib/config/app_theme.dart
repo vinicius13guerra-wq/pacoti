@@ -127,6 +127,25 @@ class AppText {
       (base ?? const TextStyle()).copyWith(fontFeatures: tabularFigures);
 }
 
+/// Linguagem única dos selos/chips (item 12 / Semelhança): o light e
+/// o dark já usavam o mesmo formato (StadiumBorder) e a mesma
+/// tipografia de selo selecionado (Roboto 12, w500, branco) — mas
+/// cada tema repetia a definição, ou seja, a próxima mudança de
+/// estilo divergiria em silêncio. A definição agora é uma só
+/// ([selectedLabelStyle]) e os dois `chipTheme`s a referenciam;
+/// só fundo/borda/label variam com o tema, como devem. Nenhum
+/// estilo visual novo, nenhuma mudança de aparência.
+class AppChips {
+  static const TextStyle selectedLabelStyle = TextStyle(
+    fontFamily: 'Roboto',
+    fontSize: 12,
+    height: 16 / 12,
+    fontWeight: FontWeight.w500,
+    letterSpacing: 0.5,
+    color: Colors.white,
+  );
+}
+
 /// Escala tipográfica M3 do manual (Roboto). [textColor] é a cor do texto
 /// principal e [secondaryColor] a do texto secundário — marrom/marrom70 no
 /// light, #ECE5D8/#B9A98F no dark.
@@ -372,14 +391,7 @@ class LightTheme {
           letterSpacing: 0.5,
           color: AppColors.onSurface,
         ),
-        secondaryLabelStyle: const TextStyle(
-          fontFamily: 'Roboto',
-          fontSize: 12,
-          height: 16 / 12,
-          fontWeight: FontWeight.w500,
-          letterSpacing: 0.5,
-          color: Colors.white,
-        ),
+        secondaryLabelStyle: AppChips.selectedLabelStyle,
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: AppColors.cardLight,
@@ -735,14 +747,7 @@ class DarkTheme {
           letterSpacing: 0.5,
           color: AppColors.darkText,
         ),
-        secondaryLabelStyle: const TextStyle(
-          fontFamily: 'Roboto',
-          fontSize: 12,
-          height: 16 / 12,
-          fontWeight: FontWeight.w500,
-          letterSpacing: 0.5,
-          color: Colors.white,
-        ),
+        secondaryLabelStyle: AppChips.selectedLabelStyle,
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: AppColors.cardDark,

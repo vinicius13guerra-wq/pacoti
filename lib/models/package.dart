@@ -161,21 +161,6 @@ class Package {
     );
   }
 
-  Map<String, dynamic> toJson() {
-    return {
-      'morador_id': residentId,
-      'codigo_encomenda': packageCode,
-      'tipo_entrega_id': deliveryTypeId,
-      'tipo_entrega_outro': customDeliveryType,
-      'foto_url': photoUrl,
-      'status': status,
-      'data_recebimento': receivedAt.toIso8601String(),
-      'data_entrega': deliveredAt?.toIso8601String(),
-      'observacoes': notes,
-      'last_notified_at': lastNotifiedAt?.toIso8601String(),
-    };
-  }
-
   Package copyWith({
     String? id,
     String? residentId,

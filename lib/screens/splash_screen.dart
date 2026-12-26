@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -23,7 +21,6 @@ class _SplashScreenState extends State<SplashScreen>
   late Animation<double> _bounceAnimation;
   late AnimationController _pulseController;
   late Animation<double> _pulseAnimation;
-  Timer? _navTimer;
 
   @override
   void initState() {
@@ -65,10 +62,15 @@ class _SplashScreenState extends State<SplashScreen>
       CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
     );
 
-    _navTimer = Timer(const Duration(milliseconds: 3500), () {
-      if (mounted) {
-        _navigateToNextScreen();
-      }
+    // Item 18 (Parkinson): NÃO há mais delay fixo aqui — o achado
+    // U6 falava em 3,5s e existia mesmo: um Timer de 3500ms segurava
+    // a navegação mesmo com a sessão já resolvida. A splash agora
+    // aparece só enquanto a checagem de sessão carrega: navega no
+    // primeiro frame, assim que `_navigateToNextScreen` resolver
+    // (sessão local + expiração de turno). A animação de 2500ms
+    // continua, mas não bloqueia mais a entrada no app.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _navigateToNextScreen();
     });
   }
 
@@ -95,7 +97,6 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   void dispose() {
-    _navTimer?.cancel();
     _pulseController.dispose();
     _controller.dispose();
     super.dispose();

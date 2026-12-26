@@ -33,6 +33,14 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isLoading = true;
   String? _firstName;
 
+  /// Zeigarnik (item 16): pendências que pedem atenção sem abrir
+  /// outra tela — encomendas aguardando retirada há 7+ dias e
+  /// solicitações de senha aguardando aprovação do síndico.
+  /// 0 = nada a mostrar (o card some).
+  static const int _oldPendingDays = 7;
+  int _oldPendingCount = 0;
+  int _passwordRequestCount = 0;
+
   /// R5: os dados falharam ao carregar (sem rede, por ex.) — mostra
   /// erro com retry em vez de uma Home vazia.
   bool _loadError = false;
@@ -102,6 +110,13 @@ class _HomeScreenState extends State<HomeScreen> {
       final greetingName =
           nome.isEmpty ? null : nome.split(RegExp(r'\s+')).first;
 
+      // Zeigarnik (item 16): as contagens de pendência. Falha aqui
+      // não derruba a Home: cada contagem cai para 0 e o card some.
+      final pendingCounts = await Future.wait<int>([
+        _countOldPending(),
+        _countPasswordRequests(),
+      ]);
+
       if (!mounted) return;
       setState(() {
         _pendingCount = summary['pendentes'] ?? 0;
@@ -109,6 +124,8 @@ class _HomeScreenState extends State<HomeScreen> {
         _residentsCount = summary['moradores'] ?? 0;
         _recentPackages = recent;
         _firstName = greetingName;
+        _oldPendingCount = pendingCounts[0];
+        _passwordRequestCount = pendingCounts[1];
         _isLoading = false;
         _loadError = false;
       });
@@ -118,6 +135,39 @@ class _HomeScreenState extends State<HomeScreen> {
         _isLoading = false;
         _loadError = true;
       });
+    }
+  }
+
+  /// Zeigarnik (item 16): encomendas com status 'recebido' cuja
+  /// data de recebimento é de 7+ dias atrás. O filtro de data é no
+  /// servidor (getPackages/dateTo); o limite de 500 é teto de
+  /// segurança — encomenda parada há 7+ dias é exceção, não regra.
+  Future<int> _countOldPending() async {
+    try {
+      final cutoff =
+          DateTime.now().subtract(const Duration(days: _oldPendingDays));
+      final old = await SupabaseService().getPackages(
+        status: 'recebido',
+        dateTo: cutoff,
+        limit: 500,
+      );
+      return old.length;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  /// Zeigarnik (item 16): solicitações de redefinição de senha com
+  /// status 'pendente' (tabela solicitacoes_senha, via service
+  /// existente — nenhum service novo). O RLS (011) já restringe:
+  /// o síndico vê só o condomínio dele, o master vê todos; para o
+  /// porteiro a lista vem vazia e o item some.
+  Future<int> _countPasswordRequests() async {
+    try {
+      final requests = await SupabaseService().listPasswordRequests();
+      return requests.length;
+    } catch (_) {
+      return 0;
     }
   }
 
@@ -264,6 +314,29 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     const SizedBox(height: 24),
 
+                    // Zeigarnik (item 16): indicador de pendências
+                    // visível sem abrir outra tela. Só aparece quando
+                    // há algo pendente; o toque leva à lista
+                    // correspondente (Rastreio para as encomendas
+                    // paradas, área de administração para os pedidos
+                    // de senha).
+                    if (_oldPendingCount > 0 || _passwordRequestCount > 0) ...[
+                      _PendingAttentionCard(
+                        oldPendingCount: _oldPendingCount,
+                        passwordRequestCount: _passwordRequestCount,
+                        onOldPendingTap: () =>
+                            widget.onNavigateToTab?.call(2),
+                        onPasswordRequestsTap: () {
+                          // AppRoutes.admin ('/admin'): rota nomeada
+                          // existente. Sem importar routes.dart aqui
+                          // para não criar ciclo (routes.dart importa
+                          // home_screen.dart).
+                          Navigator.of(context).pushNamed('/admin');
+                        },
+                      ),
+                      const SizedBox(height: 24),
+                    ],
+
                     // Sessão por turno: quem está logado e o botão
                     // para encerrar o turno na troca de porteiro
                     // (o celular é compartilhado entre os turnos).
@@ -289,7 +362,14 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     const SizedBox(height: 24),
 
-                    // Quick actions
+                    // Quick actions (itens 1 e 14): só as 3 mais
+                    // usadas, ordenadas por frequência — registrar e
+                    // rastrear primeiro. "Notificar" foi REMOVIDA: ela
+                    // só abria a mesma lista de Rastreio que
+                    // "Pendentes" e nunca notificava ninguém (o aviso
+                    // ao morador vive no Rastreio / detalhes da
+                    // encomenda). "Moradores" entra como terceira
+                    // ação (aba 3).
                     Text(
                       'Ações Rápidas',
                       style: textTheme.titleMedium,
@@ -300,6 +380,19 @@ class _HomeScreenState extends State<HomeScreen> {
                         Expanded(
                           child: _StaggeredItem(
                             index: 0,
+                            child: _QuickActionCard(
+                              icon: Icons.add_box_rounded,
+                              label: 'Registrar',
+                              subtitle: 'Nova encomenda',
+                              color: linkColor,
+                              onTap: () => widget.onNavigateToTab?.call(1),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _StaggeredItem(
+                            index: 1,
                             child: _QuickActionCard(
                               icon: Icons.visibility_rounded,
                               label: 'Pendentes',
@@ -314,13 +407,13 @@ class _HomeScreenState extends State<HomeScreen> {
                         const SizedBox(width: 12),
                         Expanded(
                           child: _StaggeredItem(
-                            index: 1,
+                            index: 2,
                             child: _QuickActionCard(
-                              icon: Icons.notifications_active_rounded,
-                              label: 'Notificar',
-                              subtitle: 'Avisar morador',
-                              color: linkColor,
-                              onTap: () => widget.onNavigateToTab?.call(2),
+                              icon: Icons.people_rounded,
+                              label: 'Moradores',
+                              subtitle: 'Ver moradores',
+                              color: colorScheme.onSurfaceVariant,
+                              onTap: () => widget.onNavigateToTab?.call(3),
                             ),
                           ),
                         ),
@@ -694,6 +787,123 @@ class _QuickActionCard extends StatelessWidget {
   }
 }
 
+/// Zeigarnik (item 16): card de pendências na Home — visível sem
+/// abrir outra tela. Cada linha é tocável e leva à lista
+/// correspondente. Só é instanciado quando há ao menos uma pendência.
+class _PendingAttentionCard extends StatelessWidget {
+  final int oldPendingCount;
+  final int passwordRequestCount;
+  final VoidCallback onOldPendingTap;
+  final VoidCallback onPasswordRequestsTap;
+
+  const _PendingAttentionCard({
+    required this.oldPendingCount,
+    required this.passwordRequestCount,
+    required this.onOldPendingTap,
+    required this.onPasswordRequestsTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final cardColor =
+        Theme.of(context).cardTheme.color ?? colorScheme.surface;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: colorScheme.outline,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.warning_amber_rounded,
+                  size: 20,
+                  color: colorScheme.error,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  'Pendências',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+              ],
+            ),
+          ),
+          if (oldPendingCount > 0)
+            _PendingRow(
+              icon: Icons.inventory_2_rounded,
+              label: oldPendingCount == 1
+                  ? '1 encomenda aguardando retirada há 7+ dias'
+                  : '$oldPendingCount encomendas aguardando retirada há 7+ dias',
+              onTap: onOldPendingTap,
+            ),
+          if (passwordRequestCount > 0)
+            _PendingRow(
+              icon: Icons.key_rounded,
+              label: passwordRequestCount == 1
+                  ? '1 solicitação de senha aguardando aprovação'
+                  : '$passwordRequestCount solicitações de senha aguardando aprovação',
+              onTap: onPasswordRequestsTap,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PendingRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  const _PendingRow({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(
+            children: [
+              Icon(icon, size: 20, color: colorScheme.onSurfaceVariant),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  label,
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+              ),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Entrada em cascata sutil (item 6): fade + subida de 10dp.
 /// Duração base 150ms + 35ms por índice, limitada aos 10 primeiros
 /// itens — não atrasa a rolagem. TweenAnimationBuilder, sem
@@ -751,7 +961,7 @@ class _SkeletonBox extends StatelessWidget {
 }
 
 /// Skeleton da Home (item 10): espelha o layout real (banner,
-/// 3 stats, botão de turno, 2 ações rápidas, 3 encomendas)
+/// 3 stats, botão de turno, 3 ações rápidas, 3 encomendas)
 /// enquanto `_isLoading`. Só aparece no primeiro carregamento;
 /// sem rede continua caindo no `LoadErrorState` com
 /// "Tentar novamente" (R5 preservado).
@@ -784,6 +994,8 @@ class _HomeSkeleton extends StatelessWidget {
           SizedBox(height: 12),
           Row(
             children: [
+              Expanded(child: _SkeletonBox(height: 76, radius: 16)),
+              SizedBox(width: 12),
               Expanded(child: _SkeletonBox(height: 76, radius: 16)),
               SizedBox(width: 12),
               Expanded(child: _SkeletonBox(height: 76, radius: 16)),

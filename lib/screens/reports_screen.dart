@@ -331,8 +331,19 @@ class _ReportsScreenState extends State<ReportsScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
+                  // Item 5 (Miller): os cards e listas já vinham numa
+                  // lista única e longa sem agrupar o topo — filtros
+                  // e totais agora têm seção própria, como as listas
+                  // abaixo (Por porteiro / Por tipo / Operações).
+                  _buildSectionTitle(scheme, Icons.tune_rounded, 'Filtros'),
                   if (_isMaster) _buildCondoFilter(scheme),
                   _buildPeriodFilter(),
+                  const SizedBox(height: 8),
+                  _buildSectionTitle(
+                    scheme,
+                    Icons.dashboard_rounded,
+                    'Totais',
+                  ),
                   _buildCountCards(scheme),
                   const SizedBox(height: 24),
                   _buildSectionTitle(
