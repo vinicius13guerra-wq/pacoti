@@ -23,7 +23,7 @@ class TrackingScreen extends StatefulWidget {
   /// Item 4 (1.0.30+31): pedido de filtro de status vindo da Home
   /// (card Pendentes/Entregues) — o MainScreen escreve o status
   /// aqui e a tela aplica. Null = sem pedido.
-  final ValueListenable<String>? statusFilterRequest;
+  final ValueListenable<String?>? statusFilterRequest;
 
   const TrackingScreen({
     super.key,

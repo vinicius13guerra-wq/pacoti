@@ -20,6 +20,12 @@
 --
 -- Idempotente: pode rodar de novo sem erro. Nada aqui apaga dados
 -- existentes — só afrouxa o NOT NULL e (re)cria as funções.
+--
+-- CORREÇÃO 26/12 ~20:55 (bug 42804): o INSERT na auditoria usava
+-- auth.uid()::text no campo ator_id (uuid) — o Postgres recusava
+-- ('column ator_id is of type uuid but expression is of type text')
+-- e a função inteira voltava atrás. Agora é auth.uid() (uuid).
+-- O mesmo bug existia na 009/010 e foi corrigido na 014.
 -- Rodar no SQL Editor do Supabase (projeto App Pacoti).
 -- ============================================================
 
@@ -75,7 +81,7 @@ begin
   insert into public.auditoria_acoes
     (ator_id, ator_nome, acao, entidade, entidade_id, condominio_id, detalhes)
   values (
-    auth.uid()::text,
+    auth.uid(),
     (select trim(nome || ' ' || coalesce(sobrenome, '')) from public.profiles where id = auth.uid()::text),
     'excluir_protocolo', 'protocolo', p_protocolo_id::text, v_condo,
     jsonb_build_object('descricao', v_desc)
@@ -154,7 +160,7 @@ begin
   insert into public.auditoria_acoes
     (ator_id, ator_nome, acao, entidade, entidade_id, condominio_id, detalhes)
   values (
-    auth.uid()::text,
+    auth.uid(),
     (select trim(nome || ' ' || coalesce(sobrenome, '')) from public.profiles where id = auth.uid()::text),
     'excluir_morador', 'morador', p_morador_id::text, v_condo,
     jsonb_build_object('nome', v_nome)
