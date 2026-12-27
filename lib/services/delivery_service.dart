@@ -242,7 +242,14 @@ class DeliveryService {
     }
 
     // 3. Atualiza o pacote
-    final now = DateTime.now().toIso8601String();
+    // Item 6 (1.0.31+32): DateTime.now() é local e toIso8601String()
+    // não inclui o offset — o timestamptz lia a hora local como se
+    // fosse UTC e a entrega aparecia ~3h adiantada na tela. Em UTC
+    // com 'Z' o banco guarda o instante real; a exibição já
+    // converte com toLocal(). Cada confirmDelivery calcula o seu
+    // próprio now na hora da baixa — no lote, cada pacote tem o
+    // instante dele (não há um now único compartilhado).
+    final now = DateTime.now().toUtc().toIso8601String();
     final data = <String, dynamic>{
       'status': 'entregue',
       'data_entrega': now,
@@ -364,7 +371,9 @@ class DeliveryService {
   Future<void> contestDelivery(String packageId, String motivo) async {
     await _client.from(SupabaseConfig.packagesTable).update({
       'confirmacao_pendente': false,
-      'contestada_em': DateTime.now().toIso8601String(),
+      // UTC com 'Z' (item 6): hora local sem offset virava UTC no
+      // timestamptz e a contestação aparecia ~3h adiantada.
+      'contestada_em': DateTime.now().toUtc().toIso8601String(),
       'contestacao_motivo': motivo.trim(),
     }).eq('id', packageId);
   }

@@ -8,6 +8,7 @@ import '../models/resident.dart';
 import '../models/package.dart';
 import '../models/user_profile.dart';
 import '../models/delivery_type.dart';
+import 'session_service.dart';
 
 /// Normaliza texto para busca: minúsculas e sem acento, para
 /// "João" ser achado por "joao" e vice-versa.
@@ -188,7 +189,7 @@ class SupabaseService {
   }
 
   Future<UserProfile> _createProfileForUser(String userId) async {
-    final now = DateTime.now().toIso8601String();
+    final now = DateTime.now().toUtc().toIso8601String();
     final data = {
       'id': userId,
       'nome': '',
@@ -212,7 +213,7 @@ class SupabaseService {
     String? sobrenome,
     SupabaseClient? client,
   }) async {
-    final now = DateTime.now().toIso8601String();
+    final now = DateTime.now().toUtc().toIso8601String();
     final data = {
       'id': userId,
       'nome': nome ?? '',
@@ -235,7 +236,7 @@ class SupabaseService {
     Map<String, dynamic> data, {
     SupabaseClient? client,
   }) async {
-    data['updated_at'] = DateTime.now().toIso8601String();
+    data['updated_at'] = DateTime.now().toUtc().toIso8601String();
 
     final response = await (client ?? Supabase.instance.client)
         .from(SupabaseConfig.profilesTable)
@@ -290,31 +291,68 @@ class SupabaseService {
   // tabela ainda não existe (SQL 012 não rodado) ou sem condomínio:
   // sem o SQL, o app mantém o comportamento de hoje.
 
-  ({bool pinEnabled, int logoutHours})? _condoSettingsCache;
+  ({bool pinEnabled, int logoutHours, int shiftStartMinutes, bool hasShiftAnchor})?
+  _condoSettingsCache;
 
   /// Configurações do condomínio atual, com cache em memória.
   /// [forceRefresh] recarrega do banco (usar depois de salvar).
-  Future<({bool pinEnabled, int logoutHours})> getCondoSettings({
+  ///
+  /// Item 9 (1.0.31+32): lê também turno_inicio_min (SQL 016) —
+  /// a âncora do turno em minutos desde meia-noite (default 07:00
+  /// = 420). [hasShiftAnchor] é false quando a coluna não existe
+  /// (016 não rodado): aí a sessão usa o comportamento atual
+  /// (intervalo em horas a partir do login). Se só a 016 faltar,
+  /// o segundo select preserva pin/logout da 012 em vez de cair
+  /// nos defaults.
+  Future<({bool pinEnabled, int logoutHours, int shiftStartMinutes, bool hasShiftAnchor})>
+  getCondoSettings({
     bool forceRefresh = false,
   }) async {
     if (_condoSettingsCache != null && !forceRefresh) {
       return _condoSettingsCache!;
     }
-    const defaults = (pinEnabled: true, logoutHours: 12);
+    const defaults = (
+      pinEnabled: true,
+      logoutHours: 12,
+      shiftStartMinutes: SessionService.defaultShiftStartMinutes,
+      hasShiftAnchor: false,
+    );
     try {
       final condoId = await ensureCurrentCondominiumId();
       if (condoId == null) return _condoSettingsCache = defaults;
-      final row = await Supabase.instance.client
-          .from('configuracoes_condominio')
-          .select('pin_fixo_habilitado, logout_horas')
-          .eq('condominio_id', condoId)
-          .maybeSingle();
-      if (row == null) return _condoSettingsCache = defaults;
-      final settings = (
-        pinEnabled: (row['pin_fixo_habilitado'] as bool?) ?? true,
-        logoutHours: (row['logout_horas'] as num?)?.toInt() ?? 12,
-      );
-      return _condoSettingsCache = settings;
+      try {
+        final row = await Supabase.instance.client
+            .from('configuracoes_condominio')
+            .select('pin_fixo_habilitado, logout_horas, turno_inicio_min')
+            .eq('condominio_id', condoId)
+            .maybeSingle();
+        if (row == null) return _condoSettingsCache = defaults;
+        final settings = (
+          pinEnabled: (row['pin_fixo_habilitado'] as bool?) ?? true,
+          logoutHours: (row['logout_horas'] as num?)?.toInt() ?? 12,
+          shiftStartMinutes:
+              (row['turno_inicio_min'] as num?)?.toInt() ??
+                  SessionService.defaultShiftStartMinutes,
+          hasShiftAnchor: true,
+        );
+        return _condoSettingsCache = settings;
+      } on PostgrestException catch (e) {
+        // SQL 016 não rodado: a coluna não existe no schema cache.
+        if (!e.message.contains('turno_inicio_min')) rethrow;
+        final row = await Supabase.instance.client
+            .from('configuracoes_condominio')
+            .select('pin_fixo_habilitado, logout_horas')
+            .eq('condominio_id', condoId)
+            .maybeSingle();
+        if (row == null) return _condoSettingsCache = defaults;
+        final settings = (
+          pinEnabled: (row['pin_fixo_habilitado'] as bool?) ?? true,
+          logoutHours: (row['logout_horas'] as num?)?.toInt() ?? 12,
+          shiftStartMinutes: SessionService.defaultShiftStartMinutes,
+          hasShiftAnchor: false,
+        );
+        return _condoSettingsCache = settings;
+      }
     } catch (_) {
       return _condoSettingsCache = defaults;
     }
@@ -326,22 +364,45 @@ class SupabaseService {
 
   /// Salva as configurações do condomínio atual (só admin/síndico:
   /// o RLS da 012 barra os demais). Atualiza o cache em memória.
+  ///
+  /// Item 9 (1.0.31+32): grava também turno_inicio_min (SQL 016).
+  /// Sem a 016, o upsert com a coluna nova falha (PGRST204) e o
+  /// segundo upsert salva só pin/logout, como antes — o salvar não
+  /// quebra por falta do SQL novo.
   Future<void> saveCondoSettings({
     required bool pinEnabled,
     required int logoutHours,
+    required int shiftStartMinutes,
   }) async {
     final condoId = await ensureCurrentCondominiumId();
     if (condoId == null) throw Exception('Sem condomínio vinculado');
-    await Supabase.instance.client
-        .from('configuracoes_condominio')
-        .upsert({
-          'condominio_id': condoId,
-          'pin_fixo_habilitado': pinEnabled,
-          'logout_horas': logoutHours,
-          'updated_at': DateTime.now().toIso8601String(),
-        }, onConflict: 'condominio_id');
-    _condoSettingsCache =
-        (pinEnabled: pinEnabled, logoutHours: logoutHours);
+    final Map<String, dynamic> data = {
+      'condominio_id': condoId,
+      'pin_fixo_habilitado': pinEnabled,
+      'logout_horas': logoutHours,
+      'turno_inicio_min': shiftStartMinutes.clamp(0, 1439),
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    };
+    var savedAnchor = true;
+    try {
+      await Supabase.instance.client
+          .from('configuracoes_condominio')
+          .upsert(data, onConflict: 'condominio_id');
+    } on PostgrestException catch (e) {
+      if (!e.message.contains('turno_inicio_min')) rethrow;
+      // SQL 016 não rodado: salva sem a coluna nova.
+      savedAnchor = false;
+      data.remove('turno_inicio_min');
+      await Supabase.instance.client
+          .from('configuracoes_condominio')
+          .upsert(data, onConflict: 'condominio_id');
+    }
+    _condoSettingsCache = (
+      pinEnabled: pinEnabled,
+      logoutHours: logoutHours,
+      shiftStartMinutes: shiftStartMinutes.clamp(0, 1439),
+      hasShiftAnchor: savedAnchor,
+    );
   }
 
   /// Limpa o cache das configurações (usar ao sair da conta ou
@@ -564,7 +625,7 @@ class SupabaseService {
   }
 
   Future<Resident> createResident(Map<String, dynamic> data) async {
-    final now = DateTime.now().toIso8601String();
+    final now = DateTime.now().toUtc().toIso8601String();
     data['created_at'] = now;
     data['updated_at'] = now;
     final condoId = await ensureCurrentCondominiumId();
@@ -580,7 +641,7 @@ class SupabaseService {
   }
 
   Future<Resident> updateResident(String id, Map<String, dynamic> data) async {
-    data['updated_at'] = DateTime.now().toIso8601String();
+    data['updated_at'] = DateTime.now().toUtc().toIso8601String();
 
     final condoId = await ensureCurrentCondominiumId();
     var query = Supabase.instance.client
@@ -669,14 +730,24 @@ class SupabaseService {
     // Item 17: cada data filtra a sua coluna. O intervalo é
     // inclusivo nos dois lados (o "até" usa o dia seguinte com
     // lt, como o filtro antigo já fazia).
+    //
+    // Item 10 (1.0.31+32): os limites são meia-noite LOCAL e o
+    // toIso8601String() de um DateTime local NÃO traz offset —
+    // o PostgREST/Postgres lia "00:00" como 00:00 UTC, ou seja
+    // 21:00 do dia anterior em America/Sao_Paulo: o filtro
+    // incluía 3h do dia anterior e perdia as últimas 3h do dia
+    // (21:00–24:00). O .toUtc() emite o mesmo instante com 'Z',
+    // então o dia filtrado é o dia local certo.
     final rFrom = receivedDateFrom ?? dateFrom;
     final rTo = receivedDateTo ?? dateTo;
     if (rFrom != null) {
-      final start = DateTime(rFrom.year, rFrom.month, rFrom.day);
+      final start =
+          DateTime(rFrom.year, rFrom.month, rFrom.day).toUtc();
       query = query.gte('data_recebimento', start.toIso8601String());
     }
     if (rTo != null) {
-      final nextDay = DateTime(rTo.year, rTo.month, rTo.day + 1);
+      final nextDay =
+          DateTime(rTo.year, rTo.month, rTo.day + 1).toUtc();
       query = query.lt('data_recebimento', nextDay.toIso8601String());
     }
     if (deliveredDateFrom != null) {
@@ -684,7 +755,7 @@ class SupabaseService {
         deliveredDateFrom.year,
         deliveredDateFrom.month,
         deliveredDateFrom.day,
-      );
+      ).toUtc();
       query = query.gte('data_entrega', start.toIso8601String());
     }
     if (deliveredDateTo != null) {
@@ -692,7 +763,7 @@ class SupabaseService {
         deliveredDateTo.year,
         deliveredDateTo.month,
         deliveredDateTo.day + 1,
-      );
+      ).toUtc();
       query = query.lt('data_entrega', nextDay.toIso8601String());
     }
     if (notifiedDateFrom != null) {
@@ -700,7 +771,7 @@ class SupabaseService {
         notifiedDateFrom.year,
         notifiedDateFrom.month,
         notifiedDateFrom.day,
-      );
+      ).toUtc();
       query = query.gte('last_notified_at', start.toIso8601String());
     }
     if (notifiedDateTo != null) {
@@ -708,11 +779,20 @@ class SupabaseService {
         notifiedDateTo.year,
         notifiedDateTo.month,
         notifiedDateTo.day + 1,
-      );
+      ).toUtc();
       query = query.lt('last_notified_at', nextDay.toIso8601String());
     }
+    // Item 6 (1.0.31+32): a aba Entregues é cronológica por baixa —
+    // quem recebeu baixa por último aparece por último (crescente
+    // por data_entrega; sem data — ex.: cancelada — vai para o fim,
+    // que é o padrão do Postgres para ASC). As demais listagens
+    // seguem por recebimento, mais recente primeiro, como antes.
+    // O Rastreio ainda reordena no cliente para o caminho sem
+    // resumo (009), onde o status filtra no cliente.
+    final orderColumn =
+        status == 'entregue' ? 'data_entrega' : 'data_recebimento';
     var response = await query
-        .order('data_recebimento', ascending: false)
+        .order(orderColumn, ascending: status == 'entregue')
         .limit(limit);
 
     List<dynamic> packages = response;
@@ -854,7 +934,7 @@ class SupabaseService {
   }
 
   Future<Package> createPackage(Map<String, dynamic> data) async {
-    final now = DateTime.now().toIso8601String();
+    final now = DateTime.now().toUtc().toIso8601String();
     data['created_at'] = now;
     data['updated_at'] = now;
     data['data_recebimento'] = now;
@@ -876,7 +956,7 @@ class SupabaseService {
   /// Antes o app criava uma por uma e um erro no meio deixava o
   /// lote pela metade sem avisar. Devolve as encomendas criadas.
   Future<List<Package>> createPackages(List<Map<String, dynamic>> items) async {
-    final now = DateTime.now().toIso8601String();
+    final now = DateTime.now().toUtc().toIso8601String();
     final condoId = await ensureCurrentCondominiumId();
     for (final item in items) {
       item['created_at'] = now;
@@ -897,7 +977,7 @@ class SupabaseService {
   }
 
   Future<Package> updatePackage(String id, Map<String, dynamic> data) async {
-    data['updated_at'] = DateTime.now().toIso8601String();
+    data['updated_at'] = DateTime.now().toUtc().toIso8601String();
 
     final condoId = await ensureCurrentCondominiumId();
     var query = Supabase.instance.client
@@ -924,7 +1004,7 @@ class SupabaseService {
   Future<Package> markAsDelivered(String id) async {
     return updatePackage(id, {
       'status': 'entregue',
-      'data_entrega': DateTime.now().toIso8601String(),
+      'data_entrega': DateTime.now().toUtc().toIso8601String(),
     });
   }
 
@@ -987,7 +1067,7 @@ class SupabaseService {
     bool sucesso = true,
     String? mensagem,
   }) async {
-    final now = DateTime.now().toIso8601String();
+    final now = DateTime.now().toUtc().toIso8601String();
     await Supabase.instance.client
         .from(SupabaseConfig.notificationsTable)
         .insert({
@@ -1073,7 +1153,7 @@ class SupabaseService {
         .update({
           'status': approved ? 'aprovada' : 'recusada',
           'resolvido_por': profile?.id,
-          'resolvido_em': DateTime.now().toIso8601String(),
+          'resolvido_em': DateTime.now().toUtc().toIso8601String(),
         })
         .eq('id', requestId);
   }

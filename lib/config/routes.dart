@@ -229,6 +229,14 @@ class _MainScreenState extends State<MainScreen>
       try {
         final settings = await SupabaseService().getCondoSettings();
         await SessionService().cacheShiftHours(settings.logoutHours);
+        // Item 9 (1.0.31+32): grava também a âncora do turno no
+        // aparelho — sem ela, o porteiro continuaria no
+        // comportamento legado (intervalo desde o login) mesmo com
+        // a 016 rodada.
+        await SessionService().cacheShiftAnchor(
+          settings.shiftStartMinutes,
+          hasAnchor: settings.hasShiftAnchor,
+        );
       } catch (_) {}
       // Boas-vindas (uma vez por entrada na tela inicial: o
       // MainScreen só é criado ao logar ou ao trocar de condomínio;

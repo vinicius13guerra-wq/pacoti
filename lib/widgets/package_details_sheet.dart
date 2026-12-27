@@ -50,6 +50,16 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
   String? _codigoRetirada;
   DateTime? _codigoRetiradaUsadoEm;
 
+  // Item 8 (1.0.31+32): contestação registrada nesta abertura da
+  // folha — widget.package é um snapshot e não muda sozinho, então
+  // o estado local mostra a caixa vermelha na hora, sem esperar o
+  // reload (o reload traz o flag do banco na próxima abertura).
+  DateTime? _contestadaEmLocal;
+  String? _contestacaoMotivoLocal;
+  DateTime? get _contestadaEm => _contestadaEmLocal ?? pkg.contestadaEm;
+  String? get _contestacaoMotivo =>
+      _contestacaoMotivoLocal ?? pkg.contestacaoMotivo;
+
   @override
   void initState() {
     super.initState();
@@ -322,6 +332,22 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                       ),
                     ],
 
+                    // Item 8 (1.0.31+32): a caixa de contestação ficava
+                    // DENTRO da expansão "Dados da entrega" (fechada por
+                    // padrão) — depois de contestar, nada na folha
+                    // mostrava o estado e parecia que tinha sumido. Agora
+                    // fica no nível da folha, visível ao abrir, até a
+                    // contestação ser resolvida.
+                    if (isEntregue && _contestadaEm != null) ...[
+                      const SizedBox(height: 16),
+                      _HighlightBox(
+                        icon: Icons.report_problem_outlined,
+                        color: Theme.of(context).colorScheme.error,
+                        text: 'Contestada em ${_fmt(_contestadaEm)}'
+                            '${(_contestacaoMotivo ?? '').isNotEmpty ? ' — $_contestacaoMotivo' : ''}',
+                      ),
+                    ],
+
                     const SizedBox(height: 16),
                     // Logística atrás de expansão, fechada por padrão.
                     _DetailsExpansion(
@@ -404,15 +430,14 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                           ),
                           _InfoRow(
                             label: 'Status de confirmação',
-                            value: proof.statusLabel,
+                            // Item 8: usa a contestação efetiva (local
+                            // ou do banco) — o proof vem do snapshot e
+                            // ficaria desatualizado enquanto a folha
+                            // fica aberta após contestar.
+                            value: _contestadaEm != null
+                                ? 'Contestada pelo morador'
+                                : proof.statusLabel,
                           ),
-                          if (pkg.contestadaEm != null)
-                            _HighlightBox(
-                              icon: Icons.report_problem_outlined,
-                              color: Theme.of(context).colorScheme.error,
-                              text: 'Contestada em ${_fmt(pkg.contestadaEm)}'
-                                  '${(pkg.contestacaoMotivo ?? '').isNotEmpty ? ' — ${pkg.contestacaoMotivo}' : ''}',
-                            ),
                           if (pkg.observacaoEntrega != null &&
                               pkg.observacaoEntrega!.isNotEmpty)
                             _InfoRow(
@@ -463,7 +488,7 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                       // otimista, então a folha recém-entregue não
                       // mostrava nada ("não acontece nada"). Agora a
                       // condição é só "entregue e não contestada".
-                      if (pkg.contestadaEm == null) ...[
+                      if (_contestadaEm == null) ...[
                         const SizedBox(height: 16),
                         _HighlightBox(
                           icon: Icons.hourglass_bottom_rounded,
@@ -710,11 +735,24 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
       ),
     );
     if (ok != true) return;
+    final motivo = ctrl.text.trim();
     try {
-      await DeliveryService().contestDelivery(pkg.id, ctrl.text.trim());
+      await DeliveryService().contestDelivery(pkg.id, motivo);
       if (!context.mounted) return;
-      Navigator.of(context).pop();
+      // Item 8 (1.0.31+32): a folha NÃO fecha — antes ela fechava e
+      // o reload mostrava o card entregue sem nenhum sinal da
+      // contestação (a caixa vivia dentro de uma expansão fechada),
+      // então parecia que tinha sumido. Agora a folha fica aberta, o
+      // estado local acende a caixa vermelha na hora e o Rastreio
+      // recarrega por trás com o flag do banco.
+      setState(() {
+        _contestadaEmLocal = DateTime.now();
+        _contestacaoMotivoLocal = motivo;
+      });
       widget.onChanged?.call();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Contestação registrada')),
+      );
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

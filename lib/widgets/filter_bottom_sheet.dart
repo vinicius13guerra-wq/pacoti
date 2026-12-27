@@ -117,6 +117,61 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
     Navigator.of(context).pop();
   }
 
+  /// Item 4 (1.0.31+32): um campo de data (De ou Até) com o seu
+  /// próprio botão de limpar (×). O × só aparece quando o campo
+  /// tem data; limpar um campo zera só a sua variável — os outros
+  /// campos e os demais filtros não são tocados.
+  Widget _dateField({
+    required String label,
+    required DateTime? value,
+    required ValueChanged<DateTime> onPicked,
+    required VoidCallback onClear,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Expanded(
+      child: InkWell(
+        onTap: () => _selectDate(context, value, onPicked),
+        borderRadius: BorderRadius.circular(12),
+        child: InputDecorator(
+          decoration: InputDecoration(
+            labelText: label,
+            prefixIcon: Icon(Icons.calendar_today_outlined,
+                color: colorScheme.onSurfaceVariant),
+            // O × é um IconButton dentro do campo: o toque nele
+            // vence o InkWell externo e só limpa esta data, sem
+            // abrir o seletor de data.
+            suffixIcon: value != null
+                ? IconButton(
+                    onPressed: onClear,
+                    icon: const Icon(Icons.clear, size: 18),
+                    tooltip: 'Limpar data',
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(
+                      minWidth: 32,
+                      minHeight: 32,
+                    ),
+                  )
+                : null,
+            // O sufixo padrão tem 48dp de mínimo e espremeria a
+            // data ("24/12/2026") em telas estreitas — 32dp bastam
+            // para o × e deixam o texto inteiro.
+            suffixIconConstraints: const BoxConstraints(
+              minWidth: 32,
+              minHeight: 32,
+            ),
+          ),
+          child: Text(
+            value != null
+                ? DateFormat('dd/MM/yyyy').format(value)
+                : 'Selecionar',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ),
+    );
+  }
+
   /// Item 17: um par de datas (De/Até) para uma situação — o
   /// título diz de qual data se trata (recebimento, entrega, aviso).
   Widget _dateRangeRow({
@@ -125,6 +180,8 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
     required DateTime? to,
     required ValueChanged<DateTime> onFrom,
     required ValueChanged<DateTime> onTo,
+    required VoidCallback onClearFrom,
+    required VoidCallback onClearTo,
   }) {
     final colorScheme = Theme.of(context).colorScheme;
     return Column(
@@ -139,42 +196,18 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
         const SizedBox(height: 8),
         Row(
           children: [
-            Expanded(
-              child: InkWell(
-                onTap: () => _selectDate(context, from, onFrom),
-                borderRadius: BorderRadius.circular(12),
-                child: InputDecorator(
-                  decoration: InputDecoration(
-                    labelText: 'De',
-                    prefixIcon: Icon(Icons.calendar_today_outlined,
-                        color: colorScheme.onSurfaceVariant),
-                  ),
-                  child: Text(
-                    from != null
-                        ? DateFormat('dd/MM/yyyy').format(from)
-                        : 'Selecionar',
-                  ),
-                ),
-              ),
+            _dateField(
+              label: 'De',
+              value: from,
+              onPicked: onFrom,
+              onClear: onClearFrom,
             ),
             const SizedBox(width: 12),
-            Expanded(
-              child: InkWell(
-                onTap: () => _selectDate(context, to, onTo),
-                borderRadius: BorderRadius.circular(12),
-                child: InputDecorator(
-                  decoration: InputDecoration(
-                    labelText: 'Até',
-                    prefixIcon: Icon(Icons.calendar_today_outlined,
-                        color: colorScheme.onSurfaceVariant),
-                  ),
-                  child: Text(
-                    to != null
-                        ? DateFormat('dd/MM/yyyy').format(to)
-                        : 'Selecionar',
-                  ),
-                ),
-              ),
+            _dateField(
+              label: 'Até',
+              value: to,
+              onPicked: onTo,
+              onClear: onClearTo,
             ),
           ],
         ),
@@ -198,11 +231,20 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
           top: Radius.circular(16),
         ),
       ),
+      // Item 3 (1.0.31+32): o botão "Aplicar Filtros" ficava no
+      // limite inferior da tela, sobreposto pela barra de navegação
+      // do Android. Causa: o sheet é aberto sem useSafeArea (ver
+      // tracking_screen.dart _showFilters), então ele chega até a
+      // borda física da tela e só o teclado era descontado. Soma o
+      // padding inferior do sistema (barra de navegação/gestos) ao
+      // padding do teclado para o botão terminar acima da barra.
       padding: EdgeInsets.only(
         left: 16,
         right: 16,
         top: 16,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+        bottom: MediaQuery.of(context).viewInsets.bottom +
+            MediaQuery.of(context).padding.bottom +
+            16,
       ),
       // Item 17: com 3 pares de datas a folha ficou mais alta que
       // antes — rola dentro do limite de 0.7 da tela.
@@ -294,6 +336,8 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
             to: _dateTo,
             onFrom: (d) => setState(() => _dateFrom = d),
             onTo: (d) => setState(() => _dateTo = d),
+            onClearFrom: () => setState(() => _dateFrom = null),
+            onClearTo: () => setState(() => _dateTo = null),
           ),
           const SizedBox(height: 12),
           _dateRangeRow(
@@ -302,6 +346,8 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
             to: _deliveredDateTo,
             onFrom: (d) => setState(() => _deliveredDateFrom = d),
             onTo: (d) => setState(() => _deliveredDateTo = d),
+            onClearFrom: () => setState(() => _deliveredDateFrom = null),
+            onClearTo: () => setState(() => _deliveredDateTo = null),
           ),
           const SizedBox(height: 12),
           _dateRangeRow(
@@ -310,6 +356,8 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
             to: _notifiedDateTo,
             onFrom: (d) => setState(() => _notifiedDateFrom = d),
             onTo: (d) => setState(() => _notifiedDateTo = d),
+            onClearFrom: () => setState(() => _notifiedDateFrom = null),
+            onClearTo: () => setState(() => _notifiedDateTo = null),
           ),
           const SizedBox(height: 24),
           SizedBox(

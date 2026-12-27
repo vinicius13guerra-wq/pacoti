@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../config/app_theme.dart';
 import '../services/supabase_service.dart';
 import '../services/resident_notifier.dart';
+import '../services/role_service.dart';
 import '../models/package.dart';
 import '../models/resident.dart';
 import '../widgets/package_card.dart';
@@ -68,6 +69,13 @@ class _TrackingScreenState extends State<TrackingScreen> {
   /// individual — nunca o grupo inteiro de um morador.
   bool _selectionMode = false;
   final Set<String> _selectedIds = {};
+
+  /// Item 7 (1.0.31+32): só admin_master e admin_condominio excluem
+  /// encomendas — o porteiro não vê a ação nem entra no modo de
+  /// seleção. Mesmo padrão de residents_screen.dart (_isAdmin).
+  /// RoleService sem load() cai em porteiro: sem papel carregado, a
+  /// exclusão fica escondida (falha fechada).
+  bool get _canDelete => RoleService().isAdmin;
 
   @override
   void initState() {
@@ -347,8 +355,11 @@ class _TrackingScreenState extends State<TrackingScreen> {
       showSelection: _selectionMode,
       selected: _selectedIds.contains(pkg.id),
       onSelectionChanged: (_) => _toggleSelection(pkg),
-      onLongPress:
-          _selectionMode ? null : () => _enterSelectionMode(pkg),
+      // Item 7 (1.0.31+32): o porteiro não entra no modo de seleção
+      // (nem por long-press) — só admin exclui.
+      onLongPress: _selectionMode || !_canDelete
+          ? null
+          : () => _enterSelectionMode(pkg),
       // No modo de seleção o toque no card alterna a seleção
       // (o PackageCard trata isso); fora dele, abre os detalhes.
       onTap: () => PackageDetailsSheet.show(
@@ -362,10 +373,11 @@ class _TrackingScreenState extends State<TrackingScreen> {
     );
     // Deslizar-para-excluir (item 3 Jakob): só na lista normal —
     // no modo de seleção o toque seleciona e o swipe não faz nada.
-    // O swipe abre o MESMO diálogo de confirmação e a MESMA
-    // exclusão otimista com rollback do modo de seleção (não há
-    // caminho novo de exclusão).
-    if (_selectionMode) return card;
+    // Item 7 (1.0.31+32): o porteiro também não tem swipe — só
+    // admin exclui. O swipe abre o MESMO diálogo de confirmação e
+    // a MESMA exclusão otimista com rollback do modo de seleção
+    // (não há caminho novo de exclusão).
+    if (_selectionMode || !_canDelete) return card;
     return Dismissible(
       key: ValueKey('dismiss-${pkg.id}'),
       direction: DismissDirection.horizontal,
@@ -392,6 +404,10 @@ class _TrackingScreenState extends State<TrackingScreen> {
   }
 
   void _enterSelectionMode(Package pkg) {
+    // Item 7 (1.0.31+32): defesa em profundidade — a entrada já é
+    // escondida do porteiro (AppBar e long-press), mas o método
+    // também recusa.
+    if (!_canDelete) return;
     setState(() {
       _selectionMode = true;
       _selectedIds.add(pkg.id);
@@ -444,8 +460,10 @@ class _TrackingScreenState extends State<TrackingScreen> {
   /// Exclui protocolos pela RPC delete_protocolo (007, 010): ela
   /// apaga notificações + confirmações e registra na auditoria. O
   /// DELETE direto em protocolos virou admin-only na 010 — o
-  /// porteiro continua excluindo por aqui, e o morador é barrado na
-  /// própria RPC.
+  /// morador é barrado na própria RPC. Item 7 (1.0.31+32): a UI
+  /// esconde a exclusão do porteiro (só admin vê); a trava real
+  /// vem na migration 015, que restringe a RPC a admin — até lá a
+  /// UI é defesa em profundidade, não a trava.
   ///
   /// Otimista COM rollback: os itens somem da lista na hora
   /// (guardando a posição original de cada um); se a RPC de algum
@@ -678,6 +696,20 @@ class _TrackingScreenState extends State<TrackingScreen> {
         filteredPackages.where((p) => p.status == 'recebido').toList();
     final others =
         filteredPackages.where((p) => p.status != 'recebido').toList();
+    // Item 6 (1.0.31+32): entregues em ordem cronológica de baixa —
+    // quem recebeu baixa por último aparece por último. Cobre o
+    // caminho sem resumo (009), onde o status filtra no cliente e a
+    // lista vem por recebimento; com resumo o servidor já ordena
+    // por data_entrega e o sort é neutro (o sort do Dart é estável).
+    // Sem data de entrega (ex.: cancelada) vai para o fim.
+    others.sort((a, b) {
+      final da = a.deliveredAt;
+      final db = b.deliveredAt;
+      if (da == null && db == null) return 0;
+      if (da == null) return 1;
+      if (db == null) return -1;
+      return da.compareTo(db);
+    });
     final groups = <String, List<Package>>{};
     for (final pkg in pending) {
       final key = pkg.residentId ?? 'sem-morador:${pkg.id}';
@@ -760,21 +792,33 @@ class _TrackingScreenState extends State<TrackingScreen> {
               tooltip: 'Cancelar seleção',
             )
           else ...[
-            IconButton(
-              onPressed: () {
-                setState(() => _selectionMode = true);
-              },
-              icon: const Icon(Icons.delete_outline_rounded),
-              tooltip: 'Excluir encomendas',
-            ),
+            // Item 7 (1.0.31+32): a ação de excluir só existe para
+            // admin_master e admin_condominio — o porteiro não vê.
+            if (_canDelete)
+              IconButton(
+                onPressed: () {
+                  setState(() => _selectionMode = true);
+                },
+                icon: const Icon(Icons.delete_outline_rounded),
+                tooltip: 'Excluir encomendas',
+              ),
             IconButton(
               onPressed: _showFilters,
               icon: Badge(
                 isLabelVisible: _hasActiveFilters,
                 backgroundColor: AppColors.azul,
-                child: const Icon(Icons.filter_list_rounded),
+                // Item 5 (1.0.31+32): o ícone fica azul quando há
+                // filtro ativo — reusa _hasActiveFilters, o mesmo
+                // cálculo que o Badge e o texto de "lista vazia" já
+                // usam (6 datas + nome/bloco/apto/tipo; status e
+                // aviso são chips e já mostram o próprio estado).
+                child: Icon(
+                  Icons.filter_list_rounded,
+                  color: _hasActiveFilters ? AppColors.azul : null,
+                ),
               ),
-              tooltip: 'Filtros',
+              tooltip:
+                  _hasActiveFilters ? 'Filtros ativos' : 'Filtros',
             ),
           ],
         ],
@@ -1055,22 +1099,28 @@ class _ResidentGroupCard extends StatelessWidget {
                           color: colorScheme.onSurfaceVariant,
                         ),
                       ),
+                      // Item 2 (1.0.31+32): mesmo motivo do header
+                      // normal — o selo fora do Expanded media a
+                      // largura intrínseca total e espremia o nome.
+                      const SizedBox(height: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: pendingBg,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          _pendingCountLabel(packages),
+                          style: textTheme.labelMedium?.copyWith(
+                            color: pendingFg,
+                            fontFeatures: const [
+                              FontFeature.tabularFigures()
+                            ],
+                          ),
+                        ),
+                      ),
                     ],
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: pendingBg,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    _pendingCountLabel(packages),
-                    style: textTheme.labelMedium?.copyWith(
-                      color: pendingFg,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
                   ),
                 ),
               ],
@@ -1204,23 +1254,31 @@ class _ResidentGroupCard extends StatelessWidget {
                         ),
                       ),
                     ],
+                    // Item 2 (1.0.31+32): o selo ficava no Row, fora do
+                    // Expanded, e media sua largura intrínseca total
+                    // antes (~200px para "2 pendentes • 1 não avisada"),
+                    // deixando ~36px para o nome — o texto quebrava
+                    // letra por letra. Dentro da coluna ele tem a
+                    // largura cheia e o nome não é espremido.
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: pendingBg,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        _pendingCountLabel(packages),
+                        style: textTheme.labelMedium?.copyWith(
+                          color: pendingFg,
+                          fontFeatures: const [
+                            FontFeature.tabularFigures()
+                          ],
+                        ),
+                      ),
+                    ),
                   ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: pendingBg,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  _pendingCountLabel(packages),
-                  style: textTheme.labelMedium?.copyWith(
-                    color: pendingFg,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
                 ),
               ),
               Icon(

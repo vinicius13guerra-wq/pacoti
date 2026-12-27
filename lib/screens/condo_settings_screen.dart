@@ -25,7 +25,31 @@ class _CondoSettingsScreenState extends State<CondoSettingsScreen> {
   bool _saving = false;
   bool _pinEnabled = true;
   int _logoutHours = SessionService.defaultShiftHours;
+  // Item 9 (1.0.31+32): início do turno, em minutos desde
+  // meia-noite (07:00 = 420).
+  int _shiftStartMinutes = SessionService.defaultShiftStartMinutes;
   String? _error;
+
+  String _formatMinutes(int minutes) {
+    final h = (minutes ~/ 60).toString().padLeft(2, '0');
+    final m = (minutes % 60).toString().padLeft(2, '0');
+    return '$h:$m';
+  }
+
+  Future<void> _pickShiftStart() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(
+        hour: _shiftStartMinutes ~/ 60,
+        minute: _shiftStartMinutes % 60,
+      ),
+    );
+    if (picked != null) {
+      setState(
+        () => _shiftStartMinutes = picked.hour * 60 + picked.minute,
+      );
+    }
+  }
 
   @override
   void initState() {
@@ -45,6 +69,7 @@ class _CondoSettingsScreenState extends State<CondoSettingsScreen> {
       setState(() {
         _pinEnabled = settings.pinEnabled;
         _logoutHours = settings.logoutHours;
+        _shiftStartMinutes = settings.shiftStartMinutes;
         _loading = false;
       });
     } catch (e) {
@@ -62,10 +87,15 @@ class _CondoSettingsScreenState extends State<CondoSettingsScreen> {
       await SupabaseService().saveCondoSettings(
         pinEnabled: _pinEnabled,
         logoutHours: _logoutHours,
+        shiftStartMinutes: _shiftStartMinutes,
       );
-      // A duração do turno vale no aparelho a partir da próxima
-      // checagem de sessão (splash / volta do fundo).
+      // A duração e o início do turno valem no aparelho a partir
+      // da próxima checagem de sessão (splash / volta do fundo).
       await SessionService().cacheShiftHours(_logoutHours);
+      await SessionService().cacheShiftAnchor(
+        _shiftStartMinutes,
+        hasAnchor: true,
+      );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Configurações salvas')),
@@ -166,6 +196,43 @@ class _CondoSettingsScreenState extends State<CondoSettingsScreen> {
                         Text(
                           'Depois desse tempo, o porteiro precisa entrar '
                           'de novo. Vale a partir do próximo login.',
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                              ),
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'Início do turno do porteiro',
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
+                        const SizedBox(height: 8),
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Turno começa às'),
+                          trailing: TextButton(
+                            onPressed: _pickShiftStart,
+                            child: Text(
+                              _formatMinutes(_shiftStartMinutes),
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleMedium,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          'O turno encerra no próximo limite da grade a '
+                          'partir desse horário: com turnos de '
+                          '${_logoutHours}h a partir das '
+                          '${_formatMinutes(_shiftStartMinutes)}, um '
+                          'porteiro que entra às '
+                          '${_formatMinutes(_shiftStartMinutes)} sai '
+                          '${_logoutHours}h depois. Sem o SQL 016, vale '
+                          'o intervalo em horas a partir do login.',
                           style: Theme.of(context)
                               .textTheme
                               .bodySmall

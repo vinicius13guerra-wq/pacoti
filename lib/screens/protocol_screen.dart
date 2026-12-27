@@ -704,7 +704,21 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
       body: Form(
         key: _formKey,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
+          // Item 1 (1.0.31+32): o botão do passo Confirmar ficava
+          // abaixo da dobra e a rolagem não o revelava. Causa: o
+          // Stepper é um ListView interno com física própria — o
+          // gesto de arrastar sobre ele era consumido ali (o
+          // ListView interno não tem o que rolar, então o arrasto
+          // morria) e o SingleChildScrollView externo nunca se
+          // mexia. Com NeverScrollableScrollPhysics no Stepper, só
+          // o scroll externo existe. O padding inferior soma a
+          // SafeArea para o botão terminar acima da bottom nav.
+          padding: EdgeInsets.fromLTRB(
+            16,
+            16,
+            16,
+            16 + MediaQuery.of(context).padding.bottom,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -796,6 +810,10 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
               // códigos, validações, diálogos) não mudou: só a
               // apresentação.
               Stepper(
+                // Item 1 (1.0.31+32): ver o comentário no
+                // SingleChildScrollView acima — o Stepper não rola
+                // por conta própria; quem rola é o scroll externo.
+                physics: const NeverScrollableScrollPhysics(),
                 currentStep: _step,
                 onStepTapped: (index) {
                   if (_isLoading) return;

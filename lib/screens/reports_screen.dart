@@ -139,8 +139,15 @@ class _ReportsScreenState extends State<ReportsScreen> {
     }
     // P1: filtro por período + limite — antes o relatório baixava
     // todas as encomendas do condomínio.
+    //
+    // Item 10 (1.0.31+32): DateTime.now() é local e o
+    // toIso8601String() dele NÃO traz offset — o PostgREST lia o
+    // instante como UTC, 3h adiantado em America/Sao_Paulo, e o
+    // período cortava 3h a mais. O .toUtc() emite o mesmo
+    // instante com 'Z'.
     if (_periodDays != null) {
-      final start = DateTime.now().subtract(Duration(days: _periodDays!));
+      final start =
+          DateTime.now().subtract(Duration(days: _periodDays!)).toUtc();
       pkgQuery = pkgQuery.gte('data_recebimento', start.toIso8601String());
     }
     final pkgRows = await pkgQuery
