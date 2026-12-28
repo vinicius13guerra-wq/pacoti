@@ -8,6 +8,7 @@ import '../models/resident.dart';
 import '../utils/text_normalize.dart';
 import 'delivery_service.dart';
 import 'supabase_service.dart';
+import 'whatsapp_message.dart';
 
 /// Aviso ao morador por WhatsApp, compartilhado pelo Rastreio e pelo
 /// pop-up pós-registro do Protocolo. Antes o fluxo vivia só em
@@ -18,22 +19,13 @@ import 'supabase_service.dart';
 /// que já foram avisadas. Retorna true quando o WhatsApp foi aberto
 /// com a mensagem pronta.
 class ResidentNotifier {
-  static const defaultMessageTemplate =
-      'Olá {nome}, sua encomenda chegou na portaria! Veja sua encomenda e o código de retirada aqui: {link}';
+  static const defaultMessageTemplate = WhatsAppMessage.defaultTemplate;
 
   /// Página do morador (link secreto por morador), no domínio
   /// próprio do Pacoti. O redirecionamento no Cloudflare espera o
   /// token no caminho (pacoti.app/m/<token>) e devolve a página com
   /// ?m=<token> — por isso o link é montado como base/token.
   static const moradorPageBaseUrl = 'https://pacoti.app/m';
-
-  /// Nome do tipo de entrega para exibição: o nome personalizado
-  /// (tipo "Outros") tem prioridade sobre o nome do tipo.
-  static String deliveryTypeLabel(Package p) {
-    final custom = (p.customDeliveryType ?? '').trim();
-    if (custom.isNotEmpty) return custom;
-    return p.deliveryTypeName.trim();
-  }
 
   static Future<bool> notifyResident(
     BuildContext context,
@@ -47,7 +39,7 @@ class ResidentNotifier {
       // (ex.: chegou uma 4ª encomenda) traz só as novas, sem repetir
       // as que já foram avisadas.
       final allPending = (await supabase.getPackagesByResident(resident.id))
-          .where((p) => p.status == 'recebido')
+          .where((p) => p.status.isPending)
           .toList();
       final notifiedIds = await supabase.getNotifiedPackageIds(
           allPending.map((p) => p.id).toList());
@@ -78,17 +70,6 @@ class ResidentNotifier {
         return false;
       }
 
-      // Códigos com o tipo de entrega de cada pacote. Pacote único
-      // usa o código puro (o tipo vai no {tipo} do modelo); com
-      // vários, cada um vira "ABC123 (Mercado Livre)".
-      final codes = packages.map((p) {
-        final code = (p.packageCode ?? '').trim().isNotEmpty
-            ? p.packageCode!.trim()
-            : p.deliveryTypeName;
-        final type = deliveryTypeLabel(p);
-        if (packages.length == 1 || type.isEmpty) return code;
-        return '$code ($type)';
-      }).toList();
       final pickupCodes = <String>[];
       for (final p in packages) {
         pickupCodes.add(await DeliveryService().ensurePickupCode(p.id));
@@ -105,11 +86,6 @@ class ResidentNotifier {
       // comportamento antigo.
       final token = (resident.linkToken ?? '').trim();
       final link = token.isEmpty ? '' : '$moradorPageBaseUrl/$token';
-      final messageTemplate = link.isEmpty
-          ? savedTemplate
-          : (savedTemplate.contains('{link}')
-              ? savedTemplate
-              : defaultMessageTemplate);
 
       if (portariaPhone.isEmpty) {
         if (!context.mounted) return false;
@@ -123,43 +99,13 @@ class ResidentNotifier {
         return false;
       }
 
-      // {tipo}: pacote único usa o tipo dele; com vários, o tipo já
-      // vai dentro de cada código, então deixa vazio (e os espaços
-      // duplos são limpos abaixo) em vez de repetir "Mercado Livre,
-      // Shopee (ABC123 (Mercado Livre), ...)".
-      final tipoValue = packages.length == 1
-          ? deliveryTypeLabel(packages.first)
-          : '';
-      var message = messageTemplate
-          .replaceAll('{nome}', resident.name)
-          .replaceAll('{codigo}', codes.join(', '))
-          .replaceAll('{codigos}', codes.join(', '))
-          .replaceAll('{quantidade}', packages.length.toString())
-          .replaceAll('{tipo}', tipoValue)
-          .replaceAll('{codigo_retirada}', pickupCodes.join(', '))
-          .replaceAll('{link}', link);
-      if (packages.length > 1) {
-        // Singular -> plural no texto final (vale para o modelo padrão
-        // e para modelos personalizados escritos no mesmo formato).
-        message = message
-            .replaceAll('sua encomenda', 'suas encomendas')
-            .replaceAll('Sua encomenda', 'Suas encomendas')
-            .replaceAll('chegou na portaria', 'chegaram na portaria')
-            .replaceAll('uma encomenda', 'encomendas')
-            .replaceAll('Código de retirada', 'Códigos de retirada')
-            .replaceAll('o código de retirada', 'os códigos de retirada');
-      }
-      // Garante que o código de retirada sempre vai na mensagem, mesmo
-      // que a mensagem salva em Ajustes seja a antiga, sem o
-      // placeholder {codigo_retirada} — só quando NÃO há link: com
-      // link, o código fica na página, não na mensagem.
-      if (link.isEmpty && !messageTemplate.contains('{codigo_retirada}')) {
-        message +=
-            '\nCódigo${packages.length > 1 ? 's' : ''} de retirada: ${pickupCodes.join(', ')}';
-      }
-      // Limpa espaços duplos (ex.: "{tipo} vazio" no modelo padrão
-      // com vários pacotes).
-      message = message.replaceAll(RegExp(r' {2,}'), ' ');
+      final message = WhatsAppMessage.build(
+        template: savedTemplate,
+        resident: resident,
+        packages: packages,
+        pickupCodes: pickupCodes,
+        moradorLink: link.isEmpty ? null : link,
+      );
 
       // Item 3 (1.0.32+33): o número gravado já é a forma canônica
       // (só dígitos, com 55). O código antigo remontava o número
