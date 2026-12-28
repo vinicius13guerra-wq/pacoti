@@ -72,5 +72,16 @@ class DeliveryType {
     color: Color(0xFF757575),
     isCustom: true,
   );
+
+  static DeliveryType get smartDefault => defaults.first;
+
+  static DeliveryType get other =>
+      defaults.firstWhere((t) => t.id == 'outros');
+
+  // A única identidade de "outros" no app: o id 'outros' de
+  // defaults. 'custom' é a grafia legada do mesmo tipo e continua
+  // sendo reconhecida aqui — e só aqui — para não mudar o
+  // comportamento de linhas antigas.
+  static bool isOtherId(String id) => id == other.id || id == custom.id;
 }
 
