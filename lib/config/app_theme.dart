@@ -101,6 +101,14 @@ class AppColors {
   static const Color darkErrorContainer = Color(0xFF5C1A1A);
   static const Color darkPending = Color(0xFFFFCC80);
   static const Color darkPendingContainer = Color(0xFF3D2A08);
+
+  /// Theme-aware blue for link/accent text: azul (#2879E4) in light,
+  /// azulOnDark (#6FA8F0) in dark.
+  static Color linkText(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark ? azulOnDark : azul;
+
+  /// Same theme-aware blue as [linkText], for accent uses.
+  static Color accent(BuildContext context) => linkText(context);
 }
 
 class AppSpacing {
@@ -275,710 +283,472 @@ TextTheme _buildTextTheme(Color textColor, Color secondaryColor) {
   );
 }
 
-class LightTheme {
-  static ThemeData get theme {
-    final colorScheme = ColorScheme.light(
-      primary: AppColors.primary,
-      onPrimary: AppColors.onPrimary,
-      primaryContainer: AppColors.primaryContainer,
-      onPrimaryContainer: AppColors.onPrimaryContainer,
-      secondary: AppColors.secondary,
-      secondaryContainer: AppColors.secondaryContainer,
-      surface: AppColors.surface,
-      onSurface: AppColors.onSurface,
-      surfaceContainerHighest: AppColors.surfaceVariant,
-      error: AppColors.error,
-      errorContainer: AppColors.errorContainer,
-      onError: AppColors.onError,
-      outline: AppColors.outline,
-      outlineVariant: AppColors.outlineVariant,
-    );
+/// Token table for the single theme build (F7). The six values that vary
+/// between light and dark — background, card, text, secondary text,
+/// border, blue text — plus the colour-scheme values that also differ.
+/// Light tokens are the old `LightTheme` values, dark tokens the old
+/// `DarkTheme` values; no colour, radius, padding or text style changed.
+class _ThemeTokens {
+  const _ThemeTokens({
+    required this.background,
+    required this.card,
+    required this.text,
+    required this.secondaryText,
+    required this.border,
+    required this.blueText,
+    required this.primaryContainer,
+    required this.onPrimaryContainer,
+    required this.secondary,
+    required this.secondaryContainer,
+    required this.surfaceContainerHighest,
+    required this.error,
+    required this.errorContainer,
+    required this.onError,
+    required this.outlineVariant,
+    required this.snackBarBackground,
+    required this.outlinedButtonSide,
+    required this.navIndicatorAlpha,
+    required this.overlayStyle,
+  });
 
-    final textTheme =
-        _buildTextTheme(AppColors.onSurface, AppColors.onSurfaceVariant);
+  final Color background;
+  final Color card;
+  final Color text;
+  final Color secondaryText;
+  final Color border;
+  final Color blueText;
+  final Color primaryContainer;
+  final Color onPrimaryContainer;
+  final Color secondary;
+  final Color secondaryContainer;
+  final Color surfaceContainerHighest;
+  final Color error;
+  final Color errorContainer;
+  final Color onError;
+  final Color outlineVariant;
+  final Color snackBarBackground;
+  final Color outlinedButtonSide;
+  final double navIndicatorAlpha;
+  final SystemUiOverlayStyle overlayStyle;
+}
 
-    return ThemeData(
-      useMaterial3: true,
-      fontFamily: 'Roboto',
-      colorScheme: colorScheme,
-      textTheme: textTheme,
-      scaffoldBackgroundColor: AppColors.background,
-      appBarTheme: AppBarTheme(
-        centerTitle: true,
-        elevation: 0,
-        backgroundColor: AppColors.background,
-        foregroundColor: AppColors.onSurface,
-        systemOverlayStyle: SystemUiOverlayStyle.dark,
-        titleTextStyle: AppDisplay.appBarTitle(color: AppColors.onSurface),
+const _lightTokens = _ThemeTokens(
+  background: AppColors.background,
+  card: AppColors.cardLight,
+  text: AppColors.onSurface,
+  secondaryText: AppColors.onSurfaceVariant,
+  border: AppColors.outline,
+  blueText: AppColors.azul,
+  primaryContainer: AppColors.primaryContainer,
+  onPrimaryContainer: AppColors.onPrimaryContainer,
+  secondary: AppColors.secondary,
+  secondaryContainer: AppColors.secondaryContainer,
+  surfaceContainerHighest: AppColors.surfaceVariant,
+  error: AppColors.error,
+  errorContainer: AppColors.errorContainer,
+  onError: AppColors.onError,
+  outlineVariant: AppColors.outlineVariant,
+  snackBarBackground: AppColors.secondary,
+  outlinedButtonSide: AppColors.secondary,
+  navIndicatorAlpha: 0.10,
+  overlayStyle: SystemUiOverlayStyle.dark,
+);
+
+const _darkTokens = _ThemeTokens(
+  background: AppColors.scaffoldDark,
+  card: AppColors.cardDark,
+  text: AppColors.darkText,
+  secondaryText: AppColors.darkTextSecondary,
+  border: AppColors.darkBorder,
+  blueText: AppColors.azulOnDark,
+  primaryContainer: Color(0xFF1E3A5C),
+  onPrimaryContainer: AppColors.primaryContainer,
+  secondary: AppColors.darkTextSecondary,
+  secondaryContainer: AppColors.darkSurface,
+  surfaceContainerHighest: AppColors.darkSurface,
+  error: AppColors.darkError,
+  errorContainer: AppColors.darkErrorContainer,
+  onError: AppColors.scaffoldDark,
+  outlineVariant: AppColors.darkSurface,
+  snackBarBackground: AppColors.cardDark,
+  outlinedButtonSide: AppColors.darkBorder,
+  navIndicatorAlpha: 0.20,
+  overlayStyle: SystemUiOverlayStyle.light,
+);
+
+ThemeData _buildTheme({required bool dark}) {
+  final t = dark ? _darkTokens : _lightTokens;
+
+  final colorScheme = dark
+      ? ColorScheme.dark(
+          primary: AppColors.primary,
+          onPrimary: AppColors.onPrimary,
+          primaryContainer: t.primaryContainer,
+          onPrimaryContainer: t.onPrimaryContainer,
+          secondary: t.secondary,
+          secondaryContainer: t.secondaryContainer,
+          surface: t.background,
+          onSurface: t.text,
+          surfaceContainerHighest: t.surfaceContainerHighest,
+          error: t.error,
+          errorContainer: t.errorContainer,
+          onError: t.onError,
+          outline: t.border,
+          outlineVariant: t.outlineVariant,
+        )
+      : ColorScheme.light(
+          primary: AppColors.primary,
+          onPrimary: AppColors.onPrimary,
+          primaryContainer: t.primaryContainer,
+          onPrimaryContainer: t.onPrimaryContainer,
+          secondary: t.secondary,
+          secondaryContainer: t.secondaryContainer,
+          surface: t.background,
+          onSurface: t.text,
+          surfaceContainerHighest: t.surfaceContainerHighest,
+          error: t.error,
+          errorContainer: t.errorContainer,
+          onError: t.onError,
+          outline: t.border,
+          outlineVariant: t.outlineVariant,
+        );
+
+  final textTheme = _buildTextTheme(t.text, t.secondaryText);
+
+  return ThemeData(
+    useMaterial3: true,
+    fontFamily: 'Roboto',
+    colorScheme: colorScheme,
+    textTheme: textTheme,
+    scaffoldBackgroundColor: t.background,
+    appBarTheme: AppBarTheme(
+      centerTitle: true,
+      elevation: 0,
+      backgroundColor: t.background,
+      foregroundColor: t.text,
+      systemOverlayStyle: t.overlayStyle,
+      titleTextStyle: AppDisplay.appBarTitle(color: t.text),
+    ),
+    cardTheme: CardThemeData(
+      elevation: 0,
+      color: t.card,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadii.card),
+        side: BorderSide(color: t.border, width: 0.5),
       ),
-      cardTheme: CardThemeData(
+      margin: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
+    ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: AppColors.primary,
+        foregroundColor: AppColors.onPrimary,
         elevation: 0,
-        color: AppColors.cardLight,
+        minimumSize: const Size(0, 48),
+        padding: const EdgeInsets.symmetric(horizontal: 24),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadii.card),
-          side: const BorderSide(color: AppColors.outline, width: 0.5),
-        ),
-        margin: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
-      ),
-      elevatedButtonTheme: ElevatedButtonThemeData(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primary,
-          foregroundColor: AppColors.onPrimary,
-          elevation: 0,
-          minimumSize: const Size(0, 48),
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(13),
-          ),
-          textStyle: const TextStyle(
-            fontFamily: 'Roboto',
-            fontSize: 14,
-            height: 20 / 14,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.1,
-            color: Colors.white,
-          ),
-        ),
-      ),
-      filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          backgroundColor: AppColors.primary,
-          foregroundColor: AppColors.onPrimary,
-          elevation: 0,
-          minimumSize: const Size(0, 48),
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(13),
-          ),
-          textStyle: const TextStyle(
-            fontFamily: 'Roboto',
-            fontSize: 14,
-            height: 20 / 14,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.1,
-            color: Colors.white,
-          ),
-        ),
-      ),
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          backgroundColor: AppColors.cardLight,
-          foregroundColor: AppColors.onSurface,
-          elevation: 0,
-          minimumSize: const Size(0, 48),
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          side: const BorderSide(color: AppColors.secondary, width: 1),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(13),
-          ),
-          textStyle: const TextStyle(
-            fontFamily: 'Roboto',
-            fontSize: 14,
-            height: 20 / 14,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.1,
-            color: AppColors.onSurface,
-          ),
-        ),
-      ),
-      textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(
-          foregroundColor: AppColors.primary,
-          textStyle: const TextStyle(
-            fontFamily: 'Roboto',
-            fontSize: 14,
-            height: 20 / 14,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.1,
-            color: AppColors.primary,
-          ),
-        ),
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: AppColors.surfaceContainer,
-        border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(13),
-          borderSide: const BorderSide(color: AppColors.outline, width: 1),
         ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(13),
-          borderSide: const BorderSide(color: AppColors.outline, width: 1),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(13),
-          borderSide: const BorderSide(color: AppColors.primary, width: 2),
-        ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(13),
-          borderSide: const BorderSide(color: AppColors.error, width: 1),
-        ),
-        focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(13),
-          borderSide: const BorderSide(color: AppColors.error, width: 2),
-        ),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        labelStyle: const TextStyle(
+        textStyle: const TextStyle(
           fontFamily: 'Roboto',
-          color: AppColors.onSurfaceVariant,
           fontSize: 14,
-          fontWeight: FontWeight.w400,
-        ),
-        hintStyle: const TextStyle(
-          fontFamily: 'Roboto',
-          color: AppColors.onSurfaceVariant,
-          fontSize: 14,
-          fontWeight: FontWeight.w400,
-        ),
-        floatingLabelStyle: const TextStyle(
-          fontFamily: 'Roboto',
-          color: AppColors.primary,
-          fontSize: 14,
-          fontWeight: FontWeight.w400,
+          height: 20 / 14,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.1,
+          color: Colors.white,
         ),
       ),
-      chipTheme: ChipThemeData(
-        backgroundColor: AppColors.cardLight,
-        disabledColor: AppColors.secondaryContainer,
-        selectedColor: AppColors.primary,
-        secondarySelectedColor: AppColors.primary,
-        checkmarkColor: Colors.white,
-        shape: const StadiumBorder(
-          side: BorderSide(color: AppColors.outline),
-        ),
-        side: const BorderSide(color: AppColors.outline),
-        labelStyle: const TextStyle(
-          fontFamily: 'Roboto',
-          fontSize: 12,
-          height: 16 / 12,
-          fontWeight: FontWeight.w500,
-          letterSpacing: 0.5,
-          color: AppColors.onSurface,
-        ),
-        secondaryLabelStyle: AppChips.selectedLabelStyle,
-      ),
-      navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: AppColors.cardLight,
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: AppColors.primary,
+        foregroundColor: AppColors.onPrimary,
         elevation: 0,
-        indicatorColor: AppColors.primary.withValues(alpha: 0.10),
-        labelTextStyle: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) {
-            return const TextStyle(
-              fontFamily: 'Roboto',
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: AppColors.primary,
-            );
-          }
-          return const TextStyle(
+        minimumSize: const Size(0, 48),
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(13),
+        ),
+        textStyle: const TextStyle(
+          fontFamily: 'Roboto',
+          fontSize: 14,
+          height: 20 / 14,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.1,
+          color: Colors.white,
+        ),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        backgroundColor: t.card,
+        foregroundColor: t.text,
+        elevation: 0,
+        minimumSize: const Size(0, 48),
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        side: BorderSide(color: t.outlinedButtonSide, width: 1),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(13),
+        ),
+        textStyle: TextStyle(
+          fontFamily: 'Roboto',
+          fontSize: 14,
+          height: 20 / 14,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.1,
+          color: t.text,
+        ),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: t.blueText,
+        textStyle: TextStyle(
+          fontFamily: 'Roboto',
+          fontSize: 14,
+          height: 20 / 14,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.1,
+          color: t.blueText,
+        ),
+      ),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: t.card,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(13),
+        borderSide: BorderSide(color: t.border, width: 1),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(13),
+        borderSide: BorderSide(color: t.border, width: 1),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(13),
+        borderSide: const BorderSide(color: AppColors.primary, width: 2),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(13),
+        borderSide: BorderSide(color: t.error, width: 1),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(13),
+        borderSide: BorderSide(color: t.error, width: 2),
+      ),
+      contentPadding:
+          const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      labelStyle: TextStyle(
+        fontFamily: 'Roboto',
+        color: t.secondaryText,
+        fontSize: 14,
+        fontWeight: FontWeight.w400,
+      ),
+      hintStyle: TextStyle(
+        fontFamily: 'Roboto',
+        color: t.secondaryText,
+        fontSize: 14,
+        fontWeight: FontWeight.w400,
+      ),
+      floatingLabelStyle: TextStyle(
+        fontFamily: 'Roboto',
+        color: t.blueText,
+        fontSize: 14,
+        fontWeight: FontWeight.w400,
+      ),
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: t.card,
+      disabledColor: t.secondaryContainer,
+      selectedColor: AppColors.primary,
+      secondarySelectedColor: AppColors.primary,
+      checkmarkColor: Colors.white,
+      shape: StadiumBorder(
+        side: BorderSide(color: t.border),
+      ),
+      side: BorderSide(color: t.border),
+      labelStyle: TextStyle(
+        fontFamily: 'Roboto',
+        fontSize: 12,
+        height: 16 / 12,
+        fontWeight: FontWeight.w500,
+        letterSpacing: 0.5,
+        color: t.text,
+      ),
+      secondaryLabelStyle: AppChips.selectedLabelStyle,
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: t.card,
+      elevation: 0,
+      indicatorColor: AppColors.primary.withValues(alpha: t.navIndicatorAlpha),
+      labelTextStyle: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) {
+          return TextStyle(
             fontFamily: 'Roboto',
             fontSize: 12,
-            fontWeight: FontWeight.w500,
-            color: AppColors.onSurfaceVariant,
+            fontWeight: FontWeight.w700,
+            color: t.blueText,
           );
-        }),
-        iconTheme: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) {
-            return const IconThemeData(color: AppColors.primary, size: 24);
-          }
-          return const IconThemeData(
-              color: AppColors.onSurfaceVariant, size: 22);
-        }),
-      ),
-      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
-        backgroundColor: AppColors.cardLight,
-        elevation: 0,
-        selectedItemColor: AppColors.primary,
-        unselectedItemColor: AppColors.onSurfaceVariant,
-        selectedLabelStyle: TextStyle(
-          fontFamily: 'Roboto',
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
-        ),
-        unselectedLabelStyle: TextStyle(
+        }
+        return TextStyle(
           fontFamily: 'Roboto',
           fontSize: 12,
           fontWeight: FontWeight.w500,
-        ),
-        type: BottomNavigationBarType.fixed,
+          color: t.secondaryText,
+        );
+      }),
+      iconTheme: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) {
+          return IconThemeData(color: t.blueText, size: 24);
+        }
+        return IconThemeData(color: t.secondaryText, size: 22);
+      }),
+    ),
+    bottomNavigationBarTheme: BottomNavigationBarThemeData(
+      backgroundColor: t.card,
+      elevation: 0,
+      selectedItemColor: t.blueText,
+      unselectedItemColor: t.secondaryText,
+      selectedLabelStyle: const TextStyle(
+        fontFamily: 'Roboto',
+        fontSize: 12,
+        fontWeight: FontWeight.w700,
       ),
-      dialogTheme: DialogThemeData(
-        backgroundColor: AppColors.cardLight,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadii.dialog),
-        ),
-        titleTextStyle: textTheme.titleLarge?.copyWith(
-          color: AppColors.onSurface,
-        ),
-        contentTextStyle: textTheme.bodyMedium?.copyWith(
-          color: AppColors.onSurface,
-        ),
+      unselectedLabelStyle: const TextStyle(
+        fontFamily: 'Roboto',
+        fontSize: 12,
+        fontWeight: FontWeight.w500,
       ),
-      bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: AppColors.cardLight,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadii.sheetTop)),
-        ),
+      type: BottomNavigationBarType.fixed,
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: t.card,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadii.dialog),
       ),
-      dividerTheme: const DividerThemeData(
-        color: AppColors.outline,
-        thickness: 1,
+      titleTextStyle: textTheme.titleLarge?.copyWith(
+        color: t.text,
       ),
-      switchTheme: SwitchThemeData(
-        trackColor: WidgetStateProperty.resolveWith((states) {
+      contentTextStyle: textTheme.bodyMedium?.copyWith(
+        color: t.text,
+      ),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: t.card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadii.sheetTop)),
+      ),
+    ),
+    dividerTheme: DividerThemeData(
+      color: t.border,
+      thickness: 1,
+    ),
+    switchTheme: SwitchThemeData(
+      trackColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) {
+          return AppColors.primary;
+        }
+        return t.border;
+      }),
+      thumbColor: const WidgetStatePropertyAll(Colors.white),
+    ),
+    checkboxTheme: CheckboxThemeData(
+      fillColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) {
+          return AppColors.primary;
+        }
+        return null;
+      }),
+      checkColor: const WidgetStatePropertyAll(Colors.white),
+      side: BorderSide(color: t.border),
+    ),
+    radioTheme: RadioThemeData(
+      fillColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) {
+          return AppColors.primary;
+        }
+        return t.secondaryText;
+      }),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: ButtonStyle(
+        backgroundColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
             return AppColors.primary;
           }
-          return AppColors.outline;
+          return t.card;
         }),
-        thumbColor: const WidgetStatePropertyAll(Colors.white),
-      ),
-      checkboxTheme: CheckboxThemeData(
-        fillColor: WidgetStateProperty.resolveWith((states) {
+        foregroundColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
-            return AppColors.primary;
+            return Colors.white;
           }
-          return null;
+          return t.text;
         }),
-        checkColor: const WidgetStatePropertyAll(Colors.white),
-        side: const BorderSide(color: AppColors.outline),
-      ),
-      radioTheme: RadioThemeData(
-        fillColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) {
-            return AppColors.primary;
-          }
-          return AppColors.onSurfaceVariant;
-        }),
-      ),
-      segmentedButtonTheme: SegmentedButtonThemeData(
-        style: ButtonStyle(
-          backgroundColor: WidgetStateProperty.resolveWith((states) {
-            if (states.contains(WidgetState.selected)) {
-              return AppColors.primary;
-            }
-            return AppColors.cardLight;
-          }),
-          foregroundColor: WidgetStateProperty.resolveWith((states) {
-            if (states.contains(WidgetState.selected)) {
-              return Colors.white;
-            }
-            return AppColors.onSurface;
-          }),
-          side: const WidgetStatePropertyAll(
-            BorderSide(color: AppColors.outline),
-          ),
-          shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(13),
-            ),
-          ),
-        ),
-      ),
-      floatingActionButtonTheme: const FloatingActionButtonThemeData(
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
-      ),
-      snackBarTheme: const SnackBarThemeData(
-        backgroundColor: AppColors.secondary,
-        contentTextStyle: TextStyle(
-          fontFamily: 'Roboto',
-          color: AppColors.background,
-        ),
-        actionTextColor: AppColors.azulOnDark,
-      ),
-      progressIndicatorTheme:
-          const ProgressIndicatorThemeData(color: AppColors.primary),
-      tabBarTheme: TabBarThemeData(
-        labelColor: AppColors.onSurface,
-        unselectedLabelColor: AppColors.onSurfaceVariant,
-        indicatorColor: AppColors.primary,
-        labelStyle: textTheme.labelLarge,
-        unselectedLabelStyle: textTheme.labelLarge,
-      ),
-      searchBarTheme: SearchBarThemeData(
-        backgroundColor: const WidgetStatePropertyAll(AppColors.cardLight),
-        elevation: const WidgetStatePropertyAll(0),
-        hintStyle: const WidgetStatePropertyAll(
-          TextStyle(
-            fontFamily: 'Roboto',
-            color: AppColors.onSurfaceVariant,
-          ),
-        ),
-        textStyle: const WidgetStatePropertyAll(
-          TextStyle(
-            fontFamily: 'Roboto',
-            color: AppColors.onSurface,
-          ),
+        side: WidgetStatePropertyAll(
+          BorderSide(color: t.border),
         ),
         shape: WidgetStatePropertyAll(
           RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(13),
-            side: const BorderSide(color: AppColors.outline),
           ),
         ),
       ),
-      listTileTheme: const ListTileThemeData(
-        textColor: AppColors.onSurface,
-        iconColor: AppColors.onSurfaceVariant,
+    ),
+    floatingActionButtonTheme: const FloatingActionButtonThemeData(
+      backgroundColor: AppColors.primary,
+      foregroundColor: Colors.white,
+    ),
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: t.snackBarBackground,
+      contentTextStyle: const TextStyle(
+        fontFamily: 'Roboto',
+        color: AppColors.background,
       ),
-      iconTheme: const IconThemeData(color: AppColors.onSurfaceVariant),
-    );
-  }
+      actionTextColor: AppColors.azulOnDark,
+    ),
+    progressIndicatorTheme:
+        const ProgressIndicatorThemeData(color: AppColors.primary),
+    tabBarTheme: TabBarThemeData(
+      labelColor: t.text,
+      unselectedLabelColor: t.secondaryText,
+      indicatorColor: AppColors.primary,
+      labelStyle: textTheme.labelLarge,
+      unselectedLabelStyle: textTheme.labelLarge,
+    ),
+    searchBarTheme: SearchBarThemeData(
+      backgroundColor: WidgetStatePropertyAll(t.card),
+      elevation: const WidgetStatePropertyAll(0),
+      hintStyle: WidgetStatePropertyAll(
+        TextStyle(
+          fontFamily: 'Roboto',
+          color: t.secondaryText,
+        ),
+      ),
+      textStyle: WidgetStatePropertyAll(
+        TextStyle(
+          fontFamily: 'Roboto',
+          color: t.text,
+        ),
+      ),
+      shape: WidgetStatePropertyAll(
+        RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(13),
+          side: BorderSide(color: t.border),
+        ),
+      ),
+    ),
+    listTileTheme: ListTileThemeData(
+      textColor: t.text,
+      iconColor: t.secondaryText,
+    ),
+    iconTheme: IconThemeData(color: t.secondaryText),
+  );
+}
+
+class LightTheme {
+  static ThemeData get theme => _buildTheme(dark: false);
 }
 
 class DarkTheme {
-  static ThemeData get theme {
-    final colorScheme = ColorScheme.dark(
-      primary: AppColors.primary,
-      onPrimary: AppColors.onPrimary,
-      primaryContainer: const Color(0xFF1E3A5C),
-      onPrimaryContainer: AppColors.primaryContainer,
-      secondary: AppColors.darkTextSecondary,
-      secondaryContainer: AppColors.darkSurface,
-      surface: AppColors.scaffoldDark,
-      onSurface: AppColors.darkText,
-      surfaceContainerHighest: AppColors.darkSurface,
-      error: AppColors.darkError,
-      errorContainer: AppColors.darkErrorContainer,
-      onError: AppColors.scaffoldDark,
-      outline: AppColors.darkBorder,
-      outlineVariant: AppColors.darkSurface,
-    );
-
-    final textTheme =
-        _buildTextTheme(AppColors.darkText, AppColors.darkTextSecondary);
-
-    return ThemeData(
-      useMaterial3: true,
-      fontFamily: 'Roboto',
-      colorScheme: colorScheme,
-      textTheme: textTheme,
-      scaffoldBackgroundColor: AppColors.scaffoldDark,
-      appBarTheme: AppBarTheme(
-        centerTitle: true,
-        elevation: 0,
-        backgroundColor: AppColors.scaffoldDark,
-        foregroundColor: AppColors.darkText,
-        systemOverlayStyle: SystemUiOverlayStyle.light,
-        titleTextStyle: AppDisplay.appBarTitle(color: AppColors.darkText),
-      ),
-      cardTheme: CardThemeData(
-        elevation: 0,
-        color: AppColors.cardDark,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadii.card),
-          side: const BorderSide(color: AppColors.darkBorder, width: 0.5),
-        ),
-        margin: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
-      ),
-      elevatedButtonTheme: ElevatedButtonThemeData(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primary,
-          foregroundColor: AppColors.onPrimary,
-          elevation: 0,
-          minimumSize: const Size(0, 48),
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(13),
-          ),
-          textStyle: const TextStyle(
-            fontFamily: 'Roboto',
-            fontSize: 14,
-            height: 20 / 14,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.1,
-            color: Colors.white,
-          ),
-        ),
-      ),
-      filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          backgroundColor: AppColors.primary,
-          foregroundColor: AppColors.onPrimary,
-          elevation: 0,
-          minimumSize: const Size(0, 48),
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(13),
-          ),
-          textStyle: const TextStyle(
-            fontFamily: 'Roboto',
-            fontSize: 14,
-            height: 20 / 14,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.1,
-            color: Colors.white,
-          ),
-        ),
-      ),
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          backgroundColor: AppColors.cardDark,
-          foregroundColor: AppColors.darkText,
-          elevation: 0,
-          minimumSize: const Size(0, 48),
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          side: const BorderSide(color: AppColors.darkBorder, width: 1),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(13),
-          ),
-          textStyle: const TextStyle(
-            fontFamily: 'Roboto',
-            fontSize: 14,
-            height: 20 / 14,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.1,
-            color: AppColors.darkText,
-          ),
-        ),
-      ),
-      textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(
-          foregroundColor: AppColors.azulOnDark,
-          textStyle: const TextStyle(
-            fontFamily: 'Roboto',
-            fontSize: 14,
-            height: 20 / 14,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.1,
-            color: AppColors.azulOnDark,
-          ),
-        ),
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: AppColors.cardDark,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(13),
-          borderSide: const BorderSide(color: AppColors.darkBorder, width: 1),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(13),
-          borderSide: const BorderSide(color: AppColors.darkBorder, width: 1),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(13),
-          borderSide: const BorderSide(color: AppColors.primary, width: 2),
-        ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(13),
-          borderSide: const BorderSide(color: AppColors.darkError, width: 1),
-        ),
-        focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(13),
-          borderSide: const BorderSide(color: AppColors.darkError, width: 2),
-        ),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        labelStyle: const TextStyle(
-          fontFamily: 'Roboto',
-          color: AppColors.darkTextSecondary,
-          fontSize: 14,
-          fontWeight: FontWeight.w400,
-        ),
-        hintStyle: const TextStyle(
-          fontFamily: 'Roboto',
-          color: AppColors.darkTextSecondary,
-          fontSize: 14,
-          fontWeight: FontWeight.w400,
-        ),
-        floatingLabelStyle: const TextStyle(
-          fontFamily: 'Roboto',
-          color: AppColors.azulOnDark,
-          fontSize: 14,
-          fontWeight: FontWeight.w400,
-        ),
-      ),
-      chipTheme: ChipThemeData(
-        backgroundColor: AppColors.cardDark,
-        disabledColor: AppColors.darkSurface,
-        selectedColor: AppColors.primary,
-        secondarySelectedColor: AppColors.primary,
-        checkmarkColor: Colors.white,
-        shape: const StadiumBorder(
-          side: BorderSide(color: AppColors.darkBorder),
-        ),
-        side: const BorderSide(color: AppColors.darkBorder),
-        labelStyle: const TextStyle(
-          fontFamily: 'Roboto',
-          fontSize: 12,
-          height: 16 / 12,
-          fontWeight: FontWeight.w500,
-          letterSpacing: 0.5,
-          color: AppColors.darkText,
-        ),
-        secondaryLabelStyle: AppChips.selectedLabelStyle,
-      ),
-      navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: AppColors.cardDark,
-        elevation: 0,
-        indicatorColor: AppColors.primary.withValues(alpha: 0.20),
-        labelTextStyle: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) {
-            return const TextStyle(
-              fontFamily: 'Roboto',
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: AppColors.azulOnDark,
-            );
-          }
-          return const TextStyle(
-            fontFamily: 'Roboto',
-            fontSize: 12,
-            fontWeight: FontWeight.w500,
-            color: AppColors.darkTextSecondary,
-          );
-        }),
-        iconTheme: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) {
-            return const IconThemeData(color: AppColors.azulOnDark, size: 24);
-          }
-          return const IconThemeData(
-              color: AppColors.darkTextSecondary, size: 22);
-        }),
-      ),
-      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
-        backgroundColor: AppColors.cardDark,
-        elevation: 0,
-        selectedItemColor: AppColors.azulOnDark,
-        unselectedItemColor: AppColors.darkTextSecondary,
-        selectedLabelStyle: TextStyle(
-          fontFamily: 'Roboto',
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
-        ),
-        unselectedLabelStyle: TextStyle(
-          fontFamily: 'Roboto',
-          fontSize: 12,
-          fontWeight: FontWeight.w500,
-        ),
-        type: BottomNavigationBarType.fixed,
-      ),
-      dialogTheme: DialogThemeData(
-        backgroundColor: AppColors.cardDark,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadii.dialog),
-        ),
-        titleTextStyle: textTheme.titleLarge?.copyWith(
-          color: AppColors.darkText,
-        ),
-        contentTextStyle: textTheme.bodyMedium?.copyWith(
-          color: AppColors.darkText,
-        ),
-      ),
-      bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: AppColors.cardDark,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadii.sheetTop)),
-        ),
-      ),
-      dividerTheme: const DividerThemeData(
-        color: AppColors.darkBorder,
-        thickness: 1,
-      ),
-      switchTheme: SwitchThemeData(
-        trackColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) {
-            return AppColors.primary;
-          }
-          return AppColors.darkBorder;
-        }),
-        thumbColor: const WidgetStatePropertyAll(Colors.white),
-      ),
-      checkboxTheme: CheckboxThemeData(
-        fillColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) {
-            return AppColors.primary;
-          }
-          return null;
-        }),
-        checkColor: const WidgetStatePropertyAll(Colors.white),
-        side: const BorderSide(color: AppColors.darkBorder),
-      ),
-      radioTheme: RadioThemeData(
-        fillColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) {
-            return AppColors.primary;
-          }
-          return AppColors.darkTextSecondary;
-        }),
-      ),
-      segmentedButtonTheme: SegmentedButtonThemeData(
-        style: ButtonStyle(
-          backgroundColor: WidgetStateProperty.resolveWith((states) {
-            if (states.contains(WidgetState.selected)) {
-              return AppColors.primary;
-            }
-            return AppColors.cardDark;
-          }),
-          foregroundColor: WidgetStateProperty.resolveWith((states) {
-            if (states.contains(WidgetState.selected)) {
-              return Colors.white;
-            }
-            return AppColors.darkText;
-          }),
-          side: const WidgetStatePropertyAll(
-            BorderSide(color: AppColors.darkBorder),
-          ),
-          shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(13),
-            ),
-          ),
-        ),
-      ),
-      floatingActionButtonTheme: const FloatingActionButtonThemeData(
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
-      ),
-      snackBarTheme: const SnackBarThemeData(
-        backgroundColor: AppColors.cardDark,
-        contentTextStyle: TextStyle(
-          fontFamily: 'Roboto',
-          color: AppColors.background,
-        ),
-        actionTextColor: AppColors.azulOnDark,
-      ),
-      progressIndicatorTheme:
-          const ProgressIndicatorThemeData(color: AppColors.primary),
-      tabBarTheme: TabBarThemeData(
-        labelColor: AppColors.darkText,
-        unselectedLabelColor: AppColors.darkTextSecondary,
-        indicatorColor: AppColors.primary,
-        labelStyle: textTheme.labelLarge,
-        unselectedLabelStyle: textTheme.labelLarge,
-      ),
-      searchBarTheme: SearchBarThemeData(
-        backgroundColor: const WidgetStatePropertyAll(AppColors.cardDark),
-        elevation: const WidgetStatePropertyAll(0),
-        hintStyle: const WidgetStatePropertyAll(
-          TextStyle(
-            fontFamily: 'Roboto',
-            color: AppColors.darkTextSecondary,
-          ),
-        ),
-        textStyle: const WidgetStatePropertyAll(
-          TextStyle(
-            fontFamily: 'Roboto',
-            color: AppColors.darkText,
-          ),
-        ),
-        shape: WidgetStatePropertyAll(
-          RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(13),
-            side: const BorderSide(color: AppColors.darkBorder),
-          ),
-        ),
-      ),
-      listTileTheme: const ListTileThemeData(
-        textColor: AppColors.darkText,
-        iconColor: AppColors.darkTextSecondary,
-      ),
-      iconTheme: const IconThemeData(color: AppColors.darkTextSecondary),
-    );
-  }
+  static ThemeData get theme => _buildTheme(dark: true);
 }
