@@ -26,6 +26,12 @@ class RoleService {
   bool get isMaster => _role == UserRole.adminMaster;
   bool get isCondoAdmin => _role == UserRole.adminCondominio;
   bool get isAdmin => isMaster || isCondoAdmin;
+
+  /// Item 7 (1.0.31+32): só admin_master e admin_condominio excluem
+  /// encomendas e moradores — o porteiro não vê a ação. É o mesmo
+  /// papel que [isAdmin], nomeado para o gate de exclusão, para as
+  /// telas não re-derivarem a regra cada uma à sua maneira.
+  bool get canDelete => isAdmin;
   bool get canCreateCondominium => _role.canCreateCondominium;
 
   /// Carrega papel + condomínio do perfil (profiles). Perfil sem
