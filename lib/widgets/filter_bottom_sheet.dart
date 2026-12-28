@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../config/app_theme.dart';
+import '../models/package_filters.dart';
+import '../utils/app_datetime.dart';
 import '../widgets/app_grid.dart';
 
 class FilterBottomSheet extends StatefulWidget {
-  final Map<String, dynamic> initialFilters;
-  final Function(Map<String, dynamic>) onApplyFilters;
+  final PackageFilters initialFilters;
+  final ValueChanged<PackageFilters> onApplyFilters;
 
   const FilterBottomSheet({
     super.key,
@@ -38,23 +39,23 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
   void initState() {
     super.initState();
     _residentNameController = TextEditingController(
-      text: widget.initialFilters['residentName'] ?? '',
+      text: widget.initialFilters.residentName ?? '',
     );
     _blockController = TextEditingController(
-      text: widget.initialFilters['block'] ?? '',
+      text: widget.initialFilters.block ?? '',
     );
     _apartmentController = TextEditingController(
-      text: widget.initialFilters['apartment'] ?? '',
+      text: widget.initialFilters.apartment ?? '',
     );
     _deliveryTypeController = TextEditingController(
-      text: widget.initialFilters['deliveryType'] ?? '',
+      text: widget.initialFilters.deliveryType ?? '',
     );
-    _dateFrom = widget.initialFilters['dateFrom'];
-    _dateTo = widget.initialFilters['dateTo'];
-    _deliveredDateFrom = widget.initialFilters['deliveredDateFrom'];
-    _deliveredDateTo = widget.initialFilters['deliveredDateTo'];
-    _notifiedDateFrom = widget.initialFilters['notifiedDateFrom'];
-    _notifiedDateTo = widget.initialFilters['notifiedDateTo'];
+    _dateFrom = widget.initialFilters.dateFrom;
+    _dateTo = widget.initialFilters.dateTo;
+    _deliveredDateFrom = widget.initialFilters.deliveredDateFrom;
+    _deliveredDateTo = widget.initialFilters.deliveredDateTo;
+    _notifiedDateFrom = widget.initialFilters.notifiedDateFrom;
+    _notifiedDateTo = widget.initialFilters.notifiedDateTo;
   }
 
   @override
@@ -84,19 +85,26 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
     if (picked != null) onPicked(picked);
   }
 
+  /// Texto vazio vira null: campo sem valor é ausência de filtro
+  /// (o `PackageFilters.isEmpty` conta só o que foi preenchido).
+  String? _textOrNull(String text) {
+    final trimmed = text.trim();
+    return trimmed.isEmpty ? null : trimmed;
+  }
+
   void _apply() {
-    final filters = <String, dynamic>{
-      'residentName': _residentNameController.text.trim(),
-      'block': _blockController.text.trim(),
-      'apartment': _apartmentController.text.trim(),
-      'deliveryType': _deliveryTypeController.text.trim(),
-      'dateFrom': _dateFrom,
-      'dateTo': _dateTo,
-      'deliveredDateFrom': _deliveredDateFrom,
-      'deliveredDateTo': _deliveredDateTo,
-      'notifiedDateFrom': _notifiedDateFrom,
-      'notifiedDateTo': _notifiedDateTo,
-    };
+    final filters = PackageFilters(
+      residentName: _textOrNull(_residentNameController.text),
+      block: _textOrNull(_blockController.text),
+      apartment: _textOrNull(_apartmentController.text),
+      deliveryType: _textOrNull(_deliveryTypeController.text),
+      dateFrom: _dateFrom,
+      dateTo: _dateTo,
+      deliveredDateFrom: _deliveredDateFrom,
+      deliveredDateTo: _deliveredDateTo,
+      notifiedDateFrom: _notifiedDateFrom,
+      notifiedDateTo: _notifiedDateTo,
+    );
     widget.onApplyFilters(filters);
     Navigator.of(context).pop();
   }
@@ -114,7 +122,7 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
       _notifiedDateFrom = null;
       _notifiedDateTo = null;
     });
-    widget.onApplyFilters({});
+    widget.onApplyFilters(const PackageFilters());
     Navigator.of(context).pop();
   }
 
@@ -162,9 +170,7 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
             ),
           ),
           child: Text(
-            value != null
-                ? DateFormat('dd/MM/yyyy').format(value)
-                : 'Selecionar',
+            value != null ? AppDateTime.formatDate(value) : 'Selecionar',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
