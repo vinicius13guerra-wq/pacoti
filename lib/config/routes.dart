@@ -23,6 +23,7 @@ import '../screens/condo_settings_screen.dart';
 import '../screens/whatsapp_settings_screen.dart';
 import '../screens/reports_screen.dart';
 import '../services/role_service.dart';
+import '../services/session_flow.dart';
 import '../services/session_service.dart';
 
 class AppRoutes {
@@ -154,8 +155,12 @@ class _MainScreenState extends State<MainScreen>
   /// Papel do usuário logado (carregado no _checkCondominium): o
   /// drawer mostra "Área do master" só para o admin_master e
   /// "Meu condomínio" só para o admin do condomínio.
-  bool _isMaster = false;
-  bool _isCondoAdmin = false;
+  ///
+  /// Lido do RoleService na hora do build, sem cópia em cache:
+  /// antes eram dois booleanos com setState que podiam ficar
+  /// desatualizados (F12).
+  bool get _isMaster => RoleService().isMaster;
+  bool get _isCondoAdmin => RoleService().isCondoAdmin;
 
   @override
   void initState() {
@@ -183,13 +188,7 @@ class _MainScreenState extends State<MainScreen>
     _checkingShift = true;
     try {
       if (await SessionService().isShiftExpired()) {
-        await AuthService().signOut();
-        if (!mounted) return;
-        Navigator.of(context).pushNamedAndRemoveUntil(
-          AppRoutes.auth,
-          (route) => false,
-          arguments: await SessionService().shiftEndedMessageText(),
-        );
+        await SessionFlow.handleShiftExpired(context, clearStack: true);
       }
     } finally {
       _checkingShift = false;
@@ -207,7 +206,9 @@ class _MainScreenState extends State<MainScreen>
       await SessionService().recordRole(RoleService().role.value);
       if (!mounted) return;
       if (RoleService().isMaster) {
-        setState(() => _isMaster = true);
+        // Reconstrói o drawer, que lê o papel do RoleService na
+        // hora do build (sem cópia em cache — ver _isMaster).
+        setState(() {});
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Bem-vindo(a) ao Pacoti!'),
@@ -216,7 +217,9 @@ class _MainScreenState extends State<MainScreen>
         );
         return;
       }
-      setState(() => _isCondoAdmin = RoleService().isCondoAdmin);
+      // Reconstrói o drawer, que lê o papel do RoleService na
+      // hora do build (sem cópia em cache — ver _isCondoAdmin).
+      setState(() {});
       final condoId = await SupabaseService().ensureCurrentCondominiumId();
       if (!mounted) return;
       if (condoId == null) {
@@ -610,45 +613,22 @@ class _MainScreenState extends State<MainScreen>
   }
 
   Future<void> _logout(BuildContext context) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Sair da conta'),
-        content: const Text('Deseja realmente sair?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            // Alvo de toque 48dp (item 1).
-            style: TextButton.styleFrom(
-              minimumSize: const Size(48, 48),
-            ),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            // error/onError do tema: #A32829/branco no claro (igual
-            // ao anterior), #F28B82/#211710 no escuro — branco sobre
-            // #F28B82 não teria contraste.
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
-              foregroundColor: Theme.of(context).colorScheme.onError,
-            ),
-            child: const Text('Sair'),
-          ),
-        ],
+    await SessionFlow.logout(
+      context,
+      title: 'Sair da conta',
+      content: 'Deseja realmente sair?',
+      confirmLabel: 'Sair',
+      // Alvo de toque 48dp (item 1).
+      cancelStyle: TextButton.styleFrom(
+        minimumSize: const Size(48, 48),
+      ),
+      // error/onError do tema: #A32829/branco no claro (igual
+      // ao anterior), #F28B82/#211710 no escuro — branco sobre
+      // #F28B82 não teria contraste.
+      confirmStyle: FilledButton.styleFrom(
+        backgroundColor: Theme.of(context).colorScheme.error,
+        foregroundColor: Theme.of(context).colorScheme.onError,
       ),
     );
-
-    if (confirmed != true) return;
-
-    SupabaseService().clearCondominiumCache();
-    RoleService().clear();
-    final authService = AuthService();
-    await authService.signOut();
-
-    if (context.mounted) {
-      Navigator.of(context)
-          .pushNamedAndRemoveUntil(AppRoutes.auth, (route) => false);
-    }
   }
 }
