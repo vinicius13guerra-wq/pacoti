@@ -2,14 +2,15 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:intl/intl.dart';
 import 'package:printing/printing.dart';
 
 import '../config/app_theme.dart';
 import '../models/package.dart';
 import '../services/delivery_service.dart';
 import '../services/receipt_pdf.dart';
+import '../utils/app_datetime.dart';
 import '../widgets/delivery_sheet.dart';
+import '../widgets/package_progress_steps.dart';
 
 /// Modal de detalhes da encomenda: aparece ao tocar no card no Rastreio.
 /// Mostra todos os dados (inclusive os que já aparecem no card), a entrega,
@@ -79,40 +80,14 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
     });
   }
 
-  String _fmt(DateTime? d) =>
-      d == null ? '—' : DateFormat('dd/MM/yyyy • HH:mm').format(d.toLocal());
-
-  String statusLabel() {
-    switch (pkg.status) {
-      case 'recebido':
-        return 'Recebido';
-      case 'entregue':
-        return 'Entregue';
-      case 'cancelado':
-        return 'Cancelado';
-      default:
-        return pkg.status;
-    }
-  }
-
-  Color statusColor(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    switch (pkg.status) {
-      case 'recebido':
-        return isDark ? AppColors.darkPending : AppColors.pending;
-      case 'entregue':
-        return Theme.of(context).colorScheme.onSurfaceVariant;
-      case 'cancelado':
-        return Theme.of(context).colorScheme.error;
-      default:
-        return Theme.of(context).colorScheme.onSurfaceVariant;
-    }
-  }
+  String _fmt(DateTime? d) => d == null
+      ? '—'
+      : '${AppDateTime.formatDate(d)} • ${AppDateTime.formatTime(d)}';
 
   @override
   Widget build(BuildContext context) {
     final proof = pkg.deliveryProof;
-    final isEntregue = pkg.status == 'entregue';
+    final isEntregue = pkg.status.isDelivered;
 
     return DraggableScrollableSheet(
       initialChildSize: 0.85,
@@ -178,16 +153,16 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
-                        color: statusColor(context)
+                        color: pkg.status.color(context)
                             .withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
-                        statusLabel(),
+                        pkg.status.label,
                         style: Theme.of(context)
                             .textTheme
                             .labelMedium
-                            ?.copyWith(color: statusColor(context)),
+                            ?.copyWith(color: pkg.status.color(context)),
                       ),
                     ),
                     IconButton(
@@ -324,9 +299,9 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                     // Gradiente de meta (item 9): o progresso em 3 passos
                     // (recebida → avisada → entregue) logo abaixo do
                     // código de retirada. Cancelada não tem progresso.
-                    if (pkg.status != 'cancelado') ...[
+                    if (!pkg.status.isCancelled) ...[
                       const SizedBox(height: 16),
-                      _ProgressSteps(
+                      PackageProgressSteps(
                         notified: pkg.lastNotifiedAt != null,
                         delivered: isEntregue,
                       ),
@@ -599,7 +574,7 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                     const SizedBox(height: 16),
 
                     // Recibo em PDF (compartilhável)
-                    if (pkg.status == 'entregue')
+                    if (pkg.status.isDelivered)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 16),
                         child: OutlinedButton.icon(
@@ -628,7 +603,7 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
               // fixa embaixo, na zona do polegar — antes só existia
               // no card, e a folha mandava voltar para lá. Ao
               // confirmar, a folha fecha e o Rastreio atualiza.
-              if (pkg.status == 'recebido') ...[
+              if (pkg.status.isPending) ...[
                 const Divider(height: 1),
                 SafeArea(
                   top: false,
@@ -758,7 +733,7 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
       // estado local acende a caixa vermelha na hora e o Rastreio
       // recarrega por trás com o flag do banco.
       setState(() {
-        _contestadaEmLocal = DateTime.now();
+        _contestadaEmLocal = AppDateTime.nowUtc();
         _contestacaoMotivoLocal = motivo;
       });
       widget.onChanged?.call();
@@ -986,198 +961,6 @@ class _LgpdBox extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// Gradiente de meta (item 9): o progresso da encomenda em 3 passos
-/// — recebida → avisada → entregue — em vez de só um selo de status.
-/// O passo atual em destaque, os próximos apagados; entregue = 3/3.
-/// O mesmo widget existe em package_card.dart (sem arquivo
-/// compartilhado novo: os dois arquivos são do mesmo worker).
-class _ProgressSteps extends StatelessWidget {
-  final bool notified;
-  final bool delivered;
-
-  const _ProgressSteps({required this.notified, required this.delivered});
-
-  /// Passo atual (0 recebida, 1 avisada, 2 entregue); -1 = tudo feito.
-  int get _current => delivered ? -1 : (notified ? 2 : 1);
-
-  bool _done(int i) => _current == -1 || i < _current;
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-    const labels = ['Recebida', 'Avisada', 'Entregue'];
-    final current = _current;
-
-    Widget dot(int i) {
-      final done = _done(i);
-      final isCurrent = i == current;
-      return Container(
-        width: 28,
-        height: 28,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color:
-              done ? AppColors.azul : colorScheme.surfaceContainerHighest,
-          border:
-              isCurrent ? Border.all(color: AppColors.azul, width: 2) : null,
-        ),
-        child: Center(
-          child: done
-              ? const Icon(Icons.check_rounded, size: 16, color: Colors.white)
-              : Text(
-                  '${i + 1}',
-                  style: textTheme.labelMedium?.copyWith(
-                    color: isCurrent
-                        ? AppColors.azul
-                        : colorScheme.onSurfaceVariant,
-                    fontWeight:
-                        isCurrent ? FontWeight.bold : FontWeight.normal,
-                  ),
-                ),
-        ),
-      );
-    }
-
-    Widget line(int i) {
-      // O trecho antes do passo i: azul quando o passo anterior já
-      // foi feito (ou tudo feito).
-      final filled = current == -1 || i <= current;
-      return Expanded(
-        child: Container(
-          height: 2,
-          color: filled ? AppColors.azul : colorScheme.outlineVariant,
-        ),
-      );
-    }
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(
-          children: [dot(0), line(1), dot(1), line(2), dot(2)],
-        ),
-        const SizedBox(height: 4),
-        Row(
-          children: [
-            for (var i = 0; i < 3; i++)
-              Expanded(
-                child: Text(
-                  labels[i],
-                  textAlign: TextAlign.center,
-                  style: textTheme.labelSmall?.copyWith(
-                    color: _done(i) || i == current
-                        ? colorScheme.onSurface
-                        : colorScheme.onSurfaceVariant,
-                    fontWeight:
-                        i == current ? FontWeight.bold : FontWeight.normal,
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class _TimelineEvent {
-  final String title;
-  final String date;
-  final bool done;
-
-  const _TimelineEvent({
-    required this.title,
-    required this.date,
-    required this.done,
-  });
-}
-
-/// Conectividade uniforme (item 13): eventos da entrega ligados
-/// visualmente por uma linha vertical, não itens soltos. O evento
-/// futuro fica apagado (ponto vazado + texto secundário).
-class _Timeline extends StatelessWidget {
-  final List<_TimelineEvent> events;
-
-  const _Timeline({required this.events});
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-    return Column(
-      children: [
-        for (var i = 0; i < events.length; i++)
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                width: 20,
-                child: Column(
-                  children: [
-                    Container(
-                      width: 12,
-                      height: 12,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: events[i].done
-                            ? AppColors.azul
-                            : colorScheme.surface,
-                        border: Border.all(
-                          color: events[i].done
-                              ? AppColors.azul
-                              : colorScheme.outline,
-                          width: 2,
-                        ),
-                      ),
-                    ),
-                    if (i < events.length - 1)
-                      Container(
-                        width: 2,
-                        height: 32,
-                        color: colorScheme.outlineVariant,
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        events[i].title,
-                        style: textTheme.bodyMedium?.copyWith(
-                          color: events[i].done
-                              ? colorScheme.onSurface
-                              : colorScheme.onSurfaceVariant,
-                          fontWeight: events[i].done
-                              ? FontWeight.w600
-                              : FontWeight.normal,
-                        ),
-                      ),
-                      Text(
-                        events[i].date,
-                        style: textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                          fontFeatures: const [
-                            FontFeature.tabularFigures(),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-      ],
     );
   }
 }
