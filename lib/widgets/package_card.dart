@@ -1,9 +1,11 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import '../config/app_theme.dart';
 import '../models/package.dart';
+import '../utils/app_datetime.dart';
+import 'package_progress_steps.dart';
+import 'status_badge.dart';
 
 class PackageCard extends StatelessWidget {
   final Package package;
@@ -43,55 +45,6 @@ class PackageCard extends StatelessWidget {
     this.heroTag,
   });
 
-  /// Cores do selo de status (fundo, texto) conforme o manual:
-  /// pendente = âmbar; entregue = marrom neutro; cancelado = erro.
-  /// No escuro usam as variantes dark (fundo escuro + texto claro)
-  /// para manter o contraste — as cores claras fixas sumiam sobre
-  /// o card escuro.
-  (Color, Color) _statusColors(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    switch (package.status) {
-      case 'recebido':
-        return (
-          isDark
-              ? AppColors.darkPendingContainer
-              : AppColors.pendingContainer,
-          isDark ? AppColors.darkPending : AppColors.pending,
-        );
-      case 'entregue':
-        return (
-          colorScheme.surfaceContainerHighest,
-          colorScheme.onSurfaceVariant,
-        );
-      case 'cancelado':
-        return (
-          isDark
-              ? AppColors.darkErrorContainer
-              : AppColors.errorContainer,
-          isDark ? AppColors.darkError : AppColors.error,
-        );
-      default:
-        return (
-          colorScheme.surfaceContainerHighest,
-          colorScheme.onSurfaceVariant,
-        );
-    }
-  }
-
-  String _getStatusLabel(BuildContext context) {
-    switch (package.status) {
-      case 'recebido':
-        return 'Recebido';
-      case 'entregue':
-        return 'Entregue';
-      case 'cancelado':
-        return 'Cancelado';
-      default:
-        return package.status;
-    }
-  }
-
   /// Código da encomenda: origem do Hero para os detalhes (item 4)
   /// e números tabulares (item 2) — o código muda de tamanho sem
   /// "dançar". Sem heroTag, é só o texto de antes.
@@ -112,20 +65,13 @@ class PackageCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dateFormat = DateFormat('dd/MM/yyyy');
-    final timeFormat = DateFormat('HH:mm');
-    final (statusBg, statusFg) = _statusColors(context);
+    final (statusBg, statusFg) = package.status.colors(context);
     final textTheme = Theme.of(context).textTheme;
     final colorScheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     // Azul #2879E4 como texto sobre fundo escuro tem contraste
     // insuficiente; no escuro usa o azul claro #6FA8F0.
     final azulText = isDark ? AppColors.azulOnDark : AppColors.azul;
-    final pendingBg = isDark
-        ? AppColors.darkPendingContainer
-        : AppColors.pendingContainer;
-    final pendingFg =
-        isDark ? AppColors.darkPending : AppColors.pending;
 
     return Card(
       color: Theme.of(context).cardTheme.color ?? Theme.of(context).colorScheme.surface,
@@ -163,9 +109,9 @@ class PackageCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Icon(
-                      package.status == 'entregue'
+                      package.status.isDelivered
                           ? Icons.check_circle
-                          : package.status == 'cancelado'
+                          : package.status.isCancelled
                               ? Icons.cancel
                               : Icons.inventory_2,
                       color: statusFg,
@@ -187,21 +133,10 @@ class PackageCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: statusBg,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      _getStatusLabel(context),
-                      style: textTheme.labelMedium?.copyWith(
-                        color: statusFg,
-                      ),
-                    ),
+                  StatusBadge(
+                    backgroundColor: statusBg,
+                    foregroundColor: statusFg,
+                    label: package.status.label,
                   ),
                   // Affordance (item 8): o card abre os detalhes — o
                   // chevron diz isso. Só quando o toque abre detalhes
@@ -251,7 +186,7 @@ class PackageCard extends StatelessWidget {
                     // data_recebimento é TIMESTAMPTZ: o parse vem em
                     // UTC e precisa de .toLocal() para exibir a hora
                     // certa (sem ele, 3h a menos no Brasil).
-                    'Recebido em ${dateFormat.format(package.receivedAt.toLocal())} às ${timeFormat.format(package.receivedAt.toLocal())}',
+                    'Recebido em ${AppDateTime.formatDate(package.receivedAt)} às ${AppDateTime.formatTime(package.receivedAt)}',
                     style: textTheme.bodySmall?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                       fontFeatures: const [FontFeature.tabularFigures()],
@@ -267,7 +202,7 @@ class PackageCard extends StatelessWidget {
                         size: 14, color: azulText),
                     const SizedBox(width: 4),
                     Text(
-                      'Notificado em ${dateFormat.format(package.lastNotifiedAt!.toLocal())} às ${timeFormat.format(package.lastNotifiedAt!.toLocal())}',
+                      'Notificado em ${AppDateTime.formatDate(package.lastNotifiedAt!)} às ${AppDateTime.formatTime(package.lastNotifiedAt!)}',
                       style: textTheme.bodySmall?.copyWith(
                             color: azulText,
                             fontFeatures: const [FontFeature.tabularFigures()],
@@ -280,32 +215,11 @@ class PackageCard extends StatelessWidget {
                 // para todos os status, uma entregue que nunca foi
                 // avisada continua aqui.
                 const SizedBox(height: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: pendingBg,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.notification_important_rounded,
-                          size: 14, color: pendingFg),
-                      const SizedBox(width: 4),
-                      Text(
-                        // Semelhança (item 12): mesmo texto do selo
-                        // "não avisada" do grupo no Rastreio.
-                        'Não avisada',
-                        style: textTheme.labelMedium?.copyWith(
-                          color: pendingFg,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                // Semelhança (item 12): mesmo texto do selo
+                // "não avisada" do grupo no Rastreio.
+                const NotNotifiedBadge(),
               ],
-              if (package.status == 'entregue' &&
+              if (package.status.isDelivered &&
                   package.deliveredAt != null) ...[
                 const SizedBox(height: 4),
                 Row(
@@ -314,7 +228,7 @@ class PackageCard extends StatelessWidget {
                         size: 14, color: colorScheme.onSurfaceVariant),
                     const SizedBox(width: 4),
                     Text(
-                      'Entregue em ${dateFormat.format(package.deliveredAt!.toLocal())} às ${timeFormat.format(package.deliveredAt!.toLocal())}',
+                      'Entregue em ${AppDateTime.formatDate(package.deliveredAt!)} às ${AppDateTime.formatTime(package.deliveredAt!)}',
                       style: textTheme.bodySmall?.copyWith(
                             color: colorScheme.onSurfaceVariant,
                             fontFeatures: const [FontFeature.tabularFigures()],
@@ -343,15 +257,15 @@ class PackageCard extends StatelessWidget {
               // Gradiente de meta (item 9): o progresso em 3 passos
               // (recebida → avisada → entregue) em vez de só o selo.
               // Cancelada não tem progresso a mostrar.
-              if (package.status != 'cancelado') ...[
+              if (!package.status.isCancelled) ...[
                 const SizedBox(height: 12),
-                _ProgressSteps(
+                PackageProgressSteps(
                   notified: package.lastNotifiedAt != null,
-                  delivered: package.status == 'entregue',
+                  delivered: package.status.isDelivered,
                 ),
               ],
               if (showActions &&
-                  package.status == 'recebido' &&
+                  package.status.isPending &&
                   (onMarkDelivered != null || onNotify != null)) ...[
                 const SizedBox(height: 12),
                 Row(
@@ -417,103 +331,6 @@ class PackageCard extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// Gradiente de meta (item 9): o progresso da encomenda em 3 passos
-/// — recebida → avisada → entregue — em vez de só um selo de status.
-/// O passo atual em destaque, os próximos apagados; entregue = 3/3.
-/// O mesmo widget existe em package_details_sheet.dart (sem arquivo
-/// compartilhado novo: os dois arquivos são do mesmo worker).
-class _ProgressSteps extends StatelessWidget {
-  final bool notified;
-  final bool delivered;
-
-  const _ProgressSteps({required this.notified, required this.delivered});
-
-  /// Passo atual (0 recebida, 1 avisada, 2 entregue); -1 = tudo feito.
-  int get _current => delivered ? -1 : (notified ? 2 : 1);
-
-  bool _done(int i) => _current == -1 || i < _current;
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-    const labels = ['Recebida', 'Avisada', 'Entregue'];
-    final current = _current;
-
-    Widget dot(int i) {
-      final done = _done(i);
-      final isCurrent = i == current;
-      return Container(
-        width: 28,
-        height: 28,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: done
-              ? AppColors.azul
-              : colorScheme.surfaceContainerHighest,
-          border: isCurrent
-              ? Border.all(color: AppColors.azul, width: 2)
-              : null,
-        ),
-        child: Center(
-          child: done
-              ? const Icon(Icons.check_rounded, size: 16, color: Colors.white)
-              : Text(
-                  '${i + 1}',
-                  style: textTheme.labelMedium?.copyWith(
-                    color: isCurrent
-                        ? AppColors.azul
-                        : colorScheme.onSurfaceVariant,
-                    fontWeight:
-                        isCurrent ? FontWeight.bold : FontWeight.normal,
-                  ),
-                ),
-        ),
-      );
-    }
-
-    Widget line(int i) {
-      // O trecho antes do passo i: azul quando o passo anterior já
-      // foi feito (ou tudo feito).
-      final filled = current == -1 || i <= current;
-      return Expanded(
-        child: Container(
-          height: 2,
-          color: filled ? AppColors.azul : colorScheme.outlineVariant,
-        ),
-      );
-    }
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(
-          children: [dot(0), line(1), dot(1), line(2), dot(2)],
-        ),
-        const SizedBox(height: 4),
-        Row(
-          children: [
-            for (var i = 0; i < 3; i++)
-              Expanded(
-                child: Text(
-                  labels[i],
-                  textAlign: TextAlign.center,
-                  style: textTheme.labelSmall?.copyWith(
-                    color: _done(i) || i == current
-                        ? colorScheme.onSurface
-                        : colorScheme.onSurfaceVariant,
-                    fontWeight:
-                        i == current ? FontWeight.bold : FontWeight.normal,
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ],
     );
   }
 }
