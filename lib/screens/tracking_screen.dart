@@ -4,12 +4,19 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../config/app_theme.dart';
+import '../services/package_summary.dart';
 import '../services/supabase_service.dart';
 import '../services/resident_notifier.dart';
 import '../services/role_service.dart';
 import '../models/package.dart';
+import '../models/package_filters.dart';
+import '../models/package_status.dart';
+import '../utils/app_datetime.dart';
 import '../models/resident.dart';
 import '../widgets/package_card.dart';
+import '../widgets/skeleton_box.dart';
+import '../widgets/stagger_in.dart';
+import '../widgets/status_badge.dart';
 import '../widgets/filter_bottom_sheet.dart';
 import '../widgets/load_error_state.dart';
 import '../widgets/package_details_sheet.dart';
@@ -40,7 +47,7 @@ class TrackingScreen extends StatefulWidget {
 class _TrackingScreenState extends State<TrackingScreen> {
   List<Package> _packages = [];
   bool _isLoading = true;
-  Map<String, dynamic> _filters = {};
+  PackageFilters _filters = const PackageFilters();
   bool _hasActiveFilters = false;
   String _statusFilter = 'todos';
 
@@ -62,7 +69,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
   /// P1: matriz status x aviso da RPC contagem_resumo_condominio
   /// (009). Null = sem o SQL 009 (ou com filtros avançados): os
   /// chips voltam a contar sobre a lista carregada, como antes.
-  Map<String, int>? _summary;
+  PackageSummary _summary = PackageSummary.unavailable;
 
   /// Modo de seleção para excluir protocolos: entra pela ação da
   /// AppBar ou por long-press num card. A seleção é por protocolo
@@ -75,7 +82,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
   /// seleção. Mesmo padrão de residents_screen.dart (_isAdmin).
   /// RoleService sem load() cai em porteiro: sem papel carregado, a
   /// exclusão fica escondida (falha fechada).
-  bool get _canDelete => RoleService().isAdmin;
+  bool get _canDelete => RoleService().canDelete;
 
   @override
   void initState() {
@@ -125,7 +132,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
 
       // Resolver nome do tipo de entrega para UUID se necessario
       String? deliveryTypeId;
-      final deliveryTypeName = _filters['deliveryType']?.toString().trim();
+      final deliveryTypeName = _filters.deliveryType?.trim();
       if (deliveryTypeName != null && deliveryTypeName.isNotEmpty) {
         final resolvedId = supabase.getDeliveryTypeId(deliveryTypeName);
         deliveryTypeId = resolvedId;
@@ -137,47 +144,26 @@ class _TrackingScreenState extends State<TrackingScreen> {
       // caminho antigo (carrega e filtra no cliente, chips
       // calculados na lista) — o resumo não conhece os filtros
       // avançados, então não dá para usá-lo com eles.
-      final hasAdvancedFilters =
-          (_filters['residentName']?.toString().trim().isNotEmpty ??
-                  false) ||
-              (_filters['block']?.toString().trim().isNotEmpty ?? false) ||
-              (_filters['apartment']?.toString().trim().isNotEmpty ??
-                  false) ||
-              deliveryTypeId != null ||
-              _filters['dateFrom'] != null ||
-              _filters['dateTo'] != null ||
-              _filters['deliveredDateFrom'] != null ||
-              _filters['deliveredDateTo'] != null ||
-              _filters['notifiedDateFrom'] != null ||
-              _filters['notifiedDateTo'] != null;
-      Map<String, int>? summary;
+      //
+      // O cálculo de "tem filtro avançado" é um só
+      // (PackageFilters.hasAdvanced) e vale para a decisão do
+      // resumo aqui e para o selo "filtros ativos" (_hasActiveFilters,
+      // atualizado no setState abaixo a partir deste mesmo valor).
+      final effectiveFilters =
+          _filters.copyWith(deliveryTypeId: deliveryTypeId);
+      final hasAdvancedFilters = effectiveFilters.hasAdvanced;
+      PackageSummary summary = PackageSummary.unavailable;
       if (!hasAdvancedFilters) {
-        try {
-          summary = await supabase.getPackageSummary();
-        } catch (_) {
-          summary = null;
-        }
+        summary = await PackageSummary.load();
       }
-      final useServerFilters = summary != null;
+      final useServerFilters = summary.hasMatrix;
 
+      // Item 17: cada data filtra a sua coluna.
       final packages = await supabase.getPackages(
-        searchQuery: _filters['residentName']?.toString(),
-        block: _filters['block']?.toString(),
-        apartment: _filters['apartment']?.toString(),
-        deliveryTypeId: deliveryTypeId,
-        dateFrom: _filters['dateFrom'],
-        dateTo: _filters['dateTo'],
-        // Item 17: cada data filtra a sua coluna.
-        deliveredDateFrom: _filters['deliveredDateFrom'],
-        deliveredDateTo: _filters['deliveredDateTo'],
-        notifiedDateFrom: _filters['notifiedDateFrom'],
-        notifiedDateTo: _filters['notifiedDateTo'],
-        status: useServerFilters && _statusFilter != 'todos'
-            ? _statusFilter
-            : null,
-        notifyFilter: useServerFilters && _notifyFilter != 'todos'
-            ? _notifyFilter
-            : null,
+        effectiveFilters,
+        status: useServerFilters ? _statusFilterValue : null,
+        notifyFilter:
+            useServerFilters && _notifyFilter != 'todos' ? _notifyFilter : null,
         limit: 500,
       );
 
@@ -195,23 +181,9 @@ class _TrackingScreenState extends State<TrackingScreen> {
           (id) => !packages.any((p) => p.id == id),
         );
         _isLoading = false;
-        final hasResidentName =
-            (_filters['residentName']?.toString().isNotEmpty ?? false);
-        final hasBlock = (_filters['block']?.toString().isNotEmpty ?? false);
-        final hasApartment =
-            (_filters['apartment']?.toString().isNotEmpty ?? false);
-        final hasDeliveryType = deliveryTypeId != null;
-        _hasActiveFilters = _filters.isNotEmpty &&
-            (hasResidentName ||
-                hasBlock ||
-                hasApartment ||
-                hasDeliveryType ||
-                _filters['dateFrom'] != null ||
-                _filters['dateTo'] != null ||
-                _filters['deliveredDateFrom'] != null ||
-                _filters['deliveredDateTo'] != null ||
-                _filters['notifiedDateFrom'] != null ||
-                _filters['notifiedDateTo'] != null);
+        // O selo "filtros ativos" usa o mesmo cálculo da decisão
+        // do resumo acima (PackageFilters.hasAdvanced).
+        _hasActiveFilters = hasAdvancedFilters;
       });
     } catch (e) {
       if (!mounted) return;
@@ -236,7 +208,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
   }
 
   Future<void> _showFilters() async {
-    await showModalBottomSheet<Map<String, dynamic>>(
+    await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -278,12 +250,12 @@ class _TrackingScreenState extends State<TrackingScreen> {
   /// campos de entrega (retirante, comprovantes) chegam no reload
   /// silencioso que vem em seguida.
   void _applyDeliveredOptimistic(List<String> ids) {
-    final now = DateTime.now();
+    final now = AppDateTime.nowUtc();
     setState(() {
       _packages = _packages
           .map((p) => ids.contains(p.id)
               ? p.copyWith(
-                    status: 'entregue',
+                    status: PackageStatus.entregue,
                     deliveredAt: now,
                     confirmacaoPendente: true,
                   )
@@ -358,7 +330,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
       // monta as duas telas juntas) e duas tags iguais na mesma
       // rota quebram a transição — a Home não abre detalhes.
       heroTag: 'package-code-${pkg.id}',
-      showActions: !_selectionMode && pkg.status == 'recebido',
+      showActions: !_selectionMode && pkg.status.isPending,
       showSelection: _selectionMode,
       selected: _selectedIds.contains(pkg.id),
       onSelectionChanged: (_) => _toggleSelection(pkg),
@@ -594,82 +566,24 @@ class _TrackingScreenState extends State<TrackingScreen> {
     }
   }
 
+  /// Filtro de status ativo como enum (`null` = 'todos'). O filtro
+  /// continua String no estado (vem da Home via MainScreen e vai ao
+  /// `getPackages` como string); aqui só a leitura é tipada.
+  PackageStatus? get _statusFilterValue =>
+      PackageStatus.tryFromDbValue(_statusFilter);
+
   /// Contagem de um chip de status, cruzada com o filtro de aviso
   /// ativo. Com o resumo (009), lê a matriz; sem ele, conta sobre a
   /// lista carregada, como antes.
-  int _statusCount(String status) {
-    final s = _summary;
-    if (s == null) {
-      final byNotify = _packages.where(_matchesNotify).toList();
-      if (status == 'todos') return byNotify.length;
-      return byNotify.where((p) => p.status == status).length;
-    }
-    switch (_notifyFilter) {
-      case 'nao_avisadas':
-        return switch (status) {
-          'todos' => s['nao_avisadas'] ?? 0,
-          'recebido' => s['pendentes_nao_avisadas'] ?? 0,
-          'entregue' => s['entregues_nao_avisadas'] ?? 0,
-          _ => 0,
-        };
-      case 'avisadas':
-        return switch (status) {
-          'todos' => s['avisadas'] ?? 0,
-          'recebido' => s['pendentes_avisadas'] ?? 0,
-          'entregue' => s['entregues_avisadas'] ?? 0,
-          _ => 0,
-        };
-      default:
-        return switch (status) {
-          'todos' => s['total'] ?? 0,
-          'recebido' => s['pendentes'] ?? 0,
-          'entregue' => s['entregues'] ?? 0,
-          _ => 0,
-        };
-    }
+  int _statusCount(PackageStatus? status) {
+    return _summary.statusCount(status, _notifyFilter, _packages);
   }
 
   /// Contagem de um chip de aviso, cruzada com o filtro de status
   /// ativo. Com o resumo (009), lê a matriz; sem ele, conta sobre a
   /// lista carregada, como antes.
   int _notifyCount(String notify) {
-    final s = _summary;
-    if (s == null) {
-      final byStatus = _statusFilter == 'todos'
-          ? _packages
-          : _packages.where((p) => p.status == _statusFilter).toList();
-      switch (notify) {
-        case 'nao_avisadas':
-          return byStatus.where((p) => p.lastNotifiedAt == null).length;
-        case 'avisadas':
-          return byStatus.where((p) => p.lastNotifiedAt != null).length;
-        default:
-          return byStatus.length;
-      }
-    }
-    switch (_statusFilter) {
-      case 'recebido':
-        return switch (notify) {
-          'todos' => s['pendentes'] ?? 0,
-          'nao_avisadas' => s['pendentes_nao_avisadas'] ?? 0,
-          'avisadas' => s['pendentes_avisadas'] ?? 0,
-          _ => 0,
-        };
-      case 'entregue':
-        return switch (notify) {
-          'todos' => s['entregues'] ?? 0,
-          'nao_avisadas' => s['entregues_nao_avisadas'] ?? 0,
-          'avisadas' => s['entregues_avisadas'] ?? 0,
-          _ => 0,
-        };
-      default:
-        return switch (notify) {
-          'todos' => s['total'] ?? 0,
-          'nao_avisadas' => s['nao_avisadas'] ?? 0,
-          'avisadas' => s['avisadas'] ?? 0,
-          _ => 0,
-        };
-    }
+    return _summary.notifyCount(notify, _statusFilter, _packages);
   }
 
   /// Muda um filtro de chip. Com o resumo (009), o filtro é
@@ -677,7 +591,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
   /// client-side e o setState basta.
   void _applyChipFilter(void Function() change) {
     setState(change);
-    if (_summary != null) _loadPackages();
+    if (_summary.hasMatrix) _loadPackages();
   }
 
   @override
@@ -686,23 +600,19 @@ class _TrackingScreenState extends State<TrackingScreen> {
     // aviso já vieram filtrados do servidor e os chips contam pela
     // matriz; sem ele, a lista é filtrada no cliente e os chips
     // contam sobre ela, como antes.
-    final List<Package> filteredPackages;
-    if (_summary != null) {
-      filteredPackages = _packages;
-    } else {
-      final byStatus = _statusFilter == 'todos'
-          ? _packages
-          : _packages.where((p) => p.status == _statusFilter).toList();
-      filteredPackages = byStatus.where(_matchesNotify).toList();
-    }
+    final List<Package> filteredPackages = _summary.filterPackages(
+      _packages,
+      statusFilter: _statusFilter,
+      notifyFilter: _notifyFilter,
+    );
 
     // Pendentes agrupadas por morador: um card por morador, com a
     // lista de encomendas e seleção na hora da retirada. Encomendas
     // entregues (e sem morador) continuam como cards individuais.
     final pending =
-        filteredPackages.where((p) => p.status == 'recebido').toList();
+        filteredPackages.where((p) => p.status.isPending).toList();
     final others =
-        filteredPackages.where((p) => p.status != 'recebido').toList();
+        filteredPackages.where((p) => !p.status.isPending).toList();
     // Item 6 (1.0.31+32, revisto 1.0.32+33): entregues em ordem
     // cronológica de baixa — quem recebeu baixa por último aparece
     // por último. Este sort é a autoridade da ordem em TODOS os
@@ -776,7 +686,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
     // para não travar a rolagem nem criar centenas de animações).
     final staggeredItems = <Widget>[
       for (var i = 0; i < items.length; i++)
-        if (i < 10) _StaggerIn(index: i, child: items[i]) else items[i],
+        if (i < 10) StaggerIn(index: i, child: items[i]) else items[i],
     ];
 
     // Fundo e AppBar vêm do tema (scaffoldBackgroundColor /
@@ -870,7 +780,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
             child: Row(
               children: [
                 _StatusFilterChip(
-                  label: 'Todas (${_statusCount('todos')})',
+                  label: 'Todas (${_statusCount(null)})',
                   icon: Icons.all_inbox_rounded,
                   selected: _statusFilter == 'todos',
                   onSelected: () =>
@@ -878,7 +788,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
                 ),
                 const SizedBox(width: 8),
                 _StatusFilterChip(
-                  label: 'Pendentes (${_statusCount('recebido')})',
+                  label: 'Pendentes (${_statusCount(PackageStatus.recebido)})',
                   icon: Icons.schedule_rounded,
                   selected: _statusFilter == 'recebido',
                   onSelected: () =>
@@ -886,7 +796,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
                 ),
                 const SizedBox(width: 8),
                 _StatusFilterChip(
-                  label: 'Entregues (${_statusCount('entregue')})',
+                  label: 'Entregues (${_statusCount(PackageStatus.entregue)})',
                   icon: Icons.check_circle_rounded,
                   selected: _statusFilter == 'entregue',
                   onSelected: () =>
@@ -1121,22 +1031,11 @@ class _ResidentGroupCard extends StatelessWidget {
                       // normal — o selo fora do Expanded media a
                       // largura intrínseca total e espremia o nome.
                       const SizedBox(height: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: pendingBg,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          _pendingCountLabel(packages),
-                          style: textTheme.labelMedium?.copyWith(
-                            color: pendingFg,
-                            fontFeatures: const [
-                              FontFeature.tabularFigures()
-                            ],
-                          ),
-                        ),
+                      StatusBadge(
+                        backgroundColor: pendingBg,
+                        foregroundColor: pendingFg,
+                        label: _pendingCountLabel(packages),
+                        tabularFigures: true,
                       ),
                     ],
                   ),
@@ -1169,22 +1068,13 @@ class _ResidentGroupCard extends StatelessWidget {
                       ),
                       if (pkg.lastNotifiedAt == null) ...[
                         const SizedBox(width: 6),
-                        Container(
-                          // Semelhança (item 12): o selo "não avisada"
-                          // usa o mesmo padding do selo do card
-                          // (10/4, raio 20) e o mesmo texto.
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: pendingBg,
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            'Não avisada',
-                            style: textTheme.labelMedium?.copyWith(
-                              color: pendingFg,
-                            ),
-                          ),
+                        // Semelhança (item 12): o selo "não avisada"
+                        // usa o mesmo padding do selo do card
+                        // (10/4, raio 20) e o mesmo texto.
+                        StatusBadge(
+                          backgroundColor: pendingBg,
+                          foregroundColor: pendingFg,
+                          label: 'Não avisada',
                         ),
                       ],
                       const SizedBox(width: 6),
@@ -1279,22 +1169,11 @@ class _ResidentGroupCard extends StatelessWidget {
                     // letra por letra. Dentro da coluna ele tem a
                     // largura cheia e o nome não é espremido.
                     const SizedBox(height: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: pendingBg,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        _pendingCountLabel(packages),
-                        style: textTheme.labelMedium?.copyWith(
-                          color: pendingFg,
-                          fontFeatures: const [
-                            FontFeature.tabularFigures()
-                          ],
-                        ),
-                      ),
+                    StatusBadge(
+                      backgroundColor: pendingBg,
+                      foregroundColor: pendingFg,
+                      label: _pendingCountLabel(packages),
+                      tabularFigures: true,
                     ),
                   ],
                 ),
@@ -1351,38 +1230,6 @@ class _StatusFilterChip extends StatelessWidget {
   }
 }
 
-/// Entrada em cascata sutil (item 6): fade + subida de 10dp.
-/// O atraso vem da duração maior por índice (mesmo padrão da
-/// Home), limitado aos 10 primeiros — sem controller próprio,
-/// sem dependência nova, e sem replay quando a lista recarrega
-/// (o tween é constante).
-class _StaggerIn extends StatelessWidget {
-  final int index;
-  final Widget child;
-
-  const _StaggerIn({required this.index, required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
-      // clamp manual: int.clamp devolve num e Duration exige int.
-      duration: Duration(milliseconds: 160 + (index < 9 ? index : 9) * 30),
-      curve: Curves.easeOut,
-      builder: (context, value, child) {
-        return Opacity(
-          opacity: value,
-          child: Transform.translate(
-            offset: Offset(0, 10 * (1 - value)),
-            child: child,
-          ),
-        );
-      },
-      child: child,
-    );
-  }
-}
-
 /// Skeleton inline do Rastreio (item 10): 6 cartões-placeholder no
 /// formato do card real, sem pular o conteúdo enquanto carrega.
 /// Estático (sem shimmer) de propósito: o mínimo que resolve.
@@ -1390,19 +1237,7 @@ class _StaggerIn extends StatelessWidget {
 class _TrackingSkeleton extends StatelessWidget {
   const _TrackingSkeleton();
 
-  Widget _bar(double width, double height, Color color) {
-    return Container(
-      width: width,
-      height: height,
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(4),
-      ),
-    );
-  }
-
   Widget _cardSkeleton(BuildContext context) {
-    final color = Theme.of(context).colorScheme.surfaceContainerHighest;
     return Card(
       color: Theme.of(context).cardTheme.color ??
           Theme.of(context).colorScheme.surface,
@@ -1413,30 +1248,23 @@ class _TrackingSkeleton extends StatelessWidget {
           children: [
             Row(
               children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: color,
-                    borderRadius: BorderRadius.circular(24),
-                  ),
-                ),
+                const SkeletonBox(width: 48, height: 48, radius: 24),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _bar(140, 14, color),
+                      const SkeletonBox(width: 140, height: 14, radius: 4),
                       const SizedBox(height: 8),
-                      _bar(100, 12, color),
+                      const SkeletonBox(width: 100, height: 12, radius: 4),
                     ],
                   ),
                 ),
-                _bar(72, 24, color),
+                const SkeletonBox(width: 72, height: 24, radius: 4),
               ],
             ),
             const SizedBox(height: 12),
-            _bar(double.infinity, 12, color),
+            const SkeletonBox(width: double.infinity, height: 12, radius: 4),
           ],
         ),
       ),
