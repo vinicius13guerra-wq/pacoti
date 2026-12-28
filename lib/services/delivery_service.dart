@@ -4,9 +4,58 @@ import 'dart:typed_data';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
+import '../models/delivery_method.dart';
 import '../models/delivery_proof.dart';
 import '../models/package.dart';
+import '../utils/app_datetime.dart';
+import '../utils/sql_fallback.dart';
 import 'supabase_service.dart';
+
+/// O que fazer com o código de retirada na confirmação. Um só
+/// parâmetro no lugar dos dois booleanos (`codigoJaValidado`,
+/// `marcarCodigoUsado`), que só faziam sentido juntos: na entrega
+/// única o código é validado e o uso é marcado; no lote o código já
+/// foi validado uma vez contra o lote, e só a encomenda dona do
+/// código marca o uso.
+enum CodeUse {
+  /// Entrega única: valida o código e marca o uso.
+  validateAndMark,
+
+  /// Lote, encomenda que NÃO é dona do código: já validado, não marca.
+  validated,
+
+  /// Lote, encomenda dona do código: já validado, marca o uso.
+  validatedAndMark;
+
+  bool get skipValidation => this != validateAndMark;
+  bool get markUsed => this != validated;
+}
+
+/// Uma encomenda do lote que não pôde ser entregue, com o erro que
+/// parou aquela encomenda. As demais continuam no `delivered` do
+/// mesmo resultado.
+class BatchDeliveryFailure {
+  final Package package;
+  final Object error;
+
+  const BatchDeliveryFailure({required this.package, required this.error});
+}
+
+/// Resultado da retirada em lote: as encomendas entregues e as que
+/// falharam, por encomenda. `failed` vazio = lote inteiro entregue.
+/// Sem transação: uma queda de rede no meio do lote entrega parte
+/// dele — o parcial fica explícito aqui, em vez de se perder numa
+/// exceção (antes, o `confirmDelivery` que estourava descartava a
+/// lista das já entregues).
+class BatchDeliveryResult {
+  final List<Package> delivered;
+  final List<BatchDeliveryFailure> failed;
+
+  const BatchDeliveryResult({required this.delivered, required this.failed});
+
+  bool get allDelivered => failed.isEmpty;
+  bool get anyDelivered => delivered.isNotEmpty;
+}
 
 /// Regras de segurança da entrega: código de retirada de uso único, PIN do
 /// morador, autorizados, comprovantes (assinatura/foto) e contestação.
@@ -30,14 +79,7 @@ class DeliveryService {
   /// Chama uma RPC e traduz "função não existe" para o erro claro
   /// de SQL pendente (mesmo padrão do resto do app).
   Future<dynamic> _rpc(String fn, Map<String, dynamic> params) async {
-    try {
-      return await _client.rpc(fn, params: params);
-    } on PostgrestException catch (e) {
-      if (e.message.contains(fn)) {
-        throw Exception('Falta rodar o SQL novo no Supabase (função $fn).');
-      }
-      rethrow;
-    }
+    return SqlFallback.rpc(_client, fn, params);
   }
 
   /// Garante que o pacote tem um código de retirada; devolve o código.
@@ -177,7 +219,7 @@ class DeliveryService {
   /// 'codigo_foto_assinatura', 'excepcional'.
   Future<Package> confirmDelivery({
     required Package pkg,
-    required String metodo,
+    required DeliveryMethod metodo,
     String? pin,
     String? codigoRetirada,
     String? retiranteNome,
@@ -190,14 +232,17 @@ class DeliveryService {
     Uint8List? fotoBytes,
     // Item 5 (lote): o código já foi validado contra o lote — não
     // revalida por encomenda (cada código só vale uma vez).
-    bool codigoJaValidado = false,
     // Item 5: no lote, só a encomenda dona do código marca o uso.
-    bool marcarCodigoUsado = true,
+    CodeUse codeUse = CodeUse.validateAndMark,
+    // Instante UTC da baixa, em ISO. Quando null, calcula-se um
+    // agora; o lote passa UM instante compartilhado por todas as
+    // encomendas (confirmBatchDelivery).
+    String? deliveredAtIso,
   }) async {
     final residentId = pkg.residentId;
 
     // 1. Validações de segurança
-    if (metodo.contains('pin')) {
+    if (metodo.requiresPin) {
       if (residentId == null) {
         throw ArgumentError(
             'Encomenda sem morador vinculado: não é possível usar PIN.');
@@ -206,23 +251,23 @@ class DeliveryService {
         throw ArgumentError('PIN incorreto.');
       }
     }
-    if (metodo == 'codigo_retirada' || metodo.startsWith('codigo_')) {
-      if (!codigoJaValidado &&
+    if (metodo.requiresCode) {
+      if (!codeUse.skipValidation &&
           (codigoRetirada == null ||
               !await validatePickupCode(pkg.id, codigoRetirada))) {
         throw ArgumentError('Código de retirada inválido ou já utilizado.');
       }
     }
-    if (metodo == 'excepcional' &&
+    if (metodo == DeliveryMethod.excepcional &&
         (observacao == null || observacao.trim().isEmpty)) {
       throw ArgumentError('Descreva a justificativa da retirada excepcional.');
     }
     // R4 (defesa em profundidade): o método promete a prova — se
     // ela não veio, não registra a entrega como validada.
-    if (metodo.contains('assinatura') && assinaturaBytes == null) {
+    if (metodo.requiresSignature && assinaturaBytes == null) {
       throw ArgumentError('Peça a assinatura de quem está retirando.');
     }
-    if (metodo == 'foto' && fotoBytes == null) {
+    if (metodo == DeliveryMethod.foto && fotoBytes == null) {
       throw ArgumentError('Tire a foto da entrega.');
     }
     if ((retiranteTipo == 'autorizado' || retiranteTipo == 'outro') &&
@@ -249,12 +294,12 @@ class DeliveryService {
     // converte com toLocal(). Cada confirmDelivery calcula o seu
     // próprio now na hora da baixa — no lote, cada pacote tem o
     // instante dele (não há um now único compartilhado).
-    final now = DateTime.now().toUtc().toIso8601String();
+    final now = deliveredAtIso ?? AppDateTime.nowUtcIso();
     final data = <String, dynamic>{
       'status': 'entregue',
       'data_entrega': now,
       'entregue_em': now,
-      'retirada_metodo': metodo,
+      'retirada_metodo': metodo.dbValue,
       'retirante_nome': retiranteNome?.trim().isNotEmpty == true
           ? retiranteNome!.trim()
           : (pkg.resident?.fullName ?? ''),
@@ -274,7 +319,7 @@ class DeliveryService {
       'confirmacao_pendente': true,
       'updated_at': now,
     };
-    if (metodo.contains('codigo') && marcarCodigoUsado) {
+    if (metodo.requiresCode && codeUse.markUsed) {
       data['codigo_retirada_usado_em'] = now;
     }
 
@@ -290,7 +335,7 @@ class DeliveryService {
       await _client.from('confirmacoes_entrega').insert({
         'protocolo_id': pkg.id,
         'morador_id': residentId,
-        'metodo': metodo,
+        'metodo': metodo.dbValue,
         'confirmado': true,
         'confirmado_em': now,
         'foto_url': fotoUrl ?? assinaturaUrl,
@@ -331,7 +376,11 @@ class DeliveryService {
   ///
   /// Código errado: ArgumentError com a mensagem amigável — a folha
   /// fica na tela, balança o campo e mostra o que fazer.
-  Future<List<Package>> confirmBatchDelivery({
+  ///
+  /// Uma falha no meio do lote (rede, banco) NÃO estoura: a
+  /// encomenda vai para `BatchDeliveryResult.failed` e o lote
+  /// continua — o resultado devolve as entregues e as que falharam.
+  Future<BatchDeliveryResult> confirmBatchDelivery({
     required List<Package> packages,
     required String codigoRetirada,
     String? retiranteNome,
@@ -354,19 +403,29 @@ class DeliveryService {
           'Código incorreto. Confira os 6 dígitos com o morador e tente de novo.');
     }
     final delivered = <Package>[];
+    final failed = <BatchDeliveryFailure>[];
+    // Um único instante para o lote inteiro: todas as encomendas
+    // recebem a mesma data_entrega / entregue_em / confirmado_em.
+    final batchNowIso = AppDateTime.nowUtcIso();
     for (final pkg in packages) {
-      delivered.add(await confirmDelivery(
-        pkg: pkg,
-        metodo: 'codigo_retirada',
-        codigoRetirada: codigoRetirada,
-        retiranteNome: retiranteNome,
-        retiranteTipo: retiranteTipo,
-        entreguePor: entreguePor,
-        codigoJaValidado: true,
-        marcarCodigoUsado: pkg.id == matchedId,
-      ));
+      try {
+        delivered.add(await confirmDelivery(
+          pkg: pkg,
+          metodo: DeliveryMethod.codigoRetirada,
+          codigoRetirada: codigoRetirada,
+          retiranteNome: retiranteNome,
+          retiranteTipo: retiranteTipo,
+          entreguePor: entreguePor,
+          codeUse: pkg.id == matchedId
+              ? CodeUse.validatedAndMark
+              : CodeUse.validated,
+          deliveredAtIso: batchNowIso,
+        ));
+      } catch (e) {
+        failed.add(BatchDeliveryFailure(package: pkg, error: e));
+      }
     }
-    return delivered;
+    return BatchDeliveryResult(delivered: delivered, failed: failed);
   }
 
   /// Morador confirma que recebeu (encerra a janela de 24h).
@@ -383,7 +442,7 @@ class DeliveryService {
       'confirmacao_pendente': false,
       // UTC com 'Z' (item 6): hora local sem offset virava UTC no
       // timestamptz e a contestação aparecia ~3h adiantada.
-      'contestada_em': DateTime.now().toUtc().toIso8601String(),
+      'contestada_em': AppDateTime.nowUtcIso(),
       'contestacao_motivo': motivo.trim(),
     }).eq('id', packageId);
   }
