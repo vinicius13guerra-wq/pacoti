@@ -6,6 +6,7 @@ import '../services/admin_service.dart';
 import '../services/audit_service.dart';
 import '../services/role_service.dart';
 import '../services/supabase_service.dart';
+import '../utils/app_datetime.dart';
 import '../widgets/app_grid.dart';
 
 /// Relatórios do Pacoti (só admin_master e admin_condominio).
@@ -147,8 +148,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
     // período cortava 3h a mais. O .toUtc() emite o mesmo
     // instante com 'Z'.
     if (_periodDays != null) {
-      final start =
-          DateTime.now().subtract(Duration(days: _periodDays!)).toUtc();
+      final start = AppDateTime.nowUtc()
+          .subtract(Duration(days: _periodDays!));
       pkgQuery = pkgQuery.gte('data_recebimento', start.toIso8601String());
     }
     final pkgRows = await pkgQuery
@@ -332,11 +333,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   String _formatDateTime(String? iso) {
     if (iso == null || iso.isEmpty) return '';
-    final dt = DateTime.tryParse(iso)?.toLocal();
+    final dt = DateTime.tryParse(iso);
     if (dt == null) return '';
-    String two(int n) => n.toString().padLeft(2, '0');
-    return '${two(dt.day)}/${two(dt.month)}/${dt.year} '
-        '${two(dt.hour)}:${two(dt.minute)}';
+    return AppDateTime.formatDateTime(dt);
   }
 
   Future<void> _onCondoFilterChanged(String? value) async {
