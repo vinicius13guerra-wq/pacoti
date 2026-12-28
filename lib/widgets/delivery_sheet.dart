@@ -1,17 +1,19 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../config/app_theme.dart';
+import '../models/delivery_method.dart';
 import '../models/delivery_proof.dart';
 import '../models/package.dart';
+import '../services/barcode_service.dart';
 import '../services/delivery_service.dart';
 import '../services/supabase_service.dart';
-import '../utils/text_normalize.dart';
 import '../widgets/app_grid.dart';
-import '../widgets/shake_field.dart';
+import '../widgets/code_entry_field.dart';
+import '../widgets/delivery_proof_capture.dart';
+import '../widgets/delivery_retirante_form.dart';
 import '../widgets/signature_pad.dart';
 
 /// Folha de registro da entrega: quem retirou, como foi validado e os
@@ -51,10 +53,11 @@ class _DeliverySheetState extends State<DeliverySheet> {
   final _codigoCtrl = TextEditingController();
   final _pinCtrl = TextEditingController();
   final _obsCtrl = TextEditingController();
-  bool _usarCodigo = false;
-  bool _usarPin = false;
-  bool _usarAssinatura = true;
-  bool _excepcional = false;
+  // Um único método — os toggles editam este enum, por isso nunca
+  // contradizem o método que vai para a confirmação.
+  DeliveryMethod? _metodo = DeliveryMethod.assinatura;
+  // Método que volta quando a retirada excepcional é desmarcada.
+  DeliveryMethod? _metodoAntesExcepcional;
 
   final _signature = SignaturePadController();
   Uint8List? _fotoBytes;
@@ -63,10 +66,7 @@ class _DeliverySheetState extends State<DeliverySheet> {
   bool _carregando = true;
   String? _erro;
 
-  /// Item 9 (1.0.30+31): erro de código fica no campo — balança,
-  /// borda vermelha e mensagem do que fazer. A folha NÃO fecha.
-  String? _codeError;
-  int _shakeCount = 0;
+  final _codeField = CodeEntryFieldController();
 
   /// Item 6.1 (1.0.30+31): PIN fixo habilitado no condomínio?
   /// Default true (como hoje) até as configurações carregarem.
@@ -98,6 +98,7 @@ class _DeliverySheetState extends State<DeliverySheet> {
     _docCtrl.dispose();
     _autorizadoPorCtrl.dispose();
     _codigoCtrl.dispose();
+    _codeField.dispose();
     _pinCtrl.dispose();
     _obsCtrl.dispose();
     _signature.dispose();
@@ -113,7 +114,9 @@ class _DeliverySheetState extends State<DeliverySheet> {
       _pinEnabled = await SupabaseService().isPinEnabled();
       final temPin = _pinEnabled && await _service.hasPin(residentId);
       // Sugere o PIN se o morador tem PIN cadastrado e o retirante é o morador.
-      _usarPin = temPin;
+      if (temPin) {
+        _metodo = _comporMetodo(pin: true);
+      }
     }
     // O código de retirada não vem mais na listagem (C4): lê só o
     // deste pacote (o RLS restringe a linha ao condomínio do
@@ -122,39 +125,64 @@ class _DeliverySheetState extends State<DeliverySheet> {
     final codigo = pickup?['codigo_retirada'] as String?;
     if (codigo != null && codigo.isNotEmpty) {
       _codigoPacote = codigo;
-      _usarCodigo = false;
     }
     if (!mounted) return;
     setState(() => _carregando = false);
   }
+
+  /// Método "por baixo" da retirada excepcional: enquanto o
+  /// excepcional está marcado, os toggles editam o método que
+  /// volta quando ele é desmarcado.
+  DeliveryMethod? get _metodoBase =>
+      _metodo == DeliveryMethod.excepcional
+          ? _metodoAntesExcepcional
+          : _metodo;
+
+  void _setMetodoBase(DeliveryMethod? novo) {
+    if (_metodo == DeliveryMethod.excepcional) {
+      _metodoAntesExcepcional = novo;
+    } else {
+      _metodo = novo;
+    }
+  }
+
+  /// Recompõe o método a partir dos componentes atuais, trocando
+  /// só o componente passado (a foto vem de `_fotoBytes`).
+  DeliveryMethod? _comporMetodo({
+    bool? codigo,
+    bool? pin,
+    bool? assinatura,
+  }) =>
+      DeliveryMethod.fromComponents(
+        codigo: codigo ?? _metodoBase?.requiresCode ?? false,
+        pin: pin ?? _metodoBase?.requiresPin ?? false,
+        assinatura: assinatura ?? _metodoBase?.requiresSignature ?? false,
+        foto: _fotoBytes != null,
+      );
+
+  void _setCodigo(bool v) =>
+      setState(() => _setMetodoBase(_comporMetodo(codigo: v)));
+
+  void _setPin(bool v) => setState(() => _setMetodoBase(_comporMetodo(pin: v)));
+
+  void _setAssinatura(bool v) =>
+      setState(() => _setMetodoBase(_comporMetodo(assinatura: v)));
+
+  void _setExcepcional(bool v) => setState(() {
+        if (v) {
+          _metodoAntesExcepcional = _metodo;
+          _metodo = DeliveryMethod.excepcional;
+        } else {
+          _metodo = _metodoAntesExcepcional;
+        }
+      });
 
   /// R4: devolve null quando NENHUM método de validação foi
   /// selecionado (e não é retirada excepcional). Antes o método
   /// defaultava para 'assinatura' mesmo com a assinatura
   /// desmarcada — a entrega era registrada como "assinatura" sem
   /// prova nenhuma.
-  String? _metodoSelecionado() {
-    if (_excepcional) return 'excepcional';
-    final partes = <String>[];
-    if (_usarPin) partes.add('pin');
-    if (_usarCodigo) partes.add('codigo_retirada');
-    if (_usarAssinatura) partes.add('assinatura');
-    if (_fotoBytes != null) partes.add('foto');
-    if (partes.isEmpty) return null;
-    if (_usarPin && _usarAssinatura && partes.length == 2)
-      return 'pin_assinatura';
-    if (_usarCodigo && _usarAssinatura && partes.length == 2) {
-      return 'codigo_assinatura';
-    }
-    if (_usarCodigo && _usarAssinatura && _fotoBytes != null) {
-      return 'codigo_foto_assinatura';
-    }
-    if (_usarPin) return 'pin';
-    if (_usarCodigo) return 'codigo_retirada';
-    if (_usarAssinatura) return 'assinatura';
-    if (_fotoBytes != null) return 'foto';
-    return null;
-  }
+  DeliveryMethod? _metodoSelecionado() => _metodo;
 
   Future<void> _pegarFoto() async {
     // Murphy (item 7): a câmera pode falhar (permissão, hardware) —
@@ -169,7 +197,10 @@ class _DeliverySheetState extends State<DeliverySheet> {
       if (x == null) return;
       final bytes = await x.readAsBytes();
       if (!mounted) return;
-      setState(() => _fotoBytes = bytes);
+      setState(() {
+        _fotoBytes = bytes;
+        _setMetodoBase(_comporMetodo());
+      });
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -182,23 +213,11 @@ class _DeliverySheetState extends State<DeliverySheet> {
     }
   }
 
-  /// Postel (item 10): aceita espaços e traços no código ("123 456",
-  /// "123-456") — normaliza para só dígitos antes de validar.
-  /// Códigos antigos com letras passam como estão (o pickupCode só
-  /// vale para o caso só-dígitos).
-  String _normalizePickupCode(String input) {
-    final raw = input.trim();
-    if (RegExp(r'^[\d\s-]+$').hasMatch(raw)) {
-      return TextNormalize.pickupCode(raw);
-    }
-    return raw;
-  }
-
   Future<void> _confirmar() async {
+    _codeField.clearError();
     setState(() {
       _isLoading = true;
       _erro = null;
-      _codeError = null;
     });
     try {
       final metodo = _metodoSelecionado();
@@ -211,19 +230,24 @@ class _DeliverySheetState extends State<DeliverySheet> {
           'assinatura ou foto) ou marque a retirada como excepcional.',
         );
       }
-      if (_excepcional && _obsCtrl.text.trim().isEmpty) {
+      if (_metodo == DeliveryMethod.excepcional &&
+          _obsCtrl.text.trim().isEmpty) {
         throw ArgumentError(
           'A retirada excepcional precisa de uma justificativa.',
         );
       }
-      if (_usarCodigo && _normalizePickupCode(_codigoCtrl.text).isEmpty) {
+      if ((_metodoBase?.requiresCode ?? false) &&
+          BarcodeService.normalizePickupCode(_codigoCtrl.text).isEmpty) {
         throw ArgumentError('Informe o código de retirada.');
       }
-      if (_usarPin && _pinCtrl.text.trim().length != 4) {
+      if ((_metodoBase?.requiresPin ?? false) &&
+          _pinCtrl.text.trim().length != 4) {
         throw ArgumentError('Informe o PIN de 4 dígitos.');
       }
-      final assinatura = _usarAssinatura ? await _signature.toPngBytes() : null;
-      if (_usarAssinatura && assinatura == null) {
+      final assinatura = (_metodoBase?.requiresSignature ?? false)
+          ? await _signature.toPngBytes()
+          : null;
+      if ((_metodoBase?.requiresSignature ?? false) && assinatura == null) {
         throw ArgumentError('Peça a assinatura de quem está retirando.');
       }
 
@@ -233,13 +257,16 @@ class _DeliverySheetState extends State<DeliverySheet> {
           : (_retiranteTipo == 'autorizado'
               ? (_autorizadoSelecionado?.nome ?? _nomeCtrl.text)
               : _nomeCtrl.text);
-      final codigoRetirada =
-          _usarCodigo ? _normalizePickupCode(_codigoCtrl.text) : null;
+      final codigoRetirada = (_metodoBase?.requiresCode ?? false)
+          ? BarcodeService.normalizePickupCode(_codigoCtrl.text)
+          : null;
 
       final confirmed = await _service.confirmDelivery(
         pkg: pkg,
         metodo: metodo,
-        pin: _usarPin ? _pinCtrl.text.trim() : null,
+        pin: (_metodoBase?.requiresPin ?? false)
+            ? _pinCtrl.text.trim()
+            : null,
         codigoRetirada: codigoRetirada,
         retiranteNome: nomeRetirante.trim(),
         retiranteDocumento:
@@ -248,7 +275,9 @@ class _DeliverySheetState extends State<DeliverySheet> {
         retiranteAutorizadoPor: _autorizadoPorCtrl.text.trim().isEmpty
             ? null
             : _autorizadoPorCtrl.text.trim(),
-        observacao: _excepcional ? _obsCtrl.text.trim() : null,
+        observacao: _metodo == DeliveryMethod.excepcional
+            ? _obsCtrl.text.trim()
+            : null,
         assinaturaBytes: assinatura,
         fotoBytes: _fotoBytes,
         // Item 11: quem entregou (porteiro logado) fica registrado
@@ -283,17 +312,15 @@ class _DeliverySheetState extends State<DeliverySheet> {
       final isCodeError = msg.contains('Código de retirada');
       setState(() {
         _isLoading = false;
-        if (isCodeError) {
-          _erro = null;
-          _codeError = msg.contains('inválido')
-              ? 'Código incorreto. Confira os 6 dígitos com o morador e tente de novo.'
-              : msg;
-          _shakeCount++;
-        } else {
-          _erro = msg;
-          _codeError = null;
-        }
+        _erro = isCodeError ? null : msg;
       });
+      if (isCodeError) {
+        _codeField.showError(msg.contains('inválido')
+            ? 'Código incorreto. Confira os 6 dígitos com o morador e tente de novo.'
+            : msg);
+      } else {
+        _codeField.clearError();
+      }
     }
   }
 
@@ -419,355 +446,42 @@ class _DeliverySheetState extends State<DeliverySheet> {
                         const SizedBox(height: 16),
 
                         // Quem retirou
-                        Text('QUEM ESTÁ RETIRANDO?',
-                            style: Theme.of(context).textTheme.titleSmall),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 8,
-                          children: [
-                            _ChoiceChip(
-                              label: 'Próprio morador',
-                              icon: Icons.person_rounded,
-                              selected: _retiranteTipo == 'morador',
-                              onTap: () =>
-                                  setState(() => _retiranteTipo = 'morador'),
-                            ),
-                            _ChoiceChip(
-                              label: 'Autorizado',
-                              icon: Icons.badge_outlined,
-                              selected: _retiranteTipo == 'autorizado',
-                              onTap: () =>
-                                  setState(() => _retiranteTipo = 'autorizado'),
-                            ),
-                            _ChoiceChip(
-                              label: 'Outra pessoa',
-                              icon: Icons.people_outline,
-                              selected: _retiranteTipo == 'outro',
-                              onTap: () =>
-                                  setState(() => _retiranteTipo = 'outro'),
-                            ),
-                            _ChoiceChip(
-                              label: 'Portaria',
-                              icon: Icons.support_agent_rounded,
-                              selected: _retiranteTipo == 'funcionario',
-                              onTap: () => setState(
-                                  () => _retiranteTipo = 'funcionario'),
-                            ),
-                          ],
+                        DeliveryRetiranteForm(
+                          retiranteTipo: _retiranteTipo,
+                          onRetiranteTipoChanged: (v) =>
+                              setState(() => _retiranteTipo = v),
+                          autorizados: _autorizados,
+                          autorizadoSelecionado: _autorizadoSelecionado,
+                          onAutorizadoSelecionadoChanged: (v) =>
+                              setState(() => _autorizadoSelecionado = v),
+                          nomeCtrl: _nomeCtrl,
+                          docCtrl: _docCtrl,
+                          autorizadoPorCtrl: _autorizadoPorCtrl,
+                          residentName: pkg.resident?.fullName,
                         ),
-                        const SizedBox(height: 12),
-
-                        if (_retiranteTipo == 'autorizado') ...[
-                          if (_autorizados.isNotEmpty)
-                            DropdownButtonFormField<AuthorizedPerson>(
-                              value: _autorizadoSelecionado,
-                              items: _autorizados
-                                  .map((a) => DropdownMenuItem(
-                                        value: a,
-                                        child: Text(
-                                            '${a.nome}${a.parentesco != null ? ' (${a.parentesco})' : ''}'),
-                                      ))
-                                  .toList(),
-                              onChanged: (v) =>
-                                  setState(() => _autorizadoSelecionado = v),
-                              decoration: const InputDecoration(
-                                labelText: 'Morador autorizado',
-                                prefixIcon: Icon(Icons.verified_user_outlined),
-                              ),
-                            ),
-                          const SizedBox(height: 12),
-                          TextFormField(
-                            controller: _nomeCtrl,
-                            decoration: const InputDecoration(
-                              labelText:
-                                  'Nome de quem retira (se não for um autorizado cadastrado)',
-                              prefixIcon: Icon(Icons.person_outline),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                        ] else if (_retiranteTipo == 'outro') ...[
-                          TextFormField(
-                            controller: _nomeCtrl,
-                            decoration: const InputDecoration(
-                              labelText: 'Nome de quem está retirando *',
-                              prefixIcon: Icon(Icons.person_outline),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                        ],
-                        if (_retiranteTipo != 'morador' &&
-                            _retiranteTipo != 'funcionario') ...[
-                          TextFormField(
-                            controller: _docCtrl,
-                            decoration: const InputDecoration(
-                              labelText: 'Documento (CPF/RG) de quem retira',
-                              prefixIcon: Icon(Icons.badge_outlined),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                        ],
-                        if (_retiranteTipo == 'morador')
-                          TextFormField(
-                            controller: _nomeCtrl,
-                            decoration: InputDecoration(
-                              labelText: 'Nome de quem retira',
-                              hintText: pkg.resident?.fullName ?? 'Morador',
-                              prefixIcon: const Icon(Icons.person_outline),
-                            ),
-                          ),
-                        if (_retiranteTipo == 'outro' ||
-                            _retiranteTipo == 'autorizado') ...[
-                          const SizedBox(height: 12),
-                          TextFormField(
-                            controller: _autorizadoPorCtrl,
-                            decoration: const InputDecoration(
-                              labelText: 'Autorizado por (nome do morador)',
-                              prefixIcon: Icon(Icons.phone_in_talk_outlined),
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: 16),
 
                         // Validação
-                        Text('COMO A ENTREGA FOI VALIDADA?',
-                            style: Theme.of(context).textTheme.titleSmall),
-                        const SizedBox(height: 8),
-                        _CheckTile(
-                          value: _usarCodigo,
-                          icon: Icons.pin_outlined,
-                          title: 'Código de retirada (uso único)',
-                          subtitle:
-                              'O morador recebe o código pelo WhatsApp e repassa a quem for retirar.',
-                          onChanged: (v) => setState(() => _usarCodigo = v),
+                        DeliveryProofCapture(
+                          metodoBase: _metodoBase,
+                          metodo: _metodo,
+                          pinEnabled: _pinEnabled,
+                          codigoPacote: _codigoPacote,
+                          codigoCtrl: _codigoCtrl,
+                          pinCtrl: _pinCtrl,
+                          obsCtrl: _obsCtrl,
+                          codeField: _codeField,
+                          signature: _signature,
+                          fotoBytes: _fotoBytes,
+                          onSetCodigo: _setCodigo,
+                          onSetPin: _setPin,
+                          onSetAssinatura: _setAssinatura,
+                          onSetExcepcional: _setExcepcional,
+                          onTakePhoto: _pegarFoto,
+                          onClearPhoto: () => setState(() {
+                            _fotoBytes = null;
+                            _setMetodoBase(_comporMetodo());
+                          }),
                         ),
-                        if (_usarCodigo)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: ShakeField(
-                              shakeCount: _shakeCount,
-                              child: TextFormField(
-                                controller: _codigoCtrl,
-                                // Teclado completo (não só numérico): o
-                                // código de retirada é gerado só com
-                                // números, mas encomendas antigas podem ter
-                                // códigos com letras — e o teclado numérico
-                                // impedia de digitá-los.
-                                keyboardType: TextInputType.text,
-                                textCapitalization:
-                                    TextCapitalization.characters,
-                                inputFormatters: [
-                                  LengthLimitingTextInputFormatter(6),
-                                ],
-                                onChanged: (_) {
-                                  // Item 9: digitou de novo — limpa o
-                                  // erro do campo (a borda volta ao normal).
-                                  if (_codeError != null) {
-                                    setState(() => _codeError = null);
-                                  }
-                                },
-                                style: const TextStyle(
-                                  // Von Restorff (item 8): o código é o
-                                  // elemento mais saliente da confirmação
-                                  // — dígitos grandes e espaçados.
-                                  fontSize: 20,
-                                  letterSpacing: 4,
-                                  fontFeatures: [FontFeature.tabularFigures()],
-                                ),
-                                decoration: InputDecoration(
-                                  labelText: 'Código de retirada (6 dígitos)',
-                                  prefixIcon: const Icon(Icons.key_outlined),
-                                  // Item 9: erro aqui = borda vermelha.
-                                  errorText: _codeError,
-                                ),
-                              ),
-                            ),
-                          ),
-                        if (_codigoPacote != null &&
-                            _codigoPacote!.isNotEmpty &&
-                            !_usarCodigo)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .surfaceContainerHighest,
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    Icons.key_outlined,
-                                    size: 18,
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onSurfaceVariant,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          'Código do pacote',
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .bodySmall
-                                              ?.copyWith(
-                                                color: Theme.of(context)
-                                                    .colorScheme
-                                                    .onSurfaceVariant,
-                                              ),
-                                        ),
-                                        // Von Restorff (item 8): o código
-                                        // grande e espaçado, como nos
-                                        // detalhes — é o que se confere
-                                        // com o morador.
-                                        Text(
-                                          _codigoPacote!,
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .titleLarge
-                                              ?.copyWith(
-                                                fontFeatures: const [
-                                                  FontFeature.tabularFigures(),
-                                                ],
-                                                letterSpacing: 4,
-                                              ),
-                                        ),
-                                        Text(
-                                          'Confira com o morador se necessário',
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .bodySmall
-                                              ?.copyWith(
-                                                color: Theme.of(context)
-                                                    .colorScheme
-                                                    .onSurfaceVariant,
-                                              ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        // Item 6.1: sem PIN habilitado no condomínio,
-                        // a opção nem aparece.
-                        if (_pinEnabled)
-                          _CheckTile(
-                            value: _usarPin,
-                            icon: Icons.lock_outline_rounded,
-                            title: 'PIN do morador',
-                            subtitle:
-                                'PIN de 4 dígitos cadastrado pelo morador no app.',
-                            onChanged: (v) => setState(() => _usarPin = v),
-                          ),
-                        if (_pinEnabled && _usarPin)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: TextFormField(
-                              controller: _pinCtrl,
-                              keyboardType: TextInputType.number,
-                              obscureText: true,
-                              inputFormatters: [
-                                FilteringTextInputFormatter.digitsOnly,
-                                LengthLimitingTextInputFormatter(4),
-                              ],
-                              style: const TextStyle(
-                                fontFeatures: [FontFeature.tabularFigures()],
-                              ),
-                              decoration: const InputDecoration(
-                                labelText: 'PIN (4 dígitos)',
-                                prefixIcon: Icon(Icons.password_rounded),
-                              ),
-                            ),
-                          ),
-                        _CheckTile(
-                          value: _usarAssinatura,
-                          icon: Icons.draw_outlined,
-                          title: 'Assinatura de quem retira',
-                          subtitle:
-                              'Assine abaixo com o dedo (obrigatório para retirante).',
-                          onChanged: (v) => setState(() => _usarAssinatura = v),
-                        ),
-                        if (_usarAssinatura) ...[
-                          const SizedBox(height: 8),
-                          SignaturePad(controller: _signature),
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: TextButton.icon(
-                              onPressed: () => _signature.clear(),
-                              style: TextButton.styleFrom(
-                                foregroundColor: Theme.of(context)
-                                            .brightness ==
-                                        Brightness.dark
-                                    ? AppColors.azulOnDark
-                                    : AppColors.azul,
-                                // Alvo de toque 48dp (item 1).
-                                minimumSize: const Size(0, 48),
-                              ),
-                              icon: const Icon(Icons.refresh_rounded, size: 18),
-                              label: const Text('Limpar'),
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                onPressed: _pegarFoto,
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: Theme.of(context)
-                                      .colorScheme
-                                      .onSurface,
-                                  side: BorderSide(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .onSurface),
-                                  minimumSize:
-                                      const Size(double.infinity, 48),
-                                ),
-                                icon: const Icon(Icons.photo_camera_outlined),
-                                label: Text(_fotoBytes == null
-                                    ? 'Foto do pacote/pessoa (opcional)'
-                                    : 'Foto capturada'),
-                              ),
-                            ),
-                            if (_fotoBytes != null)
-                              IconButton(
-                                onPressed: () =>
-                                    setState(() => _fotoBytes = null),
-                                icon: const Icon(Icons.close),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-
-                        // Retirada excepcional
-                        _CheckTile(
-                          value: _excepcional,
-                          icon: Icons.report_gmailerrorred_outlined,
-                          title: 'Retirada excepcional',
-                          subtitle:
-                              'Quando o código/PIN não pôde ser usado. Fica marcada em amarelo na auditoria.',
-                          onChanged: (v) => setState(() => _excepcional = v),
-                        ),
-                        if (_excepcional)
-                          TextFormField(
-                            controller: _obsCtrl,
-                            maxLines: 2,
-                            decoration: const InputDecoration(
-                              labelText: 'Justificativa *',
-                              hintText:
-                                  'Ex.: interfone/morador não atendeu; código expirou...',
-                              prefixIcon: Icon(Icons.notes_outlined),
-                            ),
-                          ),
 
                         const SizedBox(height: 12),
                         // LGPD
@@ -1040,76 +754,6 @@ class _SuccessRow extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _ChoiceChip extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _ChoiceChip({
-    required this.label,
-    required this.icon,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return ChoiceChip(
-      avatar: Icon(
-        icon,
-        size: 16,
-        color: selected
-            ? Colors.white
-            : (Theme.of(context).brightness == Brightness.dark
-                ? AppColors.azulOnDark
-                : AppColors.azul),
-      ),
-      label: Text(label),
-      selected: selected,
-      onSelected: (_) => onTap(),
-      selectedColor: AppColors.azul,
-      labelStyle: Theme.of(context).textTheme.labelMedium?.copyWith(
-            color: selected
-                ? Colors.white
-                : Theme.of(context).colorScheme.onSurface,
-          ),
-    );
-  }
-}
-
-class _CheckTile extends StatelessWidget {
-  final bool value;
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final ValueChanged<bool> onChanged;
-
-  const _CheckTile({
-    required this.value,
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return CheckboxListTile(
-      value: value,
-      onChanged: (v) => onChanged(v ?? false),
-      activeColor: AppColors.azul,
-      checkColor: Colors.white,
-      contentPadding: EdgeInsets.zero,
-      controlAffinity: ListTileControlAffinity.leading,
-      secondary: Icon(icon,
-          color: Theme.of(context).colorScheme.onSurface),
-      title: Text(title, style: Theme.of(context).textTheme.bodyMedium),
-      subtitle: Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
     );
   }
 }
