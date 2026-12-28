@@ -2,13 +2,18 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import '../services/auth_service.dart';
+import '../services/package_summary.dart';
+import '../services/session_flow.dart';
 import '../services/supabase_service.dart';
 import '../models/package.dart';
+import '../models/package_filters.dart';
+import '../models/package_status.dart';
 import '../models/user_profile.dart';
 import '../widgets/app_grid.dart';
 import '../widgets/load_error_state.dart';
 import '../widgets/package_card.dart';
+import '../widgets/skeleton_box.dart';
+import '../widgets/stagger_in.dart';
 import '../config/app_theme.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -92,24 +97,21 @@ class _HomeScreenState extends State<HomeScreen> {
       // P1: contagens pela RPC (009) + só as 5 recentes — antes o
       // app baixava o condomínio inteiro (encomendas + moradores)
       // só para contar. Sem o SQL 009, cai para o caminho antigo.
-      Map<String, int> summary;
-      try {
-        summary = await supabase.getPackageSummary();
-      } catch (_) {
-        summary = {};
-      }
+      final summary = await PackageSummary.load();
       final List<Package> recent;
       final UserProfile? profile;
-      if (summary.isNotEmpty) {
+      final ({int pendentes, int entregues, int moradores}) counts;
+      if (summary.isNonEmpty) {
         final results = await Future.wait([
-          supabase.getPackages(limit: 5),
+          supabase.getPackages(const PackageFilters(), limit: 5),
           supabase.getCurrentUserProfile(),
         ]);
         recent = results[0] as List<Package>;
         profile = results[1] as UserProfile?;
+        counts = summary.homeCounts;
       } else {
         final results = await Future.wait([
-          supabase.getPackages(),
+          supabase.getPackages(const PackageFilters()),
           supabase.getResidents(),
           supabase.getCurrentUserProfile(),
         ]);
@@ -117,13 +119,10 @@ class _HomeScreenState extends State<HomeScreen> {
         final residents = results[1] as List;
         profile = results[2] as UserProfile?;
         recent = allPackages.take(5).toList();
-        summary = {
-          'pendentes':
-              allPackages.where((p) => p.status == 'recebido').length,
-          'entregues':
-              allPackages.where((p) => p.status == 'entregue').length,
-          'moradores': residents.length,
-        };
+        counts = PackageSummary.legacyHomeCounts(
+          allPackages,
+          residents.length,
+        );
       }
       // Só o primeiro nome; sem nome no perfil, saudação genérica.
       final nome = profile?.nome.trim() ?? '';
@@ -139,9 +138,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
       if (!mounted) return;
       setState(() {
-        _pendingCount = summary['pendentes'] ?? 0;
-        _deliveredCount = summary['entregues'] ?? 0;
-        _residentsCount = summary['moradores'] ?? 0;
+        _pendingCount = counts.pendentes;
+        _deliveredCount = counts.entregues;
+        _residentsCount = counts.moradores;
         _recentPackages = recent;
         _firstName = greetingName;
         _oldPendingCount = pendingCounts[0];
@@ -167,8 +166,8 @@ class _HomeScreenState extends State<HomeScreen> {
       final cutoff =
           DateTime.now().subtract(const Duration(days: _oldPendingDays));
       final old = await SupabaseService().getPackages(
-        status: 'recebido',
-        dateTo: cutoff,
+        PackageFilters(dateTo: cutoff),
+        status: PackageStatus.recebido,
         limit: 500,
       );
       return old.length;
@@ -196,28 +195,12 @@ class _HomeScreenState extends State<HomeScreen> {
   /// Mesma ação do "Sair da conta" do drawer.
   Future<void> _endShift() async {
     final nome = _firstName ?? 'Porteiro';
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Encerrar turno'),
-        content: Text('Encerrar o turno de $nome?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Encerrar turno'),
-          ),
-        ],
-      ),
+    await SessionFlow.endShift(
+      context,
+      title: 'Encerrar turno',
+      content: 'Encerrar o turno de $nome?',
+      confirmLabel: 'Encerrar turno',
     );
-    if (confirmed != true || !mounted) return;
-    SupabaseService().clearCondominiumCache();
-    await AuthService().signOut();
-    if (!mounted) return;
-    Navigator.of(context).pushNamedAndRemoveUntil('/auth', (route) => false);
   }
 
   @override
@@ -307,8 +290,11 @@ class _HomeScreenState extends State<HomeScreen> {
                           Row(
                             children: [
                               Expanded(
-                                child: _StaggeredItem(
+                                child: StaggerIn(
                                   index: 0,
+                                  baseMs: 150,
+                                  stepMs: 35,
+                                  curve: Curves.easeOutCubic,
                                   child: _StatCard(
                                     icon: Icons.inventory_2_rounded,
                                     label: 'Pendentes',
@@ -323,8 +309,11 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                               const SizedBox(width: AppGrid.gutter),
                               Expanded(
-                                child: _StaggeredItem(
+                                child: StaggerIn(
                                   index: 1,
+                                  baseMs: 150,
+                                  stepMs: 35,
+                                  curve: Curves.easeOutCubic,
                                   child: _StatCard(
                                     icon: Icons.verified_rounded,
                                     label: 'Entregues',
@@ -337,8 +326,11 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                               const SizedBox(width: AppGrid.gutter),
                               Expanded(
-                                child: _StaggeredItem(
+                                child: StaggerIn(
                                   index: 2,
+                                  baseMs: 150,
+                                  stepMs: 35,
+                                  curve: Curves.easeOutCubic,
                                   child: _StatCard(
                                     icon: Icons.groups_rounded,
                                     label: 'Moradores',
@@ -813,62 +805,6 @@ class _PendingRow extends StatelessWidget {
   }
 }
 
-/// Entrada em cascata sutil (item 6): fade + subida de 10dp.
-/// Duração base 150ms + 35ms por índice, limitada aos 10 primeiros
-/// itens — não atrasa a rolagem. TweenAnimationBuilder, sem
-/// controller e sem dependência nova. Os cards de encomendas
-/// recentes já tinham a mesma técnica e foram mantidos como estão.
-/// O Expanded fica FORA daqui (Expanded só funciona como filho
-/// direto do Row).
-class _StaggeredItem extends StatelessWidget {
-  final int index;
-  final Widget child;
-
-  const _StaggeredItem({required this.index, required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    final step = index > 9 ? 9 : index;
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
-      duration: Duration(milliseconds: 150 + step * 35),
-      curve: Curves.easeOutCubic,
-      builder: (context, value, child) {
-        return Opacity(
-          opacity: value,
-          child: Transform.translate(
-            offset: Offset(0, 10 * (1 - value)),
-            child: child,
-          ),
-        );
-      },
-      child: child,
-    );
-  }
-}
-
-/// Skeleton estático (item 10): caixa cinza no lugar do conteúdo
-/// enquanto carrega. Sem animação/shimmer — sem dependência nova.
-class _SkeletonBox extends StatelessWidget {
-  final double? width;
-  final double height;
-  final double radius;
-
-  const _SkeletonBox({this.width, required this.height, this.radius = 8});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: width,
-      height: height,
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(radius),
-      ),
-    );
-  }
-}
-
 /// Skeleton da Home (item 10): espelha o layout real (banner,
 /// 3 stats, botão de turno, 3 ações rápidas, 3 encomendas)
 /// enquanto `_isLoading`. Só aparece no primeiro carregamento;
@@ -886,7 +822,7 @@ class _HomeSkeleton extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Hero full bleed: largura total, sem raio no topo.
-          const _SkeletonBox(height: 194, radius: 0),
+          const SkeletonBox(height: 194, radius: 0),
           Padding(
             padding: const EdgeInsets.symmetric(
                 horizontal: AppGrid.margin),
@@ -896,23 +832,23 @@ class _HomeSkeleton extends StatelessWidget {
                 const SizedBox(height: 20),
                 const Row(
                   children: [
-                    Expanded(child: _SkeletonBox(height: 140, radius: 16)),
+                    Expanded(child: SkeletonBox(height: 140, radius: 16)),
                     SizedBox(width: AppGrid.gutter),
-                    Expanded(child: _SkeletonBox(height: 140, radius: 16)),
+                    Expanded(child: SkeletonBox(height: 140, radius: 16)),
                     SizedBox(width: AppGrid.gutter),
-                    Expanded(child: _SkeletonBox(height: 140, radius: 16)),
+                    Expanded(child: SkeletonBox(height: 140, radius: 16)),
                   ],
                 ),
                 const SizedBox(height: 24),
-                const _SkeletonBox(height: 48, radius: 13),
+                const SkeletonBox(height: 48, radius: 13),
                 const SizedBox(height: 24),
-                const _SkeletonBox(width: 180, height: 20),
+                const SkeletonBox(width: 180, height: 20),
                 const SizedBox(height: 8),
-                const _SkeletonBox(height: 104, radius: 16),
+                const SkeletonBox(height: 104, radius: 16),
                 const SizedBox(height: 8),
-                const _SkeletonBox(height: 104, radius: 16),
+                const SkeletonBox(height: 104, radius: 16),
                 const SizedBox(height: 8),
-                const _SkeletonBox(height: 104, radius: 16),
+                const SkeletonBox(height: 104, radius: 16),
               ],
             ),
           ),
