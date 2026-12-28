@@ -965,3 +965,102 @@ class _LgpdBox extends StatelessWidget {
   }
 }
 
+
+class _TimelineEvent {
+  final String title;
+  final String date;
+  final bool done;
+
+  const _TimelineEvent({
+    required this.title,
+    required this.date,
+    required this.done,
+  });
+}
+
+/// Conectividade uniforme (item 13): eventos da entrega ligados
+/// visualmente por uma linha vertical, não itens soltos. O evento
+/// futuro fica apagado (ponto vazado + texto secundário).
+class _Timeline extends StatelessWidget {
+  final List<_TimelineEvent> events;
+
+  const _Timeline({required this.events});
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    return Column(
+      children: [
+        for (var i = 0; i < events.length; i++)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 20,
+                child: Column(
+                  children: [
+                    Container(
+                      width: 12,
+                      height: 12,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: events[i].done
+                            ? AppColors.azul
+                            : colorScheme.surface,
+                        border: Border.all(
+                          color: events[i].done
+                              ? AppColors.azul
+                              : colorScheme.outline,
+                          width: 2,
+                        ),
+                      ),
+                    ),
+                    if (i < events.length - 1)
+                      Container(
+                        width: 2,
+                        height: 32,
+                        color: colorScheme.outlineVariant,
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        events[i].title,
+                        style: textTheme.bodyMedium?.copyWith(
+                          color: events[i].done
+                              ? colorScheme.onSurface
+                              : colorScheme.onSurfaceVariant,
+                          fontWeight: events[i].done
+                              ? FontWeight.w600
+                              : FontWeight.normal,
+                        ),
+                      ),
+                      Text(
+                        events[i].date,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                          fontFeatures: const [
+                            FontFeature.tabularFigures(),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+      ],
+    );
+  }
+}
+
+
