@@ -1,4 +1,5 @@
 import 'delivery_proof.dart';
+import 'package_status.dart';
 import 'resident.dart';
 
 /// Parse tolerante: aceita null, string vazia ou valores parciais
@@ -28,7 +29,7 @@ class Package {
   final String deliveryTypeName; // nome do tipo (desnormalizado para exibicao)
   final String? customDeliveryType; // tipo_entrega_outro
   final String? photoUrl; // foto_url
-  final String status; // recebido | entregue | cancelado
+  final PackageStatus status; // recebido | entregue | cancelado
   final DateTime receivedAt; // data_recebimento
   final DateTime? deliveredAt; // data_entrega
   final String? notes; // observacoes
@@ -138,7 +139,7 @@ class Package {
       deliveryTypeName: typeName,
       customDeliveryType: _str(json['tipo_entrega_outro']),
       photoUrl: _str(json['foto_url']),
-      status: _str(json['status']) ?? 'recebido',
+      status: PackageStatus.fromDbValue(_str(json['status'])),
       receivedAt: _parseDateFallback(json['data_recebimento'], now),
       deliveredAt: _parseDate(json['data_entrega']),
       notes: _str(json['observacoes']),
@@ -181,7 +182,7 @@ class Package {
     String? deliveryTypeName,
     String? customDeliveryType,
     String? photoUrl,
-    String? status,
+    PackageStatus? status,
     DateTime? receivedAt,
     DateTime? deliveredAt,
     String? notes,
