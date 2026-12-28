@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../config/app_theme.dart';
 import '../models/resident.dart';
 import '../models/delivery_proof.dart';
+import '../services/package_summary.dart';
 import '../services/role_service.dart';
 import '../services/supabase_service.dart';
 import '../services/delivery_service.dart';
@@ -78,16 +79,14 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
               ? null
               : TextNormalize.noAccents(_searchQuery),
         ),
-        supabase.getPackageCountsByResident(),
+        PackageSummary.loadCountsByResident(),
         // Item 6.1: PIN fixo habilitado no condomínio?
         supabase.isPinEnabled(),
       ]);
       final residents = results[0] as List<Resident>;
       final counts =
           results[1] as Map<String, ({int total, int pendentes})>;
-      final pendingByResident = <String, int>{
-        for (final entry in counts.entries) entry.key: entry.value.pendentes,
-      };
+      final pendingByResident = PackageSummary.pendingByResident(counts);
       setState(() {
         _residents = residents;
         _pendingByResident = pendingByResident;
