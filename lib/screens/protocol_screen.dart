@@ -32,9 +32,6 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
   final _formKey = GlobalKey<FormState>();
   // Uma linha por encomenda: o porteiro pode bipar várias encomendas
   // para o mesmo morador e registrar todas de uma vez.
-  final List<TextEditingController> _codeControllers = [
-    TextEditingController()
-  ];
   // Tipo de entrega POR encomenda: cada linha tem o seu (antes era um
   // único tipo para o lote todo, então um Mercado Livre + um Shopee
   // precisavam de dois registros).
@@ -43,10 +40,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
   // tipo da lista (Correios) pré-selecionado — o porteiro só muda
   // quando for outra transportadora. Não há dado de "mais usado" no
   // código, então o primeiro da lista é o default, como especificado.
-  final List<String> _rowTypeIds = [DeliveryType.defaults.first.id];
-  final List<TextEditingController> _rowCustomControllers = [
-    TextEditingController()
-  ];
+  final List<_PackageRow> _rows = [_PackageRow()];
   final _destinatarioController = TextEditingController();
 
   Resident? _selectedResident;
@@ -89,43 +83,32 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
   @override
   void dispose() {
     _searchDebounce?.cancel();
-    for (final c in _codeControllers) {
-      c.dispose();
-    }
-    for (final c in _rowCustomControllers) {
-      c.dispose();
+    for (final row in _rows) {
+      row.dispose();
     }
     _destinatarioController.dispose();
     super.dispose();
   }
 
   /// Códigos digitados/bipados, sem os vazios e sem espaços.
-  List<String> get _packageCodes => _codeControllers
-      .map((c) => c.text.trim())
-      .where((code) => code.isNotEmpty)
-      .toList();
+  List<String> get _packageCodes =>
+      _rows.map((row) => row.code).where((code) => code.isNotEmpty).toList();
 
   /// Adiciona uma linha de encomenda. Se [scan] for true, já abre a
   /// câmera para bipar o código da nova linha (fluxo do botão +).
   Future<void> _addPackageRow({bool scan = false}) async {
-    final controller = TextEditingController();
-    final index = _codeControllers.length;
+    final index = _rows.length;
     setState(() {
-      _codeControllers.add(controller);
-      _rowTypeIds.add(DeliveryType.defaults.first.id);
-      _rowCustomControllers.add(TextEditingController());
+      _rows.add(_PackageRow());
     });
     if (scan) await _scanBarcode(index);
   }
 
   void _removePackageRow(int index) {
-    if (_codeControllers.length <= 1) return;
+    if (_rows.length <= 1) return;
     setState(() {
-      _codeControllers[index].dispose();
-      _codeControllers.removeAt(index);
-      _rowTypeIds.removeAt(index);
-      _rowCustomControllers[index].dispose();
-      _rowCustomControllers.removeAt(index);
+      _rows[index].dispose();
+      _rows.removeAt(index);
     });
   }
 
@@ -138,7 +121,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
       // Sem índice: bipa na primeira linha vazia, ou cria uma nova.
       final target = index ?? _firstEmptyOrNewRow();
       setState(() {
-        _codeControllers[target].text = cleanCode;
+        _rows[target].codeController.text = cleanCode;
       });
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -151,13 +134,11 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
   }
 
   int _firstEmptyOrNewRow() {
-    for (var i = 0; i < _codeControllers.length; i++) {
-      if (_codeControllers[i].text.trim().isEmpty) return i;
+    for (var i = 0; i < _rows.length; i++) {
+      if (_rows[i].code.isEmpty) return i;
     }
-    _codeControllers.add(TextEditingController());
-    _rowTypeIds.add(DeliveryType.defaults.first.id);
-    _rowCustomControllers.add(TextEditingController());
-    return _codeControllers.length - 1;
+    _rows.add(_PackageRow());
+    return _rows.length - 1;
   }
 
   void _showRegisterResident() async {
@@ -198,15 +179,14 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
       return;
     }
     // Cada encomenda do lote precisa do seu tipo de entrega.
-    for (var i = 0; i < _codeControllers.length; i++) {
-      if (_codeControllers[i].text.trim().isEmpty) continue;
-      if (_rowTypeIds[i].isEmpty) {
+    for (final row in _rows) {
+      if (row.code.isEmpty) continue;
+      if (row.typeId.isEmpty) {
         setState(() =>
             _errorMessage = 'Selecione o tipo de entrega de cada encomenda');
         return;
       }
-      if (_rowTypeIds[i] == 'outros' &&
-          _rowCustomControllers[i].text.trim().isEmpty) {
+      if (row.isOther && row.customController.text.trim().isEmpty) {
         setState(() => _errorMessage =
             'Informe o nome da transportadora (tipo Outros)');
         return;
@@ -269,24 +249,19 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
 
       // Resolve o tipo de entrega de CADA linha do lote.
       final items = <_PackageInput>[];
-      for (var i = 0; i < _codeControllers.length; i++) {
-        final code = _codeControllers[i].text.trim();
+      for (final row in _rows) {
+        final code = row.code;
         if (code.isEmpty) continue;
         String tipoEntregaId;
         String tipoEntregaOutro = '';
-        if (_rowTypeIds[i] == 'outros' || _rowTypeIds[i] == 'custom') {
+        if (row.isOther) {
           tipoEntregaId = await supabase.ensureDeliveryType('Outro');
-          tipoEntregaOutro = _rowCustomControllers[i].text.trim();
+          tipoEntregaOutro = row.customController.text.trim();
         } else {
           final typeName = DeliveryType.defaults
               .firstWhere(
-                (t) => t.id == _rowTypeIds[i],
-                orElse: () => DeliveryType(
-                  id: _rowTypeIds[i],
-                  name: _rowTypeIds[i],
-                  iconEmoji: '📦',
-                  color: AppColors.marrom70,
-                ),
+                (t) => t.id == row.typeId,
+                orElse: () => _unknownDeliveryType(row.typeId),
               )
               .name;
           tipoEntregaId = await supabase.ensureDeliveryType(typeName);
@@ -469,8 +444,8 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
     // que foi registrado (código + tipo de cada encomenda), não só
     // o título.
     final summaryLines = <String>[];
-    for (var i = 0; i < _codeControllers.length; i++) {
-      final code = _codeControllers[i].text.trim();
+    for (var i = 0; i < _rows.length; i++) {
+      final code = _rows[i].code;
       if (code.isEmpty) continue;
       summaryLines.add('$code — ${_typeDisplayName(i)}');
     }
@@ -504,20 +479,15 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
   /// Nome de exibição do tipo de entrega de uma linha do lote
   /// (para o resumo de sucesso e o passo de confirmação).
   String _typeDisplayName(int index) {
-    final id = _rowTypeIds[index];
-    if (id == 'outros') {
-      final custom = _rowCustomControllers[index].text.trim();
+    final row = _rows[index];
+    if (row.isOther) {
+      final custom = row.customController.text.trim();
       return custom.isEmpty ? 'Outros' : 'Outros: $custom';
     }
     return DeliveryType.defaults
         .firstWhere(
-          (t) => t.id == id,
-          orElse: () => DeliveryType(
-            id: id,
-            name: id,
-            iconEmoji: '📦',
-            color: AppColors.marrom70,
-          ),
+          (t) => t.id == row.typeId,
+          orElse: () => _unknownDeliveryType(row.typeId),
         )
         .name;
   }
@@ -603,18 +573,11 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
   /// Prepara o formulário para a próxima encomenda do mesmo morador:
   /// limpa os códigos e os tipos, mantém morador e destinatário.
   void _resetForNextPackage() {
-    for (final c in _codeControllers) {
-      c.dispose();
+    for (final row in _rows) {
+      row.dispose();
     }
-    for (final c in _rowCustomControllers) {
-      c.dispose();
-    }
-    _codeControllers.clear();
-    _codeControllers.add(TextEditingController());
-    _rowTypeIds.clear();
-    _rowTypeIds.add(DeliveryType.defaults.first.id);
-    _rowCustomControllers.clear();
-    _rowCustomControllers.add(TextEditingController());
+    _rows.clear();
+    _rows.add(_PackageRow());
     setState(() {
       _isLoading = false;
       _errorMessage = null;
@@ -624,18 +587,11 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
   }
 
   void _resetForm() {
-    for (final c in _codeControllers) {
-      c.dispose();
+    for (final row in _rows) {
+      row.dispose();
     }
-    for (final c in _rowCustomControllers) {
-      c.dispose();
-    }
-    _codeControllers.clear();
-    _codeControllers.add(TextEditingController());
-    _rowTypeIds.clear();
-    _rowTypeIds.add(DeliveryType.defaults.first.id);
-    _rowCustomControllers.clear();
-    _rowCustomControllers.add(TextEditingController());
+    _rows.clear();
+    _rows.add(_PackageRow());
     _destinatarioController.clear();
     setState(() {
       _selectedResident = null;
@@ -674,15 +630,14 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
         });
         break;
       case 2:
-        for (var i = 0; i < _codeControllers.length; i++) {
-          if (_codeControllers[i].text.trim().isEmpty) continue;
-          if (_rowTypeIds[i].isEmpty) {
+        for (final row in _rows) {
+          if (row.code.isEmpty) continue;
+          if (row.typeId.isEmpty) {
             setState(() => _errorMessage =
                 'Selecione o tipo de entrega de cada encomenda');
             return;
           }
-          if (_rowTypeIds[i] == 'outros' &&
-              _rowCustomControllers[i].text.trim().isEmpty) {
+          if (row.isOther && row.customController.text.trim().isEmpty) {
             setState(() => _errorMessage =
                 'Informe o nome da transportadora (tipo Outros)');
             return;
@@ -948,18 +903,18 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              _codeControllers.length == 1
+              _rows.length == 1
                   ? 'Código da Encomenda'
                   : 'Códigos das Encomendas',
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 12),
-            ..._codeControllers.asMap().entries.map((entry) {
+            ..._rows.asMap().entries.map((entry) {
               final index = entry.key;
-              final controller = entry.value;
+              final controller = entry.value.codeController;
               return Padding(
                 padding: EdgeInsets.only(
-                    bottom: index == _codeControllers.length - 1 ? 0 : 16),
+                    bottom: index == _rows.length - 1 ? 0 : 16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -971,7 +926,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                             decoration: InputDecoration(
                               hintText: 'Ex: ABC123456BR',
                               prefixIcon: const Icon(Icons.code_outlined),
-                              suffixIcon: _codeControllers.length > 1
+                              suffixIcon: _rows.length > 1
                                   ? IconButton(
                                       onPressed: () =>
                                           _removePackageRow(index),
@@ -1194,8 +1149,8 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
   /// (item 6); o campo "Outros" só aparece quando escolhido.
   Widget _buildTypeStep() {
     final rows = <Widget>[];
-    for (var i = 0; i < _codeControllers.length; i++) {
-      final code = _codeControllers[i].text.trim();
+    for (var i = 0; i < _rows.length; i++) {
+      final code = _rows[i].code;
       if (code.isEmpty) continue;
       rows.add(
         Column(
@@ -1207,15 +1162,15 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
             ),
             const SizedBox(height: 8),
             PackageTypeSelector(
-              selectedType: _rowTypeIds[i],
+              selectedType: _rows[i].typeId,
               onTypeSelected: (value) {
-                setState(() => _rowTypeIds[i] = value);
+                setState(() => _rows[i].typeId = value);
               },
             ),
-            if (_rowTypeIds[i] == 'outros') ...[
+            if (_rows[i].isOther) ...[
               const SizedBox(height: 8),
               TextFormField(
-                controller: _rowCustomControllers[i],
+                controller: _rows[i].customController,
                 decoration: const InputDecoration(
                   hintText: 'Nome da transportadora',
                   prefixIcon: Icon(Icons.edit_outlined),
@@ -1310,8 +1265,8 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                   ),
                   const Divider(height: 24),
                 ],
-                for (var i = 0; i < _codeControllers.length; i++)
-                  if (_codeControllers[i].text.trim().isNotEmpty)
+                for (var i = 0; i < _rows.length; i++)
+                  if (_rows[i].code.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8),
                       child: Row(
@@ -1319,7 +1274,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                           const Icon(Icons.inventory_2_outlined, size: 18),
                           const SizedBox(width: 8),
                           Expanded(
-                            child: Text(_codeControllers[i].text.trim()),
+                            child: Text(_rows[i].code),
                           ),
                           const SizedBox(width: 8),
                           Text(
@@ -1458,6 +1413,44 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
     }
   }
 }
+
+/// Uma linha de encomenda do Protocolo: código + tipo de entrega +
+/// nome da transportadora (só usado quando o tipo é "outros").
+/// A linha é descartável como um todo: dispose() libera os dois
+/// controllers de uma vez.
+class _PackageRow {
+  final TextEditingController codeController;
+  String typeId;
+  final TextEditingController customController;
+
+  _PackageRow({
+    TextEditingController? codeController,
+    String? typeId,
+    TextEditingController? customController,
+  })  : codeController = codeController ?? TextEditingController(),
+        typeId = typeId ?? DeliveryType.smartDefault.id,
+        customController = customController ?? TextEditingController();
+
+  String get code => codeController.text.trim();
+
+  bool get isOther => DeliveryType.isOtherId(typeId);
+
+  void dispose() {
+    codeController.dispose();
+    customController.dispose();
+  }
+}
+
+/// Representação única de "tipo desconhecido" (id fora de
+/// DeliveryType.defaults): usada pelo _submit e pelo
+/// _typeDisplayName em vez de construir um DeliveryType ad-hoc
+/// em cada um.
+DeliveryType _unknownDeliveryType(String id) => DeliveryType(
+      id: id,
+      name: id,
+      iconEmoji: '📦',
+      color: AppColors.marrom70,
+    );
 
 /// Uma encomenda do lote do Protocolo, com o seu próprio tipo de entrega.
 class _PackageInput {
