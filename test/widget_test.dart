@@ -6,6 +6,7 @@ import 'package:pacoti/config/app_theme.dart';
 import 'package:pacoti/main.dart';
 import 'package:pacoti/models/delivery_type.dart';
 import 'package:pacoti/models/package.dart';
+import 'package:pacoti/models/package_status.dart';
 import 'package:pacoti/models/resident.dart';
 import 'package:pacoti/models/user_profile.dart';
 import 'package:pacoti/widgets/package_card.dart';
@@ -88,7 +89,7 @@ void main() {
       packageCode: 'ML-998877',
       deliveryTypeId: 'type-1',
       deliveryTypeName: 'Mercado Livre',
-      status: 'recebido',
+      status: PackageStatus.recebido,
       receivedAt: now,
       createdAt: now,
       updatedAt: now,
