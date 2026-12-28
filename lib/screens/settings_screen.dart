@@ -4,8 +4,8 @@ import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
 import '../constants/app_version.dart';
-import '../services/auth_service.dart';
 import '../services/role_service.dart';
+import '../services/session_flow.dart';
 import '../services/supabase_service.dart';
 import '../config/routes.dart';
 import 'admin_screen.dart';
@@ -36,34 +36,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _logout(BuildContext context) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Sair da conta'),
-        content: const Text('Deseja realmente sair?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
-            child: const Text('Sair'),
-          ),
-        ],
-      ),
+    await SessionFlow.logout(
+      context,
+      title: 'Sair da conta',
+      content: 'Deseja realmente sair?',
+      confirmLabel: 'Sair',
+      confirmStyle: FilledButton.styleFrom(backgroundColor: AppColors.error),
     );
-
-    if (confirmed != true) return;
-
-    SupabaseService().clearCondominiumCache();
-    final authService = AuthService();
-    await authService.signOut();
-
-    if (context.mounted) {
-      Navigator.of(context).pushNamedAndRemoveUntil('/auth', (route) => false);
-    }
   }
 
   @override
