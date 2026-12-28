@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../config/app_theme.dart';
 import '../models/package.dart';
 import '../models/resident.dart';
+import '../utils/app_datetime.dart';
 
 /// Lista das encomendas pendentes de um morador (Rastreio agrupado):
 /// abre ao tocar no card do morador. O porteiro marca com checkbox
@@ -88,7 +88,6 @@ class _ResidentPackagesSheetState extends State<ResidentPackagesSheet> {
   @override
   Widget build(BuildContext context) {
     final resident = widget.resident;
-    final dateFormat = DateFormat('dd/MM/yyyy HH:mm');
 
     return Container(
       decoration: BoxDecoration(
@@ -241,7 +240,7 @@ class _ResidentPackagesSheetState extends State<ResidentPackagesSheet> {
                               subtitle: Text(
                                 '${pkg.deliveryTypeName.isEmpty ? 'Tipo não informado' : pkg.deliveryTypeName}'
                                 '${pkg.customDeliveryType != null && pkg.customDeliveryType!.isNotEmpty ? ' (${pkg.customDeliveryType})' : ''}'
-                                ' • Recebido em ${dateFormat.format(pkg.receivedAt.toLocal())}',
+                                ' • Recebido em ${AppDateTime.formatDateTime(pkg.receivedAt)}',
                                 style: Theme.of(context).textTheme.bodySmall,
                               ),
                             ),
