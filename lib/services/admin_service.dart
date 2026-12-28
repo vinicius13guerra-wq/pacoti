@@ -1,5 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../utils/app_datetime.dart';
+
 /// Consultas da área de administração (master e admin do condomínio).
 /// Leitura/escrita direta via PostgREST (anon key), como o resto do
 /// app — não há trava de RLS por papel no banco (ver README do lote
@@ -42,7 +44,7 @@ class AdminService {
         .from('profiles')
         .update({
           'papel': papel,
-          'updated_at': DateTime.now().toUtc().toIso8601String(),
+          'updated_at': AppDateTime.nowUtcIso(),
         })
         .eq('id', userId);
   }
