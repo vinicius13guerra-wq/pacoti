@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../config/app_theme.dart';
 import '../services/role_service.dart';
 import '../services/supabase_service.dart';
+import '../services/whatsapp_message.dart';
 import '../utils/text_normalize.dart';
 
 class WhatsAppSettingsScreen extends StatefulWidget {
@@ -21,10 +22,12 @@ class _WhatsAppSettingsScreenState extends State<WhatsAppSettingsScreen> {
   /// abria o formulário, mas o salvar falhava por RLS sem explicar.
   /// A entrada em Ajustes agora fica em GESTÃO (só admin/síndico);
   /// a tela também bloqueia aqui, caso seja aberta por rota direta.
-  bool _isRestricted = false;
+  ///
+  /// Lido do RoleService na hora do build, sem cópia em cache
+  /// (F12): restrito = não-admin.
+  bool get _isRestricted => !RoleService().isAdmin;
 
-  static const _defaultMessage =
-      'Olá {nome}, sua encomenda chegou na portaria! Veja sua encomenda e o código de retirada aqui: {link}';
+  static const _defaultMessage = WhatsAppMessage.defaultTemplate;
 
   @override
   void initState() {
@@ -44,7 +47,6 @@ class _WhatsAppSettingsScreenState extends State<WhatsAppSettingsScreen> {
     if (!mounted) return;
     if (!RoleService().isAdmin) {
       setState(() {
-        _isRestricted = true;
         _isLoading = false;
       });
       return;
@@ -214,15 +216,7 @@ class _WhatsAppSettingsScreenState extends State<WhatsAppSettingsScreen> {
     final msg = _messageController.text.trim().isEmpty
         ? _defaultMessage
         : _messageController.text.trim();
-    return msg
-        .replaceAll('{nome}', 'lucas guerra')
-        .replaceAll('{codigo}', 'BR12345')
-        .replaceAll('{codigos}', 'BR12345')
-        .replaceAll('{quantidade}', '1')
-        .replaceAll('{tipo}', 'Correios')
-        .replaceAll('{codigo_retirada}', '482913')
-        .replaceAll('{link}',
-            'https://pacoti.app/m/exemplo-de-token');
+    return WhatsAppMessage.preview(template: msg);
   }
 }
 
