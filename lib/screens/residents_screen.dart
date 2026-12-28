@@ -479,15 +479,13 @@ class _EditResidentDialogState extends State<_EditResidentDialog> {
     _blockController = TextEditingController(text: widget.resident.block);
     _apartmentController =
         TextEditingController(text: widget.resident.apartment);
-    // Normalize WhatsApp to always have +55 prefix for Brazil
-    final raw = widget.resident.whatsapp ?? '';
-    final cleaned = raw.replaceAll(RegExp(r'[^\d]'), '');
-    final normalized = cleaned.isEmpty
-        ? ''
-        : cleaned.startsWith('55')
-            ? '+$cleaned'
-            : '+55$cleaned';
-    _whatsappController = TextEditingController(text: normalized);
+    // Item 3 (1.0.32+33): exibe a máscara nacional "(31) 99999-9999"
+    // e salva a forma canônica com 55 — o mesmo normalizador do
+    // cadastro. Antes a edição remontava "+55..." com startsWith('55'),
+    // que confundia DDD 55 com código do país.
+    _whatsappController = TextEditingController(
+      text: TextNormalize.formatWhatsapp(widget.resident.whatsapp ?? ''),
+    );
   }
 
   @override
@@ -512,7 +510,10 @@ class _EditResidentDialogState extends State<_EditResidentDialog> {
         'sobrenome': _surnameController.text.trim(),
         'bloco': _blockController.text.trim(),
         'apartamento': _apartmentController.text.trim(),
-        'whatsapp': _whatsappController.text.trim(),
+        // Item 3: forma canônica com 55 (13 dígitos no celular),
+        // igual à do cadastro — nunca "+55..." nem DDD cortado.
+        'whatsapp':
+            TextNormalize.normalizeWhatsapp(_whatsappController.text),
       });
 
       widget.onUpdated(updated);
@@ -583,8 +584,10 @@ class _EditResidentDialogState extends State<_EditResidentDialog> {
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: _whatsappController,
+                  keyboardType: TextInputType.phone,
                   decoration:
                       const InputDecoration(labelText: 'WhatsApp (opcional)'),
+                  validator: (v) => TextNormalize.validateWhatsapp(v),
                 ),
               ],
             ),
@@ -837,3 +840,4 @@ class _ResidentSkeletonCard extends StatelessWidget {
     );
   }
 }
+

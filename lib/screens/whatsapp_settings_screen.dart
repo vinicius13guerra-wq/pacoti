@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../config/app_theme.dart';
 import '../services/role_service.dart';
 import '../services/supabase_service.dart';
+import '../utils/text_normalize.dart';
 
 class WhatsAppSettingsScreen extends StatefulWidget {
   const WhatsAppSettingsScreen({super.key});
@@ -62,8 +63,11 @@ class _WhatsAppSettingsScreenState extends State<WhatsAppSettingsScreen> {
   Future<void> _saveSettings() async {
     setState(() => _isSaving = true);
     try {
+      // Item 3: o telefone da portaria usa a mesma forma canônica
+      // do morador (só dígitos, com 55) — colagem "+55 (11)
+      // 99999-9999" vira 5511999999999 em vez de ficar como digitado.
       await SupabaseService().saveWhatsAppSettings(
-        phone: _phoneController.text.trim(),
+        phone: TextNormalize.normalizeWhatsapp(_phoneController.text),
         message: _messageController.text.trim().isEmpty
             ? _defaultMessage
             : _messageController.text.trim(),
@@ -221,4 +225,5 @@ class _WhatsAppSettingsScreenState extends State<WhatsAppSettingsScreen> {
             'https://pacoti.app/m/exemplo-de-token');
   }
 }
+
 

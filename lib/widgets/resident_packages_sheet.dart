@@ -14,7 +14,10 @@ class ResidentPackagesSheet extends StatefulWidget {
   final List<Package> packages;
 
   /// Notifica o morador (só as encomendas ainda não avisadas).
-  final Future<void> Function()? onNotify;
+  /// Devolve true quando o aviso foi confirmado (e as encomendas
+  /// marcadas como avisadas) — a folha usa isso para desabilitar o
+  /// botão na hora (item 6, 1.0.32+33).
+  final Future<bool> Function()? onNotify;
 
   /// Confirma a retirada das encomendas selecionadas (abre o sheet de
   /// retirada em lote). Devolve true quando ao menos uma foi entregue.
@@ -32,7 +35,7 @@ class ResidentPackagesSheet extends StatefulWidget {
     BuildContext context, {
     required Resident resident,
     required List<Package> packages,
-    Future<void> Function()? onNotify,
+    Future<bool> Function()? onNotify,
     Future<bool?> Function(List<Package> selected)? onConfirmDelivery,
   }) {
     return showModalBottomSheet<bool?>(
@@ -61,10 +64,25 @@ class _ResidentPackagesSheetState extends State<ResidentPackagesSheet> {
   /// mostra "Avisando..." com spinner na hora do toque.
   bool _notifying = false;
 
+  /// Item 6 (1.0.32+33): ids das encomendas da folha já avisadas —
+  /// as que abriram com lastNotifiedAt preenchido + as avisadas
+  /// nesta folha. O botão "Notificar" desabilita quando todas
+  /// estão aqui.
+  late final Set<String> _notifiedIds;
+
+  /// Todas as encomendas da folha já foram avisadas.
+  bool get _allNotified =>
+      widget.packages.isNotEmpty &&
+      widget.packages.every((p) => _notifiedIds.contains(p.id));
+
   @override
   void initState() {
     super.initState();
     _selected = widget.packages.map((p) => p.id).toSet();
+    _notifiedIds = widget.packages
+        .where((p) => p.lastNotifiedAt != null)
+        .map((p) => p.id)
+        .toSet();
   }
 
   @override
@@ -239,16 +257,33 @@ class _ResidentPackagesSheetState extends State<ResidentPackagesSheet> {
                 children: [
                   Expanded(
                     child: OutlinedButton.icon(
-                      onPressed: widget.onNotify == null || _notifying
+                      // Item 6 (1.0.32+33): desabilita quando todas as
+                      // encomendas da folha já foram avisadas — antes
+                      // só desabilitava durante o aviso em andamento.
+                      onPressed: widget.onNotify == null ||
+                              _notifying ||
+                              _allNotified
                           ? null
                           : () async {
                               setState(() => _notifying = true);
+                              var ok = false;
                               try {
-                                await widget.onNotify!();
+                                ok = await widget.onNotify!();
                               } finally {
                                 if (mounted) {
                                   setState(() => _notifying = false);
                                 }
+                              }
+                              // Aviso confirmado: marca as encomendas
+                              // da folha como avisadas na hora, para o
+                              // botão desabilitar sem esperar o reload
+                              // do Rastreio (a folha tem sua própria
+                              // cópia da lista).
+                              if (ok && mounted) {
+                                setState(() {
+                                  _notifiedIds.addAll(
+                                      widget.packages.map((p) => p.id));
+                                });
                               }
                             },
                       icon: _notifying
@@ -261,7 +296,11 @@ class _ResidentPackagesSheetState extends State<ResidentPackagesSheet> {
                             )
                           : const Icon(Icons.notifications_active_rounded,
                               size: 18),
-                      label: Text(_notifying ? 'Avisando...' : 'Notificar'),
+                      label: Text(_notifying
+                          ? 'Avisando...'
+                          : _allNotified
+                              ? 'Avisado'
+                              : 'Notificar'),
                       style: OutlinedButton.styleFrom(
                         foregroundColor:
                             Theme.of(context).colorScheme.onSurface,
@@ -317,3 +356,4 @@ class _ResidentPackagesSheetState extends State<ResidentPackagesSheet> {
     );
   }
 }
+

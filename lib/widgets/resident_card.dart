@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/resident.dart';
 import '../config/app_theme.dart';
+import '../utils/text_normalize.dart';
 
 class ResidentCard extends StatelessWidget {
   final Resident resident;
@@ -102,7 +103,14 @@ class ResidentCard extends StatelessWidget {
                         const SizedBox(width: 4),
                         Expanded(
                           child: Text(
-                            resident.whatsapp ?? 'Sem WhatsApp',
+                            // Item 3: o gravado é a forma canônica
+                            // (5531999999999) — exibe a máscara
+                            // "(31) 99999-9999", não os 13 dígitos.
+                            (resident.whatsapp == null ||
+                                    resident.whatsapp!.isEmpty)
+                                ? 'Sem WhatsApp'
+                                : TextNormalize.formatWhatsapp(
+                                    resident.whatsapp!),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: textTheme.bodySmall?.copyWith(
@@ -254,3 +262,4 @@ class ResidentCard extends StatelessWidget {
     );
   }
 }
+

@@ -96,7 +96,10 @@ class DeliveryProof {
         'assinatura_url': assinaturaPath,
         'foto_entrega_url': fotoPacotePath,
         'confirmacao_pendente': confirmacaoPendente,
-        'contestada_em': contestadaEm?.toIso8601String(),
+        // UTC com 'Z': um DateTime local sem offset seria lido pelo
+        // timestamptz como UTC e a contestação apareceria deslocada
+        // em ~3h — mesmo padrão das demais escritas do app.
+        'contestada_em': contestadaEm?.toUtc().toIso8601String(),
         'contestacao_motivo': contestacaoMotivo,
       };
 }

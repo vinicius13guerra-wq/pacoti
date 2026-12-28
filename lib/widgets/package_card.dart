@@ -356,10 +356,19 @@ class PackageCard extends StatelessWidget {
                 const SizedBox(height: 12),
                 Row(
                   children: [
+                    // Item 6 (1.0.32+33): encomenda já avisada não
+                    // pode ser avisada de novo — o botão fica
+                    // desabilitado com o estado "Avisado" (a data/hora
+                    // está na linha "Notificado em" acima, com
+                    // .toLocal()). Antes só desabilitava durante o
+                    // aviso em andamento (isNotifying).
                     if (onNotify != null) ...[
                       Expanded(
                         child: OutlinedButton.icon(
-                          onPressed: isNotifying ? null : onNotify,
+                          onPressed: (isNotifying ||
+                                  package.lastNotifiedAt != null)
+                              ? null
+                              : onNotify,
                           icon: isNotifying
                               ? const SizedBox(
                                   width: 18,
@@ -372,8 +381,11 @@ class PackageCard extends StatelessWidget {
                                   Icons.notifications_active_rounded,
                                   size: 18,
                                 ),
-                          label:
-                              Text(isNotifying ? 'Avisando...' : 'Notificar'),
+                          label: Text(isNotifying
+                              ? 'Avisando...'
+                              : package.lastNotifiedAt != null
+                                  ? 'Avisado'
+                                  : 'Notificar'),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: colorScheme.onSurface,
                             side: BorderSide(color: colorScheme.outline),
@@ -505,3 +517,4 @@ class _ProgressSteps extends StatelessWidget {
     );
   }
 }
+

@@ -61,9 +61,13 @@ class _ResidentRegisterPopupState extends State<ResidentRegisterPopup> {
     setState(() => _isLoading = true);
 
     try {
+      // Item 3 (1.0.32+33): a forma canônica é só dígitos COM o 55
+      // (13 no celular, 12 no fixo) — ver TextNormalize.
       // Postel (item 10): salva só os dígitos — a máscara
       // "(00) 00000-0000" é só visual, na digitação.
-      final whatsapp = TextNormalize.digitsOnly(_whatsappController.text);
+      final whatsapp = TextNormalize.normalizeWhatsapp(
+        _whatsappController.text,
+      );
       final residentData = {
         'nome': _nameController.text.trim(),
         'sobrenome': _surnameController.text.trim(),
@@ -212,26 +216,16 @@ class _ResidentRegisterPopupState extends State<ResidentRegisterPopup> {
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
+                  validator: (v) => TextNormalize.validateWhatsapp(v),
                   onChanged: (value) {
-                    // Corta em 11 dígitos (DDD + 9 dígitos): 11 dígitos
-                    // formatados são '(00) 00000-0000', 15 caracteres —
-                    // o LengthLimiting(15) acima passa a ser exato.
-                    // Postel (item 10): a máscara é aplicada na
-                    // digitação; ao salvar vão só os dígitos.
-                    var digits = TextNormalize.digitsOnly(value);
-                    if (digits.length > 11) {
-                      digits = digits.substring(0, 11);
-                    }
-                    String formatted;
-                    if (digits.length <= 2) {
-                      formatted = '($digits';
-                    } else if (digits.length <= 7) {
-                      formatted =
-                          '(${digits.substring(0, 2)}) ${digits.substring(2)}';
-                    } else {
-                      formatted =
-                          '(${digits.substring(0, 2)}) ${digits.substring(2, 7)}-${digits.substring(7)}';
-                    }
+                    // Item 3: aceita colagem com 55 ("+55 (31)
+                    // 99999-9999" = 13 dígitos). Antes o corte era
+                    // em 11 dígitos: a colagem com 55 perdia o
+                    // último dígito e o número gravado era outro.
+                    // A máscara exibe só a parte nacional; ao
+                    // salvar vão os 13 dígitos (forma canônica).
+                    final formatted =
+                        TextNormalize.formatWhatsapp(value);
                     _whatsappController.value = TextEditingValue(
                       text: formatted,
                       selection:
@@ -272,3 +266,4 @@ class _ResidentRegisterPopupState extends State<ResidentRegisterPopup> {
     );
   }
 }
+

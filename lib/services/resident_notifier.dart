@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../config/app_theme.dart';
 import '../models/package.dart';
 import '../models/resident.dart';
+import '../utils/text_normalize.dart';
 import 'delivery_service.dart';
 import 'supabase_service.dart';
 
@@ -56,8 +57,15 @@ class ResidentNotifier {
           allPending.isEmpty &&
           fallbackPackage != null) {
         // Lista desatualizada e a encomenda tocada não veio nela:
-        // avisa ao menos a encomenda tocada.
-        packages = [fallbackPackage];
+        // avisa ao menos a encomenda tocada — mas só se ela ainda
+        // não foi avisada. Item 6 (1.0.32+33): antes o fallback
+        // entrava sem checar o histórico, então a mesma encomenda
+        // era avisada de novo por aqui.
+        final fallbackNotified = await supabase.getNotifiedPackageIds(
+            [fallbackPackage.id]);
+        if (!fallbackNotified.contains(fallbackPackage.id)) {
+          packages = [fallbackPackage];
+        }
       }
       if (packages.isEmpty) {
         if (!context.mounted) return false;
@@ -153,14 +161,14 @@ class ResidentNotifier {
       // com vários pacotes).
       message = message.replaceAll(RegExp(r' {2,}'), ' ');
 
-      final rawPhone = resident.whatsapp?.trim() ?? '';
-      // Normalize: strip non-digits, ensure +55 prefix for Brazil
-      final digits = rawPhone.replaceAll(RegExp(r'[^\d]'), '');
-      final residentPhone = digits.isEmpty
-          ? ''
-          : digits.startsWith('55')
-              ? '+$digits'
-              : '+55$digits';
+      // Item 3 (1.0.32+33): o número gravado já é a forma canônica
+      // (só dígitos, com 55). O código antigo remontava o número
+      // com startsWith('55') — DDD 55 virava código do país — e
+      // montava o wa.me COM o '+' ("wa.me/+55..."), fora do
+      // formato internacional documentado. Números antigos
+      // gravados sem o 55 (11 dígitos) ainda são aceitos aqui.
+      final residentPhone =
+          TextNormalize.normalizeWhatsapp(resident.whatsapp ?? '');
       if (residentPhone.isEmpty) {
         if (!context.mounted) return false;
         ScaffoldMessenger.of(context).showSnackBar(
@@ -171,10 +179,22 @@ class ResidentNotifier {
         );
         return false;
       }
+      if (!TextNormalize.isValidWhatsapp(residentPhone)) {
+        if (!context.mounted) return false;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'WhatsApp do morador inválido — confira o número '
+              'com DDD no cadastro do morador.',
+            ),
+            backgroundColor: AppColors.pending,
+          ),
+        );
+        return false;
+      }
 
-      // Open WhatsApp with the message
-      final encodedMessage = Uri.encodeComponent(message);
-      final whatsappUrl = 'https://wa.me/$residentPhone?text=$encodedMessage';
+      // Open WhatsApp with the message (wa.me: só dígitos, sem '+').
+      final whatsappUrl = TextNormalize.waMeUrl(residentPhone, message);
 
       // R1: o aviso só é gravado DEPOIS que o WhatsApp abre — e só
       // depois que o porteiro confirma que enviou. Antes a
@@ -281,3 +301,4 @@ class ResidentNotifier {
     }
   }
 }
+

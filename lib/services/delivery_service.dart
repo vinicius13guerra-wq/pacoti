@@ -303,13 +303,23 @@ class DeliveryService {
   /// Nome de quem está operando (item 11): nome do perfil, ou o
   /// e-mail do login quando o perfil não carrega. Vai para
   /// `entregue_por` em cada entrega confirmada.
+  ///
+  /// Item 4 (1.0.32+33): o e-mail do porteiro é SINTETIZADO
+  /// (u<cod>@c<cond>.pacoti.app — AuthService.syntheticEmail) e
+  /// nunca pode aparecer como nome — nem em `entregue_por` nem em
+  /// `registrado_por_nome` (que também usa este método). Sem
+  /// perfil, devolve null em vez do código; contas por e-mail
+  /// real (síndico/master antigos) continuam com o e-mail como
+  /// fallback, porque é um endereço de verdade.
   Future<String?> currentOperatorName() async {
     try {
       final profile = await SupabaseService().getCurrentUserProfile();
       final name = profile?.displayName.trim();
       if (name != null && name.isNotEmpty) return name;
     } catch (_) {}
-    return _client.auth.currentUser?.email;
+    final email = _client.auth.currentUser?.email;
+    if (email == null || email.contains('@pacoti.app')) return null;
+    return email;
   }
 
   /// Item 5 (1.0.30+31): retirada em lote — UM único código retira
@@ -378,3 +388,4 @@ class DeliveryService {
     }).eq('id', packageId);
   }
 }
+

@@ -46,6 +46,16 @@ class DeliveryType {
       iconEmoji: '\u{1F457}',
       color: Color(0xFF000000),
     ),
+    // Item 5 (1.0.32+33): TikTok Shop — entra no dropdown do
+    // cadastro (PackageTypeSelector lê esta lista) e, pelo nome,
+    // resolve para o UUID da linha criada pela migration 017 via
+    // ensureDeliveryType. Antes de 'Outros', que fecha a lista.
+    DeliveryType(
+      id: 'tiktok_shop',
+      name: 'TikTok Shop',
+      iconEmoji: '\u{1F3B5}',
+      color: Color(0xFFFE2C55),
+    ),
     DeliveryType(
       id: 'outros',
       name: 'Outros',
@@ -63,3 +73,4 @@ class DeliveryType {
     isCustom: true,
   );
 }
+

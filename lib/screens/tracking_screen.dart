@@ -326,17 +326,24 @@ class _TrackingScreenState extends State<TrackingScreen> {
   /// botão mostra "Avisando..." com spinner na hora do toque — o
   /// notifier faz várias chamadas de rede antes de qualquer retorno,
   /// e sem isso o toque parecia não ter feito nada.
-  Future<void> _notifyResident(Package pkg) async {
+  /// Item 6 (1.0.32+33): devolve true quando o aviso foi confirmado.
+  /// Nesse caso recarrega a lista em silêncio para o card mostrar
+  /// "Notificado em" e desabilitar o botão na hora — antes o pacote
+  /// em memória continuava com lastNotifiedAt nulo e o botão ficava
+  /// habilitado até o próximo reload, permitindo tocar de novo.
+  Future<bool> _notifyResident(Package pkg) async {
     final resident = pkg.resident;
-    if (resident == null) return;
-    if (_notifyingIds.contains(pkg.id)) return;
+    if (resident == null) return false;
+    if (_notifyingIds.contains(pkg.id)) return false;
     setState(() => _notifyingIds.add(pkg.id));
     try {
-      await ResidentNotifier.notifyResident(
+      final notified = await ResidentNotifier.notifyResident(
         context,
         resident,
         fallbackPackage: pkg,
       );
+      if (notified && mounted) _loadPackages(silent: true);
+      return notified;
     } finally {
       if (mounted) setState(() => _notifyingIds.remove(pkg.id));
     }
@@ -696,19 +703,30 @@ class _TrackingScreenState extends State<TrackingScreen> {
         filteredPackages.where((p) => p.status == 'recebido').toList();
     final others =
         filteredPackages.where((p) => p.status != 'recebido').toList();
-    // Item 6 (1.0.31+32): entregues em ordem cronológica de baixa —
-    // quem recebeu baixa por último aparece por último. Cobre o
-    // caminho sem resumo (009), onde o status filtra no cliente e a
-    // lista vem por recebimento; com resumo o servidor já ordena
-    // por data_entrega e o sort é neutro (o sort do Dart é estável).
-    // Sem data de entrega (ex.: cancelada) vai para o fim.
+    // Item 6 (1.0.31+32, revisto 1.0.32+33): entregues em ordem
+    // cronológica de baixa — quem recebeu baixa por último aparece
+    // por último. Este sort é a autoridade da ordem em TODOS os
+    // caminhos: com resumo (009) o servidor já ordena por
+    // data_entrega e o sort confirma (o sort do Dart é estável);
+    // sem resumo, onde o status filtra no cliente e a lista vem
+    // por recebimento, é ele que ordena.
+    //
+    // Ordem total (item 1, 1.0.32+33): a chave é o instante
+    // efetivo da baixa — data_entrega, ou data_recebimento quando
+    // a baixa não tem hora gravada (ex.: entregue sem
+    // data_entrega). Sem o fallback, essas linhas iam para o fim
+    // em ordem arbitrária — e a ordem arbitrária era diferente em
+    // cada caminho (recebimento DESC sem resumo, data_entrega ASC
+    // com resumo). Desempate por recebimento e id: duas baixas no
+    // mesmo instante (ex.: lote) têm posição determinística.
     others.sort((a, b) {
-      final da = a.deliveredAt;
-      final db = b.deliveredAt;
-      if (da == null && db == null) return 0;
-      if (da == null) return 1;
-      if (db == null) return -1;
-      return da.compareTo(db);
+      final da = a.deliveredAt ?? a.receivedAt;
+      final db = b.deliveredAt ?? b.receivedAt;
+      final byDelivered = da.compareTo(db);
+      if (byDelivered != 0) return byDelivered;
+      final byReceived = a.receivedAt.compareTo(b.receivedAt);
+      if (byReceived != 0) return byReceived;
+      return a.id.compareTo(b.id);
     });
     final groups = <String, List<Package>>{};
     for (final pkg in pending) {

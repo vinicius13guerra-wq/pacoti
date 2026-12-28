@@ -435,7 +435,15 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
     // Item 6: registra qual porteiro fez cada encomenda (colunas
     // registrado_por / registrado_por_nome, criadas no Supabase em
     // 21/12/2026). O id do usuário (Supabase Auth) é string, por isso text.
+    // Item 4 (1.0.32+33): registrado_por_nome recebia registrar?.email —
+    // e o e-mail do porteiro é SINTETIZADO (u<cod>@c<cond>.pacoti.app,
+    // ver AuthService.syntheticEmail), por isso a folha "Registrado por"
+    // mostrava um código estranho com pacoti.app no final. Agora vai o
+    // nome do perfil (o mesmo que a tela já exibe em "Registrando
+    // como:"); sem perfil, grava null em vez do código — a folha só
+    // mostra a linha quando há nome.
     final registrar = supabase.currentUser;
+    final registrarNome = await DeliveryService().currentOperatorName();
     await supabase.createPackages([
       for (final item in items)
         {
@@ -446,7 +454,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
           'foto_url': null,
           'destinatario': destinatario,
           'registrado_por': registrar?.id,
-          'registrado_por_nome': registrar?.email,
+          'registrado_por_nome': registrarNome,
           // O código de retirada de 6 dígitos nasce aqui, no registro:
           // antes ele só era criado na hora de notificar, e a mensagem
           // padrão do WhatsApp nem o incluía, então o morador nunca o
@@ -1463,4 +1471,5 @@ class _PackageInput {
     this.tipoEntregaOutro,
   });
 }
+
 

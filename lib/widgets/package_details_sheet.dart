@@ -375,8 +375,14 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                         // encomenda — registrado desde 21/12/2026
                         // (registrado_por_nome); nulo em registros
                         // antigos.
+                        // Item 4 (1.0.32+33): linhas antigas carregam
+                        // o e-mail sintetizado do Auth
+                        // (u<cod>@c<cond>.pacoti.app) em vez do nome
+                        // — a linha some até a limpeza dos dados
+                        // (ver REPORT.md) em vez de exibir o código.
                         if (pkg.registradoPorNome != null &&
-                            pkg.registradoPorNome!.isNotEmpty)
+                            pkg.registradoPorNome!.isNotEmpty &&
+                            !pkg.registradoPorNome!.contains('@pacoti.app'))
                           _InfoRow(
                             label: 'Registrado por',
                             value: pkg.registradoPorNome!,
@@ -419,8 +425,14 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                             _InfoRow(
                                 label: 'Autorizado por',
                                 value: pkg.retiranteAutorizadoPor!),
+                          // Item 4: mesmo guarda do "Registrado por"
+                          // — entregue_por antigo pode trazer o
+                          // e-mail sintetizado (u<cod>@c<cond>
+                          // .pacoti.app) quando o perfil não carregou
+                          // na entrega; a linha some até a limpeza.
                           if (pkg.entreguePor != null &&
-                              pkg.entreguePor!.isNotEmpty)
+                              pkg.entreguePor!.isNotEmpty &&
+                              !pkg.entreguePor!.contains('@pacoti.app'))
                             _InfoRow(
                                 label: 'Porteiro que entregou',
                                 value: pkg.entreguePor!),
@@ -1169,3 +1181,4 @@ class _Timeline extends StatelessWidget {
     );
   }
 }
+
