@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
+import '../utils/sql_fallback.dart';
 import 'role_service.dart';
 import 'session_service.dart';
 import 'supabase_service.dart';
@@ -230,19 +231,15 @@ class AuthService {
     required String newPassword,
   }) async {
     try {
-      await Supabase.instance.client.rpc(
+      await SqlFallback.rpc(
+        Supabase.instance.client,
         'reset_user_password',
-        params: {'p_user_id': userId, 'p_new_password': newPassword},
+        {'p_user_id': userId, 'p_new_password': newPassword},
       );
+    } on MissingSqlException {
+      rethrow;
     } on PostgrestException catch (e) {
       throw Exception(e.message);
-    } catch (e) {
-      if (e.toString().contains('reset_user_password')) {
-        throw Exception(
-          'Falta rodar o SQL novo no Supabase (função reset_user_password).',
-        );
-      }
-      rethrow;
     }
   }
 
