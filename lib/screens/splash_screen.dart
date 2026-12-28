@@ -3,7 +3,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/app_theme.dart';
-import '../services/auth_service.dart';
+import '../services/session_flow.dart';
 import '../services/session_service.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -81,12 +81,7 @@ class _SplashScreenState extends State<SplashScreen>
       // Sessão por turno: porteiro com o turno vencido volta para
       // o login (com o motivo), em vez de entrar no app.
       if (await SessionService().isShiftExpired()) {
-        await AuthService().signOut();
-        if (!mounted) return;
-        Navigator.of(context).pushReplacementNamed(
-          '/auth',
-          arguments: await SessionService().shiftEndedMessageText(),
-        );
+        await SessionFlow.handleShiftExpired(context);
         return;
       }
       Navigator.of(context).pushReplacementNamed('/home');
