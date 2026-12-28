@@ -4,6 +4,8 @@ import 'package:google_mlkit_barcode_scanning/google_mlkit_barcode_scanning.dart
 import 'package:image_picker/image_picker.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../utils/text_normalize.dart';
+
 class BarcodeService {
   static final BarcodeService _instance = BarcodeService._internal();
   factory BarcodeService() => _instance;
@@ -37,6 +39,24 @@ class BarcodeService {
       // Não é JSON válido: devolve o valor original.
     }
     return value;
+  }
+
+  /// Postel (item 10): aceita espaços e traços no código ("123 456",
+  /// "123-456") — normaliza para só dígitos antes de validar.
+  /// Códigos antigos com letras passam como estão (o pickupCode só
+  /// vale para o caso só-dígitos).
+  ///
+  /// Não é o `extractTrackingCode`: ele tira espaços/traços de
+  /// qualquer código (inclusive com letras) e desembrulha JSON —
+  /// para o código de retirada digitado, um código com letras
+  /// passa como está, por isso a normalização própria fica aqui,
+  /// compartilhada pelas folhas de entrega.
+  static String normalizePickupCode(String input) {
+    final raw = input.trim();
+    if (RegExp(r'^[\d\s-]+$').hasMatch(raw)) {
+      return TextNormalize.pickupCode(raw);
+    }
+    return raw;
   }
 
   late final BarcodeScanner _barcodeScanner = BarcodeScanner(
