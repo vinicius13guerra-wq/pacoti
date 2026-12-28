@@ -1,16 +1,15 @@
 import 'dart:typed_data';
 
-import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../models/package.dart';
+import '../utils/app_datetime.dart';
 
 /// Gera o recibo de entrega em PDF (para o morador que não tem o app).
 class ReceiptPdf {
   static Future<Uint8List> build(Package pkg, {String? publicUrl}) async {
     final doc = pw.Document();
-    final fmt = DateFormat('dd/MM/yyyy HH:mm');
     final proof = pkg.deliveryProof;
 
     doc.addPage(
@@ -40,7 +39,8 @@ class ReceiptPdf {
                   'Bloco ${pkg.resident!.block}, Apto ${pkg.resident!.apartment}'),
             if (pkg.destinatario != null)
               _row('Destinatário no rótulo', pkg.destinatario!),
-            _row('Recebido na portaria', fmt.format(pkg.receivedAt.toLocal())),
+            _row('Recebido na portaria',
+                AppDateTime.formatDateTime(pkg.receivedAt)),
             pw.SizedBox(height: 12),
             pw.Text('Entrega',
                 style:
@@ -50,7 +50,7 @@ class ReceiptPdf {
                 'Entregue em',
                 pkg.deliveredAt == null
                     ? '—'
-                    : fmt.format(pkg.deliveredAt!.toLocal())),
+                    : AppDateTime.formatDateTime(pkg.deliveredAt!)),
             _row('Quem recebeu', pkg.retiranteNome ?? '—'),
             if (pkg.retiranteDocumento != null)
               _row('Documento', pkg.retiranteDocumento!),
