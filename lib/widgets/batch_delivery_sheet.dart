@@ -1,14 +1,13 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../config/app_theme.dart';
 import '../models/package.dart';
+import '../services/barcode_service.dart';
 import '../services/delivery_service.dart';
-import '../utils/text_normalize.dart';
 import '../widgets/app_grid.dart';
-import 'shake_field.dart';
+import 'code_entry_field.dart';
 
 /// Retirada em lote (item 5, 1.0.30+31): UM único código retira
 /// 2+ encomendas do MESMO morador — o código de qualquer encomenda
@@ -36,47 +35,32 @@ class BatchDeliverySheet extends StatefulWidget {
 
 class _BatchDeliverySheetState extends State<BatchDeliverySheet> {
   final _codeCtrl = TextEditingController();
+  final _codeField = CodeEntryFieldController();
   bool _isLoading = false;
   List<Package>? _delivered;
-  String? _codeError;
-  int _shakeCount = 0;
 
   @override
   void dispose() {
     _codeCtrl.dispose();
+    _codeField.dispose();
     super.dispose();
   }
 
-  /// Postel (item 10): aceita espaços e traços no código ("123 456",
-  /// "123-456") — normaliza para só dígitos antes de validar.
-  /// Códigos antigos com letras passam como estão (o pickupCode só
-  /// vale para o caso só-dígitos).
-  String _normalizePickupCode(String input) {
-    final raw = input.trim();
-    if (RegExp(r'^[\d\s-]+$').hasMatch(raw)) {
-      return TextNormalize.pickupCode(raw);
-    }
-    return raw;
-  }
-
   Future<void> _confirm() async {
-    final code = _normalizePickupCode(_codeCtrl.text);
+    final code = BarcodeService.normalizePickupCode(_codeCtrl.text);
     // Item 9: código errado (ou em branco) NÃO fecha a folha — o
     // campo balança, fica com a borda vermelha e diz o que fazer.
     if (code.isEmpty) {
-      setState(() {
-        _codeError = 'Informe o código de retirada.';
-        _shakeCount++;
-      });
+      _codeField.showError('Informe o código de retirada.');
       return;
     }
+    _codeField.clearError();
     setState(() {
       _isLoading = true;
-      _codeError = null;
     });
     try {
       final service = DeliveryService();
-      final delivered = await service.confirmBatchDelivery(
+      final result = await service.confirmBatchDelivery(
         packages: widget.packages,
         codigoRetirada: code,
         retiranteNome:
@@ -85,23 +69,37 @@ class _BatchDeliverySheetState extends State<BatchDeliverySheet> {
         entreguePor: await service.currentOperatorName(),
       );
       if (!mounted) return;
-      setState(() {
-        _delivered = delivered;
-        _isLoading = false;
-      });
+      if (result.failed.isEmpty) {
+        setState(() {
+          _delivered = result.delivered;
+          _isLoading = false;
+        });
+      } else {
+        // Falha no meio do lote: as entregues ficam no resultado
+        // (parcial explícito), mas a folha mostra o mesmo erro de
+        // antes — o campo balança e a folha continua aberta.
+        final msg = result.failed.first.error
+            .toString()
+            .replaceFirst('Invalid argument(s): ', '');
+        setState(() {
+          _isLoading = false;
+        });
+        _codeField.showError(msg.contains('Código incorreto')
+            ? msg
+            : 'Não foi possível confirmar: $msg');
+      }
     } catch (e) {
       if (!mounted) return;
       final msg = e.toString().replaceFirst('Invalid argument(s): ', '');
       setState(() {
         _isLoading = false;
-        // Item 9: erro de código fica no campo (shake + vermelho);
-        // qualquer outro erro vai para o mesmo lugar, com a mensagem
-        // do serviço — a folha continua aberta nos dois casos.
-        _codeError = msg.contains('Código incorreto')
-            ? msg
-            : 'Não foi possível confirmar: $msg';
-        _shakeCount++;
       });
+      // Item 9: erro de código fica no campo (shake + vermelho);
+      // qualquer outro erro vai para o mesmo lugar, com a mensagem
+      // do serviço — a folha continua aberta nos dois casos.
+      _codeField.showError(msg.contains('Código incorreto')
+          ? msg
+          : 'Não foi possível confirmar: $msg');
     }
   }
 
@@ -210,38 +208,12 @@ class _BatchDeliverySheetState extends State<BatchDeliverySheet> {
                 }),
                 if (!done) ...[
                   const SizedBox(height: 4),
-                  ShakeField(
-                    shakeCount: _shakeCount,
-                    child: TextFormField(
-                      controller: _codeCtrl,
-                      enabled: !_isLoading,
-                      // Teclado completo: códigos antigos podem ter
-                      // letras (ver delivery_sheet).
-                      keyboardType: TextInputType.text,
-                      textCapitalization: TextCapitalization.characters,
-                      inputFormatters: [
-                        LengthLimitingTextInputFormatter(6),
-                      ],
-                      onChanged: (_) {
-                        if (_codeError != null) {
-                          setState(() => _codeError = null);
-                        }
-                      },
-                      style: const TextStyle(
-                        // Von Restorff (item 8): o código é o
-                        // elemento mais saliente da confirmação
-                        // — dígitos grandes e espaçados.
-                        fontSize: 20,
-                        letterSpacing: 4,
-                        fontFeatures: [FontFeature.tabularFigures()],
-                      ),
-                      decoration: InputDecoration(
-                        labelText: 'Código de retirada',
-                        hintText: 'Código de 6 dígitos',
-                        prefixIcon: const Icon(Icons.key_outlined),
-                        errorText: _codeError,
-                      ),
-                    ),
+                  CodeEntryField(
+                    controller: _codeCtrl,
+                    fieldController: _codeField,
+                    enabled: !_isLoading,
+                    labelText: 'Código de retirada',
+                    hintText: 'Código de 6 dígitos',
                   ),
                 ],
                 if (done) ...[
