@@ -6,6 +6,7 @@ import '../services/admin_service.dart';
 import '../services/audit_service.dart';
 import '../services/role_service.dart';
 import '../services/supabase_service.dart';
+import '../widgets/app_grid.dart';
 
 /// Relatórios do Pacoti (só admin_master e admin_condominio).
 ///
@@ -409,7 +410,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
           : RefreshIndicator(
               onRefresh: _load,
               child: ListView(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(AppGrid.margin),
                 children: [
                   // Item 5 (Miller): os cards e listas já vinham numa
                   // lista única e longa sem agrupar o topo — filtros
@@ -438,12 +439,14 @@ class _ReportsScreenState extends State<ReportsScreen> {
       if (k == _ReportKind.condominios) return _isMaster;
       return true;
     }).toList();
+    // Grid de 8 colunas: 2 botões por fileira, cada um com span 4,
+    // gutter do grid (era 12).
     return GridView.count(
       crossAxisCount: 2,
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 12,
-      crossAxisSpacing: 12,
+      mainAxisSpacing: AppGrid.gutter,
+      crossAxisSpacing: AppGrid.gutter,
       childAspectRatio: 1.6,
       children: [
         for (final kind in kinds)
@@ -739,8 +742,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
         ),
     ];
     return Wrap(
-      spacing: 12,
-      runSpacing: 12,
+      spacing: AppGrid.gutter,
+      runSpacing: AppGrid.gutter,
       children: cards,
     );
   }
@@ -923,7 +926,10 @@ class _ReportButton extends StatelessWidget {
       margin: EdgeInsets.zero,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
+        // Concêntrico com o Card (r=16, gap 0): o splash acompanha
+        // o canto do card em vez de ficar 4px para dentro (era 12).
+        borderRadius:
+            BorderRadius.circular(AppRadii.concentric(AppRadii.card, 0)),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../config/app_theme.dart';
+import '../widgets/app_grid.dart';
 
 class FilterBottomSheet extends StatefulWidget {
   final Map<String, dynamic> initialFilters;
@@ -128,9 +129,9 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
     required VoidCallback onClear,
   }) {
     final colorScheme = Theme.of(context).colorScheme;
-    return Expanded(
-      child: InkWell(
-        onTap: () => _selectDate(context, value, onPicked),
+    // Sem Expanded aqui: o tamanho vem do GridSpan do _dateRangeRow.
+    return InkWell(
+      onTap: () => _selectDate(context, value, onPicked),
         borderRadius: BorderRadius.circular(12),
         child: InputDecorator(
           decoration: InputDecoration(
@@ -168,7 +169,6 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
             overflow: TextOverflow.ellipsis,
           ),
         ),
-      ),
     );
   }
 
@@ -194,20 +194,26 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
               ),
         ),
         const SizedBox(height: 8),
-        Row(
-          children: [
-            _dateField(
-              label: 'De',
-              value: from,
-              onPicked: onFrom,
-              onClear: onClearFrom,
+        // Grid: De e Até lado a lado, span 4 + span 4.
+        GridRow(
+          spans: [
+            GridSpan(
+              span: 4,
+              child: _dateField(
+                label: 'De',
+                value: from,
+                onPicked: onFrom,
+                onClear: onClearFrom,
+              ),
             ),
-            const SizedBox(width: 12),
-            _dateField(
-              label: 'Até',
-              value: to,
-              onPicked: onTo,
-              onClear: onClearTo,
+            GridSpan(
+              span: 4,
+              child: _dateField(
+                label: 'Até',
+                value: to,
+                onPicked: onTo,
+                onClear: onClearTo,
+              ),
             ),
           ],
         ),
@@ -228,7 +234,7 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
       decoration: BoxDecoration(
         color: Theme.of(context).cardTheme.color ?? Theme.of(context).colorScheme.surface,
         borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(16),
+          top: Radius.circular(AppRadii.sheetTop),
         ),
       ),
       // Item 3 (1.0.31+32): o botão "Aplicar Filtros" ficava no
@@ -239,8 +245,8 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
       // padding inferior do sistema (barra de navegação/gestos) ao
       // padding do teclado para o botão terminar acima da barra.
       padding: EdgeInsets.only(
-        left: 16,
-        right: 16,
+        left: AppGrid.margin,
+        right: AppGrid.margin,
         top: 16,
         bottom: MediaQuery.of(context).viewInsets.bottom +
             MediaQuery.of(context).padding.bottom +
@@ -291,9 +297,11 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
             ),
           ),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
+          // Grid: Bloco e Apto lado a lado, span 4 + span 4.
+          GridRow(
+            spans: [
+              GridSpan(
+                span: 4,
                 child: TextField(
                   controller: _blockController,
                   textCapitalization: TextCapitalization.characters,
@@ -304,8 +312,8 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
                   ),
                 ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
+              GridSpan(
+                span: 4,
                 child: TextField(
                   controller: _apartmentController,
                   decoration: InputDecoration(
@@ -360,20 +368,25 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
             onClearTo: () => setState(() => _notifiedDateTo = null),
           ),
           const SizedBox(height: 24),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: _apply,
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.azul,
-                foregroundColor: Colors.white,
-                minimumSize: const Size(double.infinity, 48),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(13),
+          // Grid: o botão principal ocupa as 8 colunas.
+          GridRow(
+            spans: [
+              GridSpan(
+                span: 8,
+                child: FilledButton(
+                  onPressed: _apply,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.azul,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(double.infinity, 48),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                  ),
+                  child: const Text('Aplicar Filtros'),
                 ),
               ),
-              child: const Text('Aplicar Filtros'),
-            ),
+            ],
           ),
         ],
         ),

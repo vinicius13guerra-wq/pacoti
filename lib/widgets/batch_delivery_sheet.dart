@@ -7,6 +7,7 @@ import '../config/app_theme.dart';
 import '../models/package.dart';
 import '../services/delivery_service.dart';
 import '../utils/text_normalize.dart';
+import '../widgets/app_grid.dart';
 import 'shake_field.dart';
 
 /// Retirada em lote (item 5, 1.0.30+31): UM único código retira
@@ -114,14 +115,14 @@ class _BatchDeliverySheetState extends State<BatchDeliverySheet> {
     return Container(
       decoration: BoxDecoration(
         color: Theme.of(context).cardTheme.color ?? Theme.of(context).colorScheme.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadii.sheetTop)),
       ),
       child: SafeArea(
         top: false,
         child: Padding(
           padding: EdgeInsets.only(
-            left: 16,
-            right: 16,
+            left: AppGrid.margin,
+            right: AppGrid.margin,
             top: 12,
             bottom: 24 + MediaQuery.of(context).viewInsets.bottom,
           ),

@@ -10,6 +10,7 @@ import '../models/package.dart';
 import '../services/delivery_service.dart';
 import '../services/supabase_service.dart';
 import '../utils/text_normalize.dart';
+import '../widgets/app_grid.dart';
 import '../widgets/shake_field.dart';
 import '../widgets/signature_pad.dart';
 
@@ -357,7 +358,7 @@ class _DeliverySheetState extends State<DeliverySheet> {
     return Container(
       decoration: BoxDecoration(
         color: Theme.of(context).cardTheme.color ?? Theme.of(context).colorScheme.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadii.sheetTop)),
       ),
       child: SafeArea(
         top: false,
@@ -378,7 +379,8 @@ class _DeliverySheetState extends State<DeliverySheet> {
                     Flexible(
                       child: SingleChildScrollView(
                         padding:
-                            const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                            const EdgeInsets.fromLTRB(
+                                AppGrid.margin, 12, AppGrid.margin, 16),
                         child: Form(
                           key: _formKey,
                           child: Column(
@@ -809,7 +811,8 @@ class _DeliverySheetState extends State<DeliverySheet> {
                     // podia passar despercebido.
                     if (_erro != null)
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                        padding: const EdgeInsets.fromLTRB(
+                            AppGrid.margin, 4, AppGrid.margin, 8),
                         child: Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
@@ -840,7 +843,8 @@ class _DeliverySheetState extends State<DeliverySheet> {
                         ),
                       ),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                      padding: const EdgeInsets.fromLTRB(
+                          AppGrid.margin, 0, AppGrid.margin, 24),
                       child: FilledButton.icon(
                         onPressed: _isLoading ? null : _confirmar,
                         style: FilledButton.styleFrom(
@@ -885,12 +889,13 @@ class _DeliverySheetState extends State<DeliverySheet> {
       decoration: BoxDecoration(
         color: Theme.of(context).cardTheme.color ??
             Theme.of(context).colorScheme.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadii.sheetTop)),
       ),
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
+          padding: const EdgeInsets.fromLTRB(
+              AppGrid.margin, 24, AppGrid.margin, 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,

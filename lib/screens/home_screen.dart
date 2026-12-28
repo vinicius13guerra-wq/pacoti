@@ -1,10 +1,12 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../services/auth_service.dart';
 import '../services/supabase_service.dart';
 import '../models/package.dart';
 import '../models/user_profile.dart';
+import '../widgets/app_grid.dart';
 import '../widgets/load_error_state.dart';
 import '../widgets/package_card.dart';
 import '../config/app_theme.dart';
@@ -233,17 +235,24 @@ class _HomeScreenState extends State<HomeScreen> {
         Theme.of(context).cardTheme.color ?? colorScheme.surface;
 
     return Scaffold(
+      // Hero full bleed (Reel): a AppBar É o topo do hero — mesmo
+      // marrom (#4A3122), sem elevação e sem costura, do topo da
+      // tela (atrás da barra de status) até o banner. Por isso o
+      // logo aqui é só o símbolo azul nos dois temas: o wordmark
+      // azul-marinho da logo colorida some sobre o marrom. Os ícones
+      // da barra de status são claros (SystemUiOverlayStyle.light)
+      // porque o topo é sempre marrom, mesmo rolando a tela.
       appBar: AppBar(
+        backgroundColor: AppColors.marrom,
+        foregroundColor: AppColors.papelao,
+        systemOverlayStyle: SystemUiOverlayStyle.light,
         leading: IconButton(
           icon: const Icon(Icons.menu_rounded),
           onPressed: widget.onOpenDrawer,
           tooltip: 'Menu',
         ),
-        // Logo colorida no claro; no escuro só o símbolo azul —
-        // o P é azul em todo lugar e o wordmark azul-marinho da
-        // logo colorida sumiria sobre o fundo escuro.
         title: SvgPicture.asset(
-          isDark ? 'assets/images/simbolo.svg' : 'assets/images/logo.svg',
+          'assets/images/simbolo.svg',
           height: 28,
           placeholderBuilder: (_) => const Text(
             'Pacoti',
@@ -273,206 +282,220 @@ class _HomeScreenState extends State<HomeScreen> {
                   )
                 : SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                padding: const EdgeInsets.only(bottom: 24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Hero Welcome Banner
+                    // Hero full bleed: largura total, sem margem e
+                    // sem raio no topo — o marrom da AppBar continua
+                    // aqui, do topo da tela até o fim do banner.
                     _HeroBanner(
                       pendingCount: _pendingCount,
                       firstName: _firstName,
                       onQuickRegister: () => widget.onNavigateToTab?.call(1),
                     ),
-                    const SizedBox(height: 20),
+                    // O resto do conteúdo volta para a margem do grid.
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: AppGrid.margin),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const SizedBox(height: 20),
 
-                    // Quick stats with count-up animation
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _StaggeredItem(
-                            index: 0,
-                            child: _StatCard(
-                              icon: Icons.inventory_2_rounded,
-                              label: 'Pendentes',
-                              value: _pendingCount,
-                              color: isDark
-                                  ? AppColors.darkPending
-                                  : AppColors.pending,
-                              onTap: () =>
+                          // Quick stats with count-up animation
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _StaggeredItem(
+                                  index: 0,
+                                  child: _StatCard(
+                                    icon: Icons.inventory_2_rounded,
+                                    label: 'Pendentes',
+                                    value: _pendingCount,
+                                    color: isDark
+                                        ? AppColors.darkPending
+                                        : AppColors.pending,
+                                    onTap: () =>
+                                        _openTrackingWithFilter('recebido'),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: AppGrid.gutter),
+                              Expanded(
+                                child: _StaggeredItem(
+                                  index: 1,
+                                  child: _StatCard(
+                                    icon: Icons.verified_rounded,
+                                    label: 'Entregues',
+                                    value: _deliveredCount,
+                                    color: colorScheme.onSurfaceVariant,
+                                    onTap: () =>
+                                        _openTrackingWithFilter('entregue'),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: AppGrid.gutter),
+                              Expanded(
+                                child: _StaggeredItem(
+                                  index: 2,
+                                  child: _StatCard(
+                                    icon: Icons.groups_rounded,
+                                    label: 'Moradores',
+                                    value: _residentsCount,
+                                    color: linkColor,
+                                    onTap: () => widget.onNavigateToTab?.call(3),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 24),
+
+                          // Zeigarnik (item 16): indicador de pendências
+                          // visível sem abrir outra tela. Só aparece quando
+                          // há algo pendente; o toque leva à lista
+                          // correspondente (Rastreio para as encomendas
+                          // paradas, área de administração para os pedidos
+                          // de senha).
+                          if (_oldPendingCount > 0 || _passwordRequestCount > 0) ...[
+                            _PendingAttentionCard(
+                              oldPendingCount: _oldPendingCount,
+                              passwordRequestCount: _passwordRequestCount,
+                              onOldPendingTap: () =>
                                   _openTrackingWithFilter('recebido'),
+                              onPasswordRequestsTap: () {
+                                // AppRoutes.admin ('/admin'): rota nomeada
+                                // existente. Sem importar routes.dart aqui
+                                // para não criar ciclo (routes.dart importa
+                                // home_screen.dart).
+                                Navigator.of(context).pushNamed('/admin');
+                              },
                             ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: _StaggeredItem(
-                            index: 1,
-                            child: _StatCard(
-                              icon: Icons.verified_rounded,
-                              label: 'Entregues',
-                              value: _deliveredCount,
-                              color: colorScheme.onSurfaceVariant,
-                              onTap: () =>
-                                  _openTrackingWithFilter('entregue'),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: _StaggeredItem(
-                            index: 2,
-                            child: _StatCard(
-                              icon: Icons.groups_rounded,
-                              label: 'Moradores',
-                              value: _residentsCount,
-                              color: linkColor,
-                              onTap: () => widget.onNavigateToTab?.call(3),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 24),
-
-                    // Zeigarnik (item 16): indicador de pendências
-                    // visível sem abrir outra tela. Só aparece quando
-                    // há algo pendente; o toque leva à lista
-                    // correspondente (Rastreio para as encomendas
-                    // paradas, área de administração para os pedidos
-                    // de senha).
-                    if (_oldPendingCount > 0 || _passwordRequestCount > 0) ...[
-                      _PendingAttentionCard(
-                        oldPendingCount: _oldPendingCount,
-                        passwordRequestCount: _passwordRequestCount,
-                        onOldPendingTap: () =>
-                            _openTrackingWithFilter('recebido'),
-                        onPasswordRequestsTap: () {
-                          // AppRoutes.admin ('/admin'): rota nomeada
-                          // existente. Sem importar routes.dart aqui
-                          // para não criar ciclo (routes.dart importa
-                          // home_screen.dart).
-                          Navigator.of(context).pushNamed('/admin');
-                        },
-                      ),
-                      const SizedBox(height: 24),
-                    ],
-
-                    // Sessão por turno: quem está logado e o botão
-                    // para encerrar o turno na troca de porteiro
-                    // (o celular é compartilhado entre os turnos).
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton.icon(
-                        onPressed: _endShift,
-                        icon: const Icon(Icons.logout_rounded, size: 20),
-                        label: Text(
-                          _firstName == null
-                              ? 'Encerrar turno'
-                              : 'Logado como $_firstName — Encerrar turno',
-                        ),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: colorScheme.onSurfaceVariant,
-                          padding:
-                              const EdgeInsets.symmetric(vertical: 12),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(13),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-
-                    // Recent packages
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'Encomendas Recentes',
-                          style: textTheme.titleMedium,
-                        ),
-                        TextButton.icon(
-                          onPressed: () =>
-                              _openTrackingWithFilter('todos'),
-                          style: TextButton.styleFrom(
-                            foregroundColor: linkColor,
-                            // Item 5: altura mínima 48dp de alvo de
-                            // toque (o padrão do TextButton é menor).
-                            minimumSize: const Size(0, 48),
-                          ),
-                          icon:
-                              const Icon(Icons.arrow_forward_rounded, size: 16),
-                          label: const Text('Ver todas'),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    if (_recentPackages.isEmpty)
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(28),
-                        decoration: BoxDecoration(
-                          color: cardColor,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: colorScheme.outline,
-                          ),
-                        ),
-                        child: Column(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(16),
-                              decoration: BoxDecoration(
-                                color: colorScheme.onSurface
-                                    .withValues(alpha: 0.08),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                Icons.inbox_rounded,
-                                size: 40,
-                                color: colorScheme.onSurface,
-                              ),
-                            ),
-                            const SizedBox(height: 14),
-                            Text(
-                              'Nenhuma encomenda registrada',
-                              style: textTheme.titleSmall,
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              'Toque em Novo Protocolo para começar',
-                              style: textTheme.bodySmall,
-                            ),
+                            const SizedBox(height: 24),
                           ],
-                        ),
-                      )
-                    else
-                      ..._recentPackages.asMap().entries.map((entry) {
-                        final idx = entry.key;
-                        final pkg = entry.value;
-                        return TweenAnimationBuilder<double>(
-                          tween: Tween(begin: 0, end: 1),
-                          duration: Duration(milliseconds: 250 + (idx * 70)),
-                          curve: Curves.easeOutCubic,
-                          builder: (context, value, child) {
-                            return Opacity(
-                              opacity: value,
-                              child: Transform.translate(
-                                offset: Offset(0, 14 * (1 - value)),
-                                child: child,
+
+                          // Sessão por turno: quem está logado e o botão
+                          // para encerrar o turno na troca de porteiro
+                          // (o celular é compartilhado entre os turnos).
+                          SizedBox(
+                            width: double.infinity,
+                            child: OutlinedButton.icon(
+                              onPressed: _endShift,
+                              icon: const Icon(Icons.logout_rounded, size: 20),
+                              label: Text(
+                                _firstName == null
+                                    ? 'Encerrar turno'
+                                    : 'Logado como $_firstName — Encerrar turno',
                               ),
-                            );
-                          },
-                          child: Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: PackageCard(
-                              package: pkg,
-                              showActions: false,
-                              onTap: () =>
-                                  _openTrackingWithFilter('todos'),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: colorScheme.onSurfaceVariant,
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 12),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(13),
+                                ),
+                              ),
                             ),
                           ),
-                        );
-                      }),
+                          const SizedBox(height: 24),
+
+                          // Recent packages
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'Encomendas Recentes',
+                                style: AppDisplay.sectionTitle(
+                                  color: colorScheme.onSurface,
+                                ),
+                              ),
+                              TextButton.icon(
+                                onPressed: () =>
+                                    _openTrackingWithFilter('todos'),
+                                style: TextButton.styleFrom(
+                                  foregroundColor: linkColor,
+                                  // Item 5: altura mínima 48dp de alvo de
+                                  // toque (o padrão do TextButton é menor).
+                                  minimumSize: const Size(0, 48),
+                                ),
+                                icon:
+                                    const Icon(Icons.arrow_forward_rounded, size: 16),
+                                label: const Text('Ver todas'),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          if (_recentPackages.isEmpty)
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(28),
+                              decoration: BoxDecoration(
+                                color: cardColor,
+                                borderRadius: BorderRadius.circular(AppRadii.card),
+                                border: Border.all(
+                                  color: colorScheme.outline,
+                                ),
+                              ),
+                              child: Column(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.all(16),
+                                    decoration: BoxDecoration(
+                                      color: colorScheme.onSurface
+                                          .withValues(alpha: 0.08),
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: Icon(
+                                      Icons.inbox_rounded,
+                                      size: 40,
+                                      color: colorScheme.onSurface,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 14),
+                                  Text(
+                                    'Nenhuma encomenda registrada',
+                                    style: textTheme.titleSmall,
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'Toque em Novo Protocolo para começar',
+                                    style: textTheme.bodySmall,
+                                  ),
+                                ],
+                              ),
+                            )
+                          else
+                            ..._recentPackages.asMap().entries.map((entry) {
+                              final idx = entry.key;
+                              final pkg = entry.value;
+                              return TweenAnimationBuilder<double>(
+                                tween: Tween(begin: 0, end: 1),
+                                duration: Duration(milliseconds: 250 + (idx * 70)),
+                                curve: Curves.easeOutCubic,
+                                builder: (context, value, child) {
+                                  return Opacity(
+                                    opacity: value,
+                                    child: Transform.translate(
+                                      offset: Offset(0, 14 * (1 - value)),
+                                      child: child,
+                                    ),
+                                  );
+                                },
+                                child: Padding(
+                                  padding: const EdgeInsets.only(bottom: 8),
+                                  child: PackageCard(
+                                    package: pkg,
+                                    showActions: false,
+                                    onTap: () =>
+                                        _openTrackingWithFilter('todos'),
+                                  ),
+                                ),
+                              );
+                            }),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -496,11 +519,11 @@ class _HeroBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
 
+    // Full bleed: sem raio — o bloco marrom vai de borda a borda.
     return Container(
       width: double.infinity,
-      decoration: BoxDecoration(
+      decoration: const BoxDecoration(
         color: AppColors.marrom,
-        borderRadius: BorderRadius.circular(16),
       ),
       child: Stack(
         children: [
@@ -566,9 +589,7 @@ class _HeroBanner extends StatelessWidget {
                 const SizedBox(height: 14),
                 Text(
                   firstName == null ? 'Olá!' : 'Olá, $firstName!',
-                  style: textTheme.titleLarge?.copyWith(
-                    color: AppColors.cardLight,
-                  ),
+                  style: AppDisplay.greeting(color: AppColors.cardLight),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -626,14 +647,14 @@ class _StatCard extends StatelessWidget {
 
     return Material(
       color: cardColor,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(AppRadii.card),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppRadii.card),
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(AppRadii.card),
             border: Border.all(
               color: colorScheme.outline,
             ),
@@ -700,7 +721,7 @@ class _PendingAttentionCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: cardColor,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppRadii.card),
         border: Border.all(
           color: colorScheme.outline,
         ),
@@ -765,7 +786,7 @@ class _PendingRow extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppRadii.card),
         child: Container(
           constraints: const BoxConstraints(minHeight: 48),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -858,33 +879,43 @@ class _HomeSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const SingleChildScrollView(
-      physics: AlwaysScrollableScrollPhysics(),
-      padding: EdgeInsets.fromLTRB(16, 8, 16, 24),
+    return SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.only(bottom: 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _SkeletonBox(height: 194, radius: 16),
-          SizedBox(height: 20),
-          Row(
-            children: [
-              Expanded(child: _SkeletonBox(height: 140, radius: 16)),
-              SizedBox(width: 10),
-              Expanded(child: _SkeletonBox(height: 140, radius: 16)),
-              SizedBox(width: 10),
-              Expanded(child: _SkeletonBox(height: 140, radius: 16)),
-            ],
+          // Hero full bleed: largura total, sem raio no topo.
+          const _SkeletonBox(height: 194, radius: 0),
+          Padding(
+            padding: const EdgeInsets.symmetric(
+                horizontal: AppGrid.margin),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 20),
+                const Row(
+                  children: [
+                    Expanded(child: _SkeletonBox(height: 140, radius: 16)),
+                    SizedBox(width: AppGrid.gutter),
+                    Expanded(child: _SkeletonBox(height: 140, radius: 16)),
+                    SizedBox(width: AppGrid.gutter),
+                    Expanded(child: _SkeletonBox(height: 140, radius: 16)),
+                  ],
+                ),
+                const SizedBox(height: 24),
+                const _SkeletonBox(height: 48, radius: 13),
+                const SizedBox(height: 24),
+                const _SkeletonBox(width: 180, height: 20),
+                const SizedBox(height: 8),
+                const _SkeletonBox(height: 104, radius: 16),
+                const SizedBox(height: 8),
+                const _SkeletonBox(height: 104, radius: 16),
+                const SizedBox(height: 8),
+                const _SkeletonBox(height: 104, radius: 16),
+              ],
+            ),
           ),
-          SizedBox(height: 24),
-          _SkeletonBox(height: 48, radius: 13),
-          SizedBox(height: 24),
-          _SkeletonBox(width: 180, height: 20),
-          SizedBox(height: 8),
-          _SkeletonBox(height: 104, radius: 16),
-          SizedBox(height: 8),
-          _SkeletonBox(height: 104, radius: 16),
-          SizedBox(height: 8),
-          _SkeletonBox(height: 104, radius: 16),
         ],
       ),
     );

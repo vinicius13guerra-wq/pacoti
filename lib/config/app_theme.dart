@@ -146,6 +146,71 @@ class AppChips {
   );
 }
 
+/// Tipografia display (Reel: título gigante, letras mais juntas).
+/// Roboto — a mesma família do app, sem fonte nova — peso alto
+/// (w800) e tracking apertado (-0.5). Os tamanhos são os de uso:
+/// [greeting] para a saudação da Home (32), [appBarTitle] para os
+/// títulos das telas (24, cabe na AppBar de 56) e [sectionTitle]
+/// para os títulos de seção (22). A cor vem por parâmetro porque
+/// varia com o tema; sem cor, herda a cor do texto ambiente.
+class AppDisplay {
+  static const double _tracking = -0.5;
+
+  static TextStyle greeting({Color? color}) => TextStyle(
+        fontFamily: 'Roboto',
+        fontSize: 32,
+        height: 36 / 32,
+        fontWeight: FontWeight.w800,
+        letterSpacing: _tracking,
+        color: color,
+      );
+
+  static TextStyle appBarTitle({Color? color}) => TextStyle(
+        fontFamily: 'Roboto',
+        fontSize: 24,
+        height: 28 / 24,
+        fontWeight: FontWeight.w800,
+        letterSpacing: _tracking,
+        color: color,
+      );
+
+  static TextStyle sectionTitle({Color? color}) => TextStyle(
+        fontFamily: 'Roboto',
+        fontSize: 22,
+        height: 28 / 22,
+        fontWeight: FontWeight.w800,
+        letterSpacing: _tracking,
+        color: color,
+      );
+}
+
+/// Raios de canto (Apple: cantos concêntricos).
+/// Quando um retângulo arredondado está dentro de outro com o mesmo
+/// centro, o raio interno é o externo menos a distância entre as
+/// bordas — [concentric] — para as curvas ficarem paralelas em vez
+/// de dois raios iguais ou arbitrários. Elementos flutuantes
+/// (botões, campos, chips, selos) não são superfícies aninhadas e
+/// mantêm o próprio raio: a regra só vale para a superfície que
+/// encosta na borda da externa (gap 0) ou corre paralela a ela.
+class AppRadii {
+  /// Raio externo dos cards.
+  static const double card = 16.0;
+
+  /// Raio externo dos diálogos.
+  static const double dialog = 16.0;
+
+  /// Raio do topo das folhas (bottom sheets).
+  static const double sheetTop = 16.0;
+
+  /// Raio interno concêntrico: [outerRadius] menos [gap], nunca
+  /// abaixo de zero. Com gap 0 (superfície colada na borda da
+  /// externa), o raio interno é o mesmo do externo.
+  static double concentric(double outerRadius, double gap) {
+    final r = outerRadius - gap;
+    return r < 0 ? 0 : r;
+  }
+}
+
 /// Escala tipográfica M3 do manual (Roboto). [textColor] é a cor do texto
 /// principal e [secondaryColor] a do texto secundário — marrom/marrom70 no
 /// light, #ECE5D8/#B9A98F no dark.
@@ -167,12 +232,15 @@ TextTheme _buildTextTheme(Color textColor, Color secondaryColor) {
       );
 
   return TextTheme(
+    // Display (Reel): título gigante, letras mais juntas — peso alto e
+    // tracking apertado. Só a tela de cadastro usa displayLarge (o
+    // código gerado, que fica mais legível em negrito).
     displayLarge: style(
-        size: 57, heightPx: 64, weight: FontWeight.w400, letterSpacing: -0.25),
+        size: 57, heightPx: 64, weight: FontWeight.w700, letterSpacing: -0.75),
     displayMedium: style(
-        size: 45, heightPx: 52, weight: FontWeight.w400, letterSpacing: -0.25),
+        size: 45, heightPx: 52, weight: FontWeight.w700, letterSpacing: -0.75),
     displaySmall: style(
-        size: 36, heightPx: 44, weight: FontWeight.w400, letterSpacing: -0.25),
+        size: 36, heightPx: 44, weight: FontWeight.w700, letterSpacing: -0.75),
     headlineLarge: style(size: 32, heightPx: 40, weight: FontWeight.w400),
     headlineMedium: style(size: 28, heightPx: 36, weight: FontWeight.w400),
     headlineSmall: style(size: 24, heightPx: 32, weight: FontWeight.w400),
@@ -241,15 +309,13 @@ class LightTheme {
         backgroundColor: AppColors.background,
         foregroundColor: AppColors.onSurface,
         systemOverlayStyle: SystemUiOverlayStyle.dark,
-        titleTextStyle: textTheme.titleLarge?.copyWith(
-          color: AppColors.onSurface,
-        ),
+        titleTextStyle: AppDisplay.appBarTitle(color: AppColors.onSurface),
       ),
       cardTheme: CardThemeData(
         elevation: 0,
         color: AppColors.cardLight,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppRadii.card),
           side: const BorderSide(color: AppColors.outline, width: 0.5),
         ),
         margin: const EdgeInsets.symmetric(
@@ -441,7 +507,7 @@ class LightTheme {
       dialogTheme: DialogThemeData(
         backgroundColor: AppColors.cardLight,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppRadii.dialog),
         ),
         titleTextStyle: textTheme.titleLarge?.copyWith(
           color: AppColors.onSurface,
@@ -453,7 +519,7 @@ class LightTheme {
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: AppColors.cardLight,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadii.sheetTop)),
         ),
       ),
       dividerTheme: const DividerThemeData(
@@ -597,15 +663,13 @@ class DarkTheme {
         backgroundColor: AppColors.scaffoldDark,
         foregroundColor: AppColors.darkText,
         systemOverlayStyle: SystemUiOverlayStyle.light,
-        titleTextStyle: textTheme.titleLarge?.copyWith(
-          color: AppColors.darkText,
-        ),
+        titleTextStyle: AppDisplay.appBarTitle(color: AppColors.darkText),
       ),
       cardTheme: CardThemeData(
         elevation: 0,
         color: AppColors.cardDark,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppRadii.card),
           side: const BorderSide(color: AppColors.darkBorder, width: 0.5),
         ),
         margin: const EdgeInsets.symmetric(
@@ -797,7 +861,7 @@ class DarkTheme {
       dialogTheme: DialogThemeData(
         backgroundColor: AppColors.cardDark,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppRadii.dialog),
         ),
         titleTextStyle: textTheme.titleLarge?.copyWith(
           color: AppColors.darkText,
@@ -809,7 +873,7 @@ class DarkTheme {
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: AppColors.cardDark,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadii.sheetTop)),
         ),
       ),
       dividerTheme: const DividerThemeData(
