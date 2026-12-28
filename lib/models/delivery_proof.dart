@@ -1,3 +1,6 @@
+import '../utils/app_datetime.dart';
+import 'delivery_method.dart';
+
 /// Dados da entrega de uma encomenda ao morador.
 ///
 /// Guarda quem retirou, como a entrega foi validada e os comprovantes
@@ -58,24 +61,8 @@ class DeliveryProof {
 
   /// Rótulo legível do método de validação.
   String get metodoLabel {
-    switch (metodo) {
-      case 'codigo_retirada':
-        return 'Código de retirada';
-      case 'pin':
-        return 'PIN do morador';
-      case 'assinatura':
-        return 'Assinatura';
-      case 'pin_assinatura':
-        return 'PIN + assinatura';
-      case 'codigo_assinatura':
-        return 'Código de retirada + assinatura';
-      case 'codigo_foto_assinatura':
-        return 'Código + foto do pacote + assinatura';
-      case 'excepcional':
-        return 'Retirada excepcional (justificada)';
-      default:
-        return metodo ?? 'Registro simples';
-    }
+    final method = DeliveryMethod.fromDbValue(metodo);
+    return method?.label ?? metodo ?? 'Registro simples';
   }
 
   /// 'Confirmada' | 'Aguardando confirmação do morador' | 'Contestada'
@@ -99,7 +86,7 @@ class DeliveryProof {
         // UTC com 'Z': um DateTime local sem offset seria lido pelo
         // timestamptz como UTC e a contestação apareceria deslocada
         // em ~3h — mesmo padrão das demais escritas do app.
-        'contestada_em': contestadaEm?.toUtc().toIso8601String(),
+        'contestada_em': AppDateTime.toUtcIso(contestadaEm),
         'contestacao_motivo': contestacaoMotivo,
       };
 }
