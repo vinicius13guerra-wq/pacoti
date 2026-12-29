@@ -140,6 +140,17 @@ class SupabaseService {
         mensagem: mensagem,
       );
 
+  Future<void> markNotifyStatus({
+    required String packageId,
+    required String status,
+    String? error,
+  }) =>
+      _notifications.markNotifyStatus(
+        packageId: packageId,
+        status: status,
+        error: error,
+      );
+
   // --- Residents ---
   Future<List<Resident>> getResidents({
     String? searchQuery,
@@ -255,4 +266,7 @@ class SupabaseService {
     required String message,
   }) =>
       _whatsApp.saveWhatsAppSettings(phone: phone, message: message);
+
+  Future<Map<String, String?>> getEvolutionSettings() =>
+      _whatsApp.getEvolutionSettings();
 }

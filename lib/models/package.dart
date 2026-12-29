@@ -69,6 +69,17 @@ class Package {
   final DateTime? contestadaEm;
   final String? contestacaoMotivo;
 
+  /// Estado da última tentativa de aviso (item 6, 1.0.35+36):
+  /// null = nunca tentado; 'ok' = último aviso confirmado;
+  /// 'falhou' = a última tentativa falhou (o selo de falha aparece
+  /// no card e o reenvio fica disponível). O "quando" da falha vive
+  /// em envios_whatsapp (022); aqui fica só o estado + o motivo.
+  final String? notificacaoStatus;
+  final String? notificacaoErro;
+
+  /// True quando a última tentativa de aviso falhou.
+  bool get hasNotifyFailure => notificacaoStatus == 'falhou';
+
   /// Quem registrou a encomenda na portaria (nome/e-mail gravado no
   /// cadastro — item 11, 1.0.30+31). Null em registros antigos.
   final String? registradoPorNome;
@@ -104,6 +115,8 @@ class Package {
     this.confirmacaoPendente = false,
     this.contestadaEm,
     this.contestacaoMotivo,
+    this.notificacaoStatus,
+    this.notificacaoErro,
     this.registradoPorNome,
   });
 
@@ -164,6 +177,8 @@ class Package {
       confirmacaoPendente: json['confirmacao_pendente'] == true,
       contestadaEm: _parseDate(json['contestada_em']),
       contestacaoMotivo: _str(json['contestacao_motivo']),
+      notificacaoStatus: _str(json['notificacao_status']),
+      notificacaoErro: _str(json['notificacao_erro']),
       registradoPorNome: _str(json['registrado_por_nome']),
     );
   }
@@ -205,6 +220,8 @@ class Package {
     bool? confirmacaoPendente,
     DateTime? contestadaEm,
     String? contestacaoMotivo,
+    String? notificacaoStatus,
+    String? notificacaoErro,
     String? registradoPorNome,
   }) {
     return Package(
@@ -241,6 +258,8 @@ class Package {
           confirmacaoPendente ?? this.confirmacaoPendente,
       contestadaEm: contestadaEm ?? this.contestadaEm,
       contestacaoMotivo: contestacaoMotivo ?? this.contestacaoMotivo,
+      notificacaoStatus: notificacaoStatus ?? this.notificacaoStatus,
+      notificacaoErro: notificacaoErro ?? this.notificacaoErro,
       registradoPorNome: registradoPorNome ?? this.registradoPorNome,
     );
   }

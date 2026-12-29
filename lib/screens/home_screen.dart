@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../services/package_summary.dart';
-import '../services/session_flow.dart';
 import '../services/supabase_service.dart';
 import '../models/package.dart';
 import '../models/package_filters.dart';
@@ -190,19 +189,6 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  /// Encerra o turno de quem está logado (troca de porteiro no
-  /// celular compartilhado): confirma, desloga e volta para o login.
-  /// Mesma ação do "Sair da conta" do drawer.
-  Future<void> _endShift() async {
-    final nome = _firstName ?? 'Porteiro';
-    await SessionFlow.endShift(
-      context,
-      title: 'Encerrar turno',
-      content: 'Encerrar o turno de $nome?',
-      confirmLabel: 'Encerrar turno',
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
@@ -367,30 +353,42 @@ class _HomeScreenState extends State<HomeScreen> {
                             const SizedBox(height: 24),
                           ],
 
-                          // Sessão por turno: quem está logado e o botão
-                          // para encerrar o turno na troca de porteiro
-                          // (o celular é compartilhado entre os turnos).
-                          SizedBox(
-                            width: double.infinity,
-                            child: OutlinedButton.icon(
-                              onPressed: _endShift,
-                              icon: const Icon(Icons.logout_rounded, size: 20),
-                              label: Text(
-                                _firstName == null
-                                    ? 'Encerrar turno'
-                                    : 'Logado como $_firstName — Encerrar turno',
-                              ),
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: colorScheme.onSurfaceVariant,
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 12),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(13),
+                          // Item 4 (1.0.35+36): só informa quem está
+                          // logado — linha não-acionável, sem ação de
+                          // toque. O botão "Encerrar turno" saiu daqui:
+                          // era um terceiro atalho idêntico ao logout
+                          // ("Sair da conta" do drawer e "Sair da Conta"
+                          // em Ajustes fazem o mesmo). Sem o horário de
+                          // fim do turno: ele não é acessível daqui sem
+                          // mexer em SessionService — o `login_at` é
+                          // privado dele e só `isShiftExpired()` o lê;
+                          // além disso, master/síndico não expiram, então
+                          // um "turno até" seria errado para eles.
+                          // Sem nome carregado, a linha some (não há o
+                          // que informar) em vez de mostrar texto vazio.
+                          if (_firstName != null) ...[
+                            Row(
+                              children: [
+                                Icon(
+                                  Icons.person_rounded,
+                                  size: 16,
+                                  color: colorScheme.onSurfaceVariant,
                                 ),
-                              ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    'Logado como $_firstName',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: textTheme.bodySmall?.copyWith(
+                                      color: colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
-                          ),
-                          const SizedBox(height: 24),
+                            const SizedBox(height: 24),
+                          ],
 
                           // Recent packages
                           Row(
@@ -806,7 +804,7 @@ class _PendingRow extends StatelessWidget {
 }
 
 /// Skeleton da Home (item 10): espelha o layout real (banner,
-/// 3 stats, botão de turno, 3 ações rápidas, 3 encomendas)
+/// 3 stats, linha de sessão, 3 ações rápidas, 3 encomendas)
 /// enquanto `_isLoading`. Só aparece no primeiro carregamento;
 /// sem rede continua caindo no `LoadErrorState` com
 /// "Tentar novamente" (R5 preservado).
@@ -840,7 +838,7 @@ class _HomeSkeleton extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 24),
-                const SkeletonBox(height: 48, radius: 13),
+                const SkeletonBox(height: 20, radius: 10),
                 const SizedBox(height: 24),
                 const SkeletonBox(width: 180, height: 20),
                 const SizedBox(height: 8),

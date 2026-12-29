@@ -6,26 +6,33 @@ import '../config/app_theme.dart';
 import '../models/package.dart';
 import '../models/resident.dart';
 import '../utils/text_normalize.dart';
-import 'delivery_service.dart';
+import 'evolution_notifier.dart';
 import 'supabase_service.dart';
 import 'whatsapp_message.dart';
 
-/// Aviso ao morador por WhatsApp, compartilhado pelo Rastreio e pelo
-/// pop-up pós-registro do Protocolo. Antes o fluxo vivia só em
+/// Aviso ao morador por WhatsApp, compartilhado pelo Rastreio e pela
+/// folha agrupada por morador. Antes o fluxo vivia só em
 /// TrackingScreen._notifyResident e não podia ser reaproveitado.
 ///
-/// Avisa só as encomendas pendentes ainda NÃO avisadas (tabela
-/// notificacoes): um segundo aviso traz só as novas, sem repetir as
-/// que já foram avisadas. Retorna true quando o WhatsApp foi aberto
-/// com a mensagem pronta.
+/// Item 5 (1.0.35+36): o reenvio passa a ser permitido — o aviso
+/// cobre TODAS as encomendas pendentes do morador, não só as nunca
+/// avisadas. O que barra repetição imediata agora é o cooldown de
+/// 60s + a idempotência no banco (022), não o filtro. O transporte
+/// é a Evolution quando configurada (mesmo disparo do automático,
+/// com origem 'manual'); sem config, cai no fluxo manual via wa.me
+/// exatamente como antes — e só o manual abre o diálogo "Mensagem
+/// enviada?" (o automático NUNCA o abre).
+///
+/// Retorna true quando o aviso foi confirmado (e as encomendas
+/// marcadas como avisadas). Falha no envio automático retorna false
+/// mas registra o estado de falha (selo no card, item 6) — o selo
+/// aparece no próximo reload do Rastreio.
 class ResidentNotifier {
   static const defaultMessageTemplate = WhatsAppMessage.defaultTemplate;
 
   /// Página do morador (link secreto por morador), no domínio
-  /// próprio do Pacoti. O redirecionamento no Cloudflare espera o
-  /// token no caminho (pacoti.app/m/<token>) e devolve a página com
-  /// ?m=<token> — por isso o link é montado como base/token.
-  static const moradorPageBaseUrl = 'https://pacoti.app/m';
+  /// próprio do Pacoti. Fonte única em [WhatsAppMessage].
+  static const moradorPageBaseUrl = WhatsAppMessage.moradorPageBaseUrl;
 
   static Future<bool> notifyResident(
     BuildContext context,
@@ -34,59 +41,90 @@ class ResidentNotifier {
   }) async {
     try {
       final supabase = SupabaseService();
-      // Avisa só as encomendas ainda NÃO avisadas: cada aviso grava
-      // uma linha em notificacoes por pacote, então um segundo aviso
-      // (ex.: chegou uma 4ª encomenda) traz só as novas, sem repetir
-      // as que já foram avisadas.
+      // Reenvio permitido (item 5): avisa todas as pendentes do
+      // morador — um segundo aviso reenvia o lote inteiro (a
+      // mensagem é por morador, não por pacote).
       final allPending = (await supabase.getPackagesByResident(resident.id))
           .where((p) => p.status.isPending)
           .toList();
-      final notifiedIds = await supabase.getNotifiedPackageIds(
-          allPending.map((p) => p.id).toList());
-      var packages =
-          allPending.where((p) => !notifiedIds.contains(p.id)).toList();
+      var packages = allPending;
       if (packages.isEmpty &&
-          allPending.isEmpty &&
-          fallbackPackage != null) {
+          fallbackPackage != null &&
+          fallbackPackage.status.isPending) {
         // Lista desatualizada e a encomenda tocada não veio nela:
-        // avisa ao menos a encomenda tocada — mas só se ela ainda
-        // não foi avisada. Item 6 (1.0.32+33): antes o fallback
-        // entrava sem checar o histórico, então a mesma encomenda
-        // era avisada de novo por aqui.
-        final fallbackNotified = await supabase.getNotifiedPackageIds(
-            [fallbackPackage.id]);
-        if (!fallbackNotified.contains(fallbackPackage.id)) {
-          packages = [fallbackPackage];
-        }
+        // avisa ao menos a encomenda tocada.
+        packages = [fallbackPackage];
       }
       if (packages.isEmpty) {
         if (!context.mounted) return false;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text(
-                'Todas as encomendas deste morador já foram avisadas.'),
+            content: Text('Nenhuma encomenda pendente para avisar.'),
           ),
         );
         return false;
       }
 
-      final pickupCodes = <String>[];
-      for (final p in packages) {
-        pickupCodes.add(await DeliveryService().ensurePickupCode(p.id));
+      // Evolution configurada? Automático e manual usam o mesmo
+      // disparo (só muda a origem); sem config, cai no wa.me.
+      // Sem condominio_id não há onde gravar o envio (022 exige
+      // a coluna): nesse caso o manual também é o caminho.
+      final evolutionConfig = await EvolutionNotifier.getConfig();
+      final condoId = evolutionConfig == null
+          ? null
+          : await supabase.ensureCurrentCondominiumId();
+      if (evolutionConfig != null && condoId != null) {
+        final result = await EvolutionNotifier.send(
+          resident: resident,
+          packages: packages,
+          condominioId: condoId,
+          origem: NotifyOrigin.manual,
+          config: evolutionConfig,
+        );
+        if (!context.mounted) return false;
+        if (result.ok) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(packages.length == 1
+                  ? '${resident.fullName} avisado!'
+                  : '${resident.fullName} avisado (${packages.length} encomendas)!'),
+            ),
+          );
+          return true;
+        }
+        if (result.inCooldown) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Aguarde ${EvolutionNotifier.formatRemaining(result.cooldownRemaining ?? Duration.zero)} para reenviar o aviso.',
+              ),
+            ),
+          );
+          return false;
+        }
+        if (result.duplicate) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Este aviso já foi enviado agora há pouco.'),
+            ),
+          );
+          return false;
+        }
+        // Falha: o selo "Falha no aviso" aparece no card no
+        // próximo reload do Rastreio — o porteiro reenvia por lá.
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Falha ao enviar o aviso: ${result.error ?? 'erro desconhecido'}',
+            ),
+          ),
+        );
+        return false;
       }
+
+      // --- Fluxo manual (wa.me) — fallback sem Evolution ---
       final settings = await supabase.getWhatsAppSettings();
       final portariaPhone = settings['whatsapp_portaria'] ?? '';
-      final savedTemplate =
-          settings['whatsapp_mensagem'] ?? defaultMessageTemplate;
-      // Link secreto do morador (SQL 006): a mensagem leva o link em
-      // vez da encomenda e do código. Se o modelo salvo não tem {link}
-      // (modelo antigo, feito para encomenda + código), usa o modelo
-      // novo — o antigo não dá para converter de forma limpa. Sem
-      // token (não deve acontecer após o backfill), mantém o
-      // comportamento antigo.
-      final token = (resident.linkToken ?? '').trim();
-      final link = token.isEmpty ? '' : '$moradorPageBaseUrl/$token';
-
       if (portariaPhone.isEmpty) {
         if (!context.mounted) return false;
         ScaffoldMessenger.of(context).showSnackBar(
@@ -99,45 +137,22 @@ class ResidentNotifier {
         return false;
       }
 
-      final message = WhatsAppMessage.build(
-        template: savedTemplate,
+      final prepared = await EvolutionNotifier.prepareMessage(
         resident: resident,
         packages: packages,
-        pickupCodes: pickupCodes,
-        moradorLink: link.isEmpty ? null : link,
       );
-
-      // Item 3 (1.0.32+33): o número gravado já é a forma canônica
-      // (só dígitos, com 55). O código antigo remontava o número
-      // com startsWith('55') — DDD 55 virava código do país — e
-      // montava o wa.me COM o '+' ("wa.me/+55..."), fora do
-      // formato internacional documentado. Números antigos
-      // gravados sem o 55 (11 dígitos) ainda são aceitos aqui.
-      final residentPhone =
-          TextNormalize.normalizeWhatsapp(resident.whatsapp ?? '');
-      if (residentPhone.isEmpty) {
+      if (!prepared.isOk) {
         if (!context.mounted) return false;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Morador não possui WhatsApp cadastrado.'),
+          SnackBar(
+            content: Text(prepared.error!),
             backgroundColor: AppColors.pending,
           ),
         );
         return false;
       }
-      if (!TextNormalize.isValidWhatsapp(residentPhone)) {
-        if (!context.mounted) return false;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'WhatsApp do morador inválido — confira o número '
-              'com DDD no cadastro do morador.',
-            ),
-            backgroundColor: AppColors.pending,
-          ),
-        );
-        return false;
-      }
+      final message = prepared.message!;
+      final residentPhone = prepared.residentPhone!;
 
       // Open WhatsApp with the message (wa.me: só dígitos, sem '+').
       final whatsappUrl = TextNormalize.waMeUrl(residentPhone, message);
@@ -220,13 +235,15 @@ class ResidentNotifier {
         return false;
       }
 
-      // Record notification in DB (uma por encomenda do lote)
+      // Record notification in DB (uma por encomenda do lote) e
+      // limpa um eventual estado de falha anterior (item 6).
       for (final p in packages) {
         await supabase.recordNotification(
           packageId: p.id,
           residentId: resident.id,
           mensagem: message,
         );
+        await supabase.markNotifyStatus(packageId: p.id, status: 'ok');
       }
 
       if (!context.mounted) return true;
@@ -247,4 +264,3 @@ class ResidentNotifier {
     }
   }
 }
-

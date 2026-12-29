@@ -10,6 +10,7 @@ class SupabaseConfig {
   static const String packagesTable = 'protocolos';
   static const String deliveryTypesTable = 'tipos_entrega';
   static const String notificationsTable = 'notificacoes';
+  static const String enviosTable = 'envios_whatsapp';
 
   // Storage buckets
   static const String packagePhotosBucket = 'fotos-encomendas';

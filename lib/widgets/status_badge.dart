@@ -84,3 +84,37 @@ class NotNotifiedBadge extends StatelessWidget {
     );
   }
 }
+
+/// Selo vermelho "Contestada" (item 3, 1.0.35+36): o morador informou
+/// que não recebeu a encomenda. Cores de erro do tema (claro/escuro),
+/// mesmo formato do NotNotifiedBadge acima.
+class ContestedBadge extends StatelessWidget {
+  const ContestedBadge({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final colorScheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: colorScheme.errorContainer,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.report_problem_outlined,
+              size: 14, color: colorScheme.onErrorContainer),
+          const SizedBox(width: 4),
+          Text(
+            'Contestada',
+            style: textTheme.labelMedium?.copyWith(
+              color: colorScheme.onErrorContainer,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

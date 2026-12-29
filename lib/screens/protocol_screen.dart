@@ -7,16 +7,13 @@ import '../models/delivery_type.dart';
 import '../services/supabase_service.dart';
 import '../services/barcode_service.dart';
 import '../services/delivery_service.dart';
-import '../services/resident_notifier.dart';
+import '../services/evolution_notifier.dart';
 import '../services/session_service.dart';
 import '../utils/text_normalize.dart';
 import '../widgets/resident_register_popup.dart';
 import '../widgets/barcode_scanner.dart';
 import '../widgets/package_type_selector.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-
-/// Ação escolhida no diálogo pós-registro.
-enum _PostRegisterAction { again, tracking, notify }
 
 class ProtocolScreen extends StatefulWidget {
   final VoidCallback? onPackageCreated;
@@ -419,7 +416,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
     // mostra a linha quando há nome.
     final registrar = supabase.currentUser;
     final registrarNome = await DeliveryService().currentOperatorName();
-    await supabase.createPackages([
+    final created = await supabase.createPackages([
       for (final item in items)
         {
           'morador_id': _selectedResident!.id,
@@ -440,44 +437,40 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
     if (!mounted) return;
     final n = items.length;
     final resident = _selectedResident!;
-    // Pico-fim (item 15): o diálogo de sucesso mostra o resumo do
-    // que foi registrado (código + tipo de cada encomenda), não só
-    // o título.
-    final summaryLines = <String>[];
-    for (var i = 0; i < _rows.length; i++) {
-      final code = _rows[i].code;
-      if (code.isEmpty) continue;
-      summaryLines.add('$code — ${_typeDisplayName(i)}');
+    // Disparo automático (item 5, Evolution): logo após o insert
+    // confirmado — nunca antes — um WhatsApp por morador com o lote
+    // inteiro. Fire-and-forget: o registro conclui mesmo que o envio
+    // falhe (a falha fica visível no selo "Falha no aviso" do card,
+    // item 6) e nunca trava esta tela. Sem Evolution configurada,
+    // nada acontece aqui — o aviso manual continua no Rastreio.
+    final condoId = await supabase.ensureCurrentCondominiumId();
+    if (condoId != null) {
+      unawaited(EvolutionNotifier.notifyResidentAuto(
+        resident: resident,
+        packages: created,
+        condominioId: condoId,
+      ));
     }
-    // Pergunta antes de sair da tela: bipar outra encomenda para o
-    // mesmo morador, ou ir para a tela de entregas. Antes, o app ia
-    // direto para entregas e era preciso voltar ao Protocolo para
-    // registrar a próxima.
-    final action = await _showRegisteredDialog(n, resident, summaryLines);
+    if (!mounted) return; // _resetForNextPackage chama setState.
+    // Sem pop-up (item 6): fica no Protocolo, formulário pronto
+    // para a próxima encomenda do MESMO morador (passo 0 — o passo
+    // 0 já tem o botão "Escanear código", então "bipar outra" é um
+    // toque, sem precisar do diálogo). O SnackBar é o feedback de
+    // sucesso no lugar do diálogo.
+    _resetForNextPackage();
+    widget.onPackageCreated?.call();
     if (!mounted) return;
-    switch (action) {
-      case _PostRegisterAction.again:
-        _resetForNextPackage();
-        await _scanBarcode(0);
-        break;
-      case _PostRegisterAction.notify:
-        // Abre o WhatsApp com o aviso das encomendas pendentes deste
-        // morador (só as ainda não avisadas) e depois vai para o
-        // Rastreio, como no "Ver entregas".
-        await ResidentNotifier.notifyResident(context, resident);
-        _resetForm();
-        widget.onPackageCreated?.call();
-        break;
-      case _PostRegisterAction.tracking:
-      case null:
-        _resetForm();
-        widget.onPackageCreated?.call();
-        break;
-    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(n == 1
+            ? 'Encomenda registrada para ${resident.fullName}'
+            : '$n encomendas registradas para ${resident.fullName}'),
+      ),
+    );
   }
 
   /// Nome de exibição do tipo de entrega de uma linha do lote
-  /// (para o resumo de sucesso e o passo de confirmação).
+  /// (para o passo de confirmação).
   String _typeDisplayName(int index) {
     final row = _rows[index];
     if (row.isOther) {
@@ -490,84 +483,6 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
           orElse: () => _unknownDeliveryType(row.typeId),
         )
         .name;
-  }
-
-  /// Diálogo pós-registro: bipar outra encomenda para o mesmo morador
-  /// (continua no Protocolo), notificar o morador no WhatsApp, ou ver
-  /// as entregas (comportamento antigo).
-  Future<_PostRegisterAction?> _showRegisteredDialog(
-      int count, Resident resident, List<String> summaryLines) {
-    return showDialog<_PostRegisterAction>(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        title: Text(count == 1
-            ? 'Encomenda registrada!'
-            : '$count encomendas registradas!'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Pico-fim (item 15): estado de sucesso claro — check +
-              // resumo do que foi registrado, em vez de só fechar a
-              // tela em silêncio.
-              Center(
-                child: Icon(
-                  Icons.check_circle_rounded,
-                  size: 56,
-                  color: Theme.of(ctx).colorScheme.primary,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(count == 1
-                  ? 'Encomenda de ${resident.fullName} registrada com sucesso.'
-                  : '$count encomendas de ${resident.fullName} registradas com sucesso.'),
-              const SizedBox(height: 12),
-              Text(
-                'RESUMO',
-                style: Theme.of(ctx).textTheme.titleSmall?.copyWith(
-                    color: Theme.of(ctx).colorScheme.onSurfaceVariant),
-              ),
-              const SizedBox(height: 4),
-              ...summaryLines.map((line) => Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: Text('• $line'),
-                  )),
-              if (_destinatarioController.text.trim().isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                      'Destinatário: ${_destinatarioController.text.trim()}'),
-                ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () =>
-                Navigator.of(ctx).pop(_PostRegisterAction.tracking),
-            // Alvo de toque 48dp (item 1).
-            style: TextButton.styleFrom(
-              minimumSize: const Size(48, 48),
-            ),
-            child: const Text('Ver entregas'),
-          ),
-          OutlinedButton.icon(
-            onPressed: () =>
-                Navigator.of(ctx).pop(_PostRegisterAction.notify),
-            icon: const Icon(Icons.notifications_active_rounded, size: 18),
-            label: const Text('Notificar morador'),
-          ),
-          FilledButton.icon(
-            onPressed: () =>
-                Navigator.of(ctx).pop(_PostRegisterAction.again),
-            icon: const Icon(Icons.qr_code_scanner, size: 18),
-            label: const Text('Bipar outra encomenda'),
-          ),
-        ],
-      ),
-    );
   }
 
   /// Prepara o formulário para a próxima encomenda do mesmo morador:

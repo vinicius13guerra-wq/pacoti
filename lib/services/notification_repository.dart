@@ -60,4 +60,24 @@ class NotificationRepository {
       // If column doesn't exist yet, silently ignore
     }
   }
+
+  /// Marca o estado da última tentativa de aviso no pacote (item 6,
+  /// 1.0.35+36): 'ok' limpa a falha, 'falhou' acende o selo de falha
+  /// no card. Fail-open como o update acima: se a 026 ainda não
+  /// rodou, a coluna não existe e o update é ignorado — o
+  /// last_notified_at continua funcionando sozinho.
+  Future<void> markNotifyStatus({
+    required String packageId,
+    required String status,
+    String? error,
+  }) async {
+    try {
+      await Supabase.instance.client
+          .from(SupabaseConfig.packagesTable)
+          .update({'notificacao_status': status, 'notificacao_erro': error})
+          .eq('id', packageId);
+    } catch (_) {
+      // Coluna ainda não existe (026 pendente): ignora.
+    }
+  }
 }

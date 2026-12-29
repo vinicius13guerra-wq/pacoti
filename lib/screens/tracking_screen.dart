@@ -56,6 +56,13 @@ class _TrackingScreenState extends State<TrackingScreen> {
   /// (o notifier grava a data quando avisa o morador).
   String _notifyFilter = 'todos';
 
+  /// Chip "Contestadas" (item 3, 1.0.35+36): filtro só no cliente
+  /// (`contestadaEm != null`, campo que já existe no model Package).
+  /// Não há chave de contestadas na RPC 009 e nenhum filtro de
+  /// servidor — por isso o chip não recarrega a lista, só o setState
+  /// (diferente de _applyChipFilter). Combina com status e aviso.
+  bool _contestadasOnly = false;
+
   /// R5: a lista falhou ao carregar (sem rede, por ex.) — mostra
   /// erro com retry em vez de lista vazia.
   bool _loadError = false;
@@ -314,7 +321,10 @@ class _TrackingScreenState extends State<TrackingScreen> {
         resident,
         fallbackPackage: pkg,
       );
-      if (notified && mounted) _loadPackages(silent: true);
+      // Recarrega sempre (não só no sucesso — item 6): uma falha
+      // registrada precisa aparecer como selo no card sem esperar
+      // outro reload; o reload é silencioso, sem custo visível.
+      if (mounted) _loadPackages(silent: true);
       return notified;
     } finally {
       if (mounted) setState(() => _notifyingIds.remove(pkg.id));
@@ -540,12 +550,19 @@ class _TrackingScreenState extends State<TrackingScreen> {
   }
 
   /// Avisada = já recebeu o WhatsApp (lastNotifiedAt preenchido pelo
-  /// notifier). Vale para todos os status: uma entregue que nunca foi
-  /// avisada continua como não avisada.
+  /// notifier). Item 7 (1.0.35+36): "não avisadas" = pendente E não
+  /// avisada quando nenhum status foi escolhido (_statusFilter ==
+  /// 'todos') — entregues/canceladas nunca avisadas não têm o que
+  /// fazer e ficam fora. Com um status explícito (ex.: Entregues +
+  /// Não avisadas) o cruzamento continua valendo e a exigência de
+  /// pendente não se aplica.
+  /// (Hoje sem chamadores — o filtro vive em
+  /// PackageSummary.filterPackages; mantido espelhado com ele.)
   bool _matchesNotify(Package pkg) {
     switch (_notifyFilter) {
       case 'nao_avisadas':
-        return pkg.lastNotifiedAt == null;
+        return pkg.lastNotifiedAt == null &&
+            (_statusFilterValue != null || pkg.status.isPending);
       case 'avisadas':
         return pkg.lastNotifiedAt != null;
       default:
@@ -586,6 +603,14 @@ class _TrackingScreenState extends State<TrackingScreen> {
     return _summary.notifyCount(notify, _statusFilter, _packages);
   }
 
+  /// Contagem do chip "Contestadas" (item 3, 1.0.35+36): sempre no
+  /// cliente, sobre a lista carregada — sem inventar chave nova de
+  /// RPC. Com filtros de servidor ativos a lista já veio filtrada,
+  /// então a contagem reflete o subconjunto exibido (mesmo
+  /// comportamento dos demais chips no caminho sem matriz).
+  int get _contestadasCount =>
+      _packages.where((p) => p.contestadaEm != null).length;
+
   /// Muda um filtro de chip. Com o resumo (009), o filtro é
   /// server-side e precisa recarregar; sem ele, o filtro é
   /// client-side e o setState basta.
@@ -606,37 +631,45 @@ class _TrackingScreenState extends State<TrackingScreen> {
       notifyFilter: _notifyFilter,
     );
 
+    // Chip "Contestadas" (item 3, 1.0.35+36): filtro só no cliente,
+    // aplicado por cima de status × aviso, nos dois caminhos
+    // (com e sem resumo 009 — a lista já veio filtrada do servidor
+    // ou do filterPackages acima).
+    final displayedPackages = _contestadasOnly
+        ? filteredPackages.where((p) => p.contestadaEm != null).toList()
+        : filteredPackages;
+
     // Pendentes agrupadas por morador: um card por morador, com a
     // lista de encomendas e seleção na hora da retirada. Encomendas
     // entregues (e sem morador) continuam como cards individuais.
     final pending =
-        filteredPackages.where((p) => p.status.isPending).toList();
+        displayedPackages.where((p) => p.status.isPending).toList();
     final others =
-        filteredPackages.where((p) => !p.status.isPending).toList();
-    // Item 6 (1.0.31+32, revisto 1.0.32+33): entregues em ordem
-    // cronológica de baixa — quem recebeu baixa por último aparece
-    // por último. Este sort é a autoridade da ordem em TODOS os
-    // caminhos: com resumo (009) o servidor já ordena por
-    // data_entrega e o sort confirma (o sort do Dart é estável);
-    // sem resumo, onde o status filtra no cliente e a lista vem
-    // por recebimento, é ele que ordena.
+        displayedPackages.where((p) => !p.status.isPending).toList();
+    // Item 6 (1.0.31+32, revisto 1.0.32+33), invertido pelo item 2
+    // (1.0.35+36): entregues em ordem DECRESCENTE de baixa — quem
+    // recebeu baixa por último aparece primeiro. Este sort é a
+    // autoridade da ordem em TODOS os caminhos: com resumo (009) o
+    // servidor já ordena por data_entrega DESC e o sort confirma
+    // (o sort do Dart é estável); sem resumo, onde o status filtra
+    // no cliente e a lista vem por recebimento, é ele que ordena.
     //
     // Ordem total (item 1, 1.0.32+33): a chave é o instante
     // efetivo da baixa — data_entrega, ou data_recebimento quando
     // a baixa não tem hora gravada (ex.: entregue sem
     // data_entrega). Sem o fallback, essas linhas iam para o fim
     // em ordem arbitrária — e a ordem arbitrária era diferente em
-    // cada caminho (recebimento DESC sem resumo, data_entrega ASC
+    // cada caminho (recebimento DESC sem resumo, data_entrega DESC
     // com resumo). Desempate por recebimento e id: duas baixas no
     // mesmo instante (ex.: lote) têm posição determinística.
     others.sort((a, b) {
       final da = a.deliveredAt ?? a.receivedAt;
       final db = b.deliveredAt ?? b.receivedAt;
-      final byDelivered = da.compareTo(db);
+      final byDelivered = db.compareTo(da);
       if (byDelivered != 0) return byDelivered;
-      final byReceived = a.receivedAt.compareTo(b.receivedAt);
+      final byReceived = b.receivedAt.compareTo(a.receivedAt);
       if (byReceived != 0) return byReceived;
-      return a.id.compareTo(b.id);
+      return b.id.compareTo(a.id);
     });
     final groups = <String, List<Package>>{};
     for (final pkg in pending) {
@@ -802,6 +835,17 @@ class _TrackingScreenState extends State<TrackingScreen> {
                   onSelected: () =>
                       _applyChipFilter(() => _statusFilter = 'entregue'),
                 ),
+                const SizedBox(width: 8),
+                // Item 3 (1.0.35+36): chip "Contestadas" — filtro só
+                // no cliente (contestadaEm != null), sem recarregar.
+                _StatusFilterChip(
+                  label: 'Contestadas ($_contestadasCount)',
+                  icon: Icons.report_problem_rounded,
+                  selected: _contestadasOnly,
+                  onSelected: () => setState(
+                    () => _contestadasOnly = !_contestadasOnly,
+                  ),
+                ),
               ],
             ),
           ),
@@ -870,7 +914,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
                             'Verifique a conexão e tente novamente.',
                         onRetry: _loadPackages,
                       )
-                    : filteredPackages.isEmpty
+                    : displayedPackages.isEmpty
                     ? Center(
                         child: Padding(
                           padding: const EdgeInsets.all(32),
@@ -909,7 +953,8 @@ class _TrackingScreenState extends State<TrackingScreen> {
                               Text(
                                 _hasActiveFilters ||
                                     _statusFilter != 'todos' ||
-                                    _notifyFilter != 'todos'
+                                    _notifyFilter != 'todos' ||
+                                    _contestadasOnly
                                     ? 'Tente ajustar os filtros'
                                     : 'Registre uma nova encomenda na aba Protocolo',
                                 textAlign: TextAlign.center,

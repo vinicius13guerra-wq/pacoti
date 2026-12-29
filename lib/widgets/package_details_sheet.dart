@@ -51,16 +51,6 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
   String? _codigoRetirada;
   DateTime? _codigoRetiradaUsadoEm;
 
-  // Item 8 (1.0.31+32): contestação registrada nesta abertura da
-  // folha — widget.package é um snapshot e não muda sozinho, então
-  // o estado local mostra a caixa vermelha na hora, sem esperar o
-  // reload (o reload traz o flag do banco na próxima abertura).
-  DateTime? _contestadaEmLocal;
-  String? _contestacaoMotivoLocal;
-  DateTime? get _contestadaEm => _contestadaEmLocal ?? pkg.contestadaEm;
-  String? get _contestacaoMotivo =>
-      _contestacaoMotivoLocal ?? pkg.contestacaoMotivo;
-
   @override
   void initState() {
     super.initState();
@@ -313,13 +303,13 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                     // mostrava o estado e parecia que tinha sumido. Agora
                     // fica no nível da folha, visível ao abrir, até a
                     // contestação ser resolvida.
-                    if (isEntregue && _contestadaEm != null) ...[
+                    if (isEntregue && pkg.contestadaEm != null) ...[
                       const SizedBox(height: 16),
                       _HighlightBox(
                         icon: Icons.report_problem_outlined,
                         color: Theme.of(context).colorScheme.error,
-                        text: 'Contestada em ${_fmt(_contestadaEm)}'
-                            '${(_contestacaoMotivo ?? '').isNotEmpty ? ' — $_contestacaoMotivo' : ''}',
+                        text: 'Contestada em ${_fmt(pkg.contestadaEm)}'
+                            '${(pkg.contestacaoMotivo ?? '').isNotEmpty ? ' — ${pkg.contestacaoMotivo}' : ''}',
                       ),
                     ],
 
@@ -415,15 +405,13 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                             label: 'Validação',
                             value: proof.metodoLabel,
                           ),
+                          // Item 3 (1.0.35+36): somente-leitura —
+                          // confirmar/contestar é ação do morador na
+                          // página dele; o proof já reflete
+                          // contestada_em ('Contestada pelo morador').
                           _InfoRow(
                             label: 'Status de confirmação',
-                            // Item 8: usa a contestação efetiva (local
-                            // ou do banco) — o proof vem do snapshot e
-                            // ficaria desatualizado enquanto a folha
-                            // fica aberta após contestar.
-                            value: _contestadaEm != null
-                                ? 'Contestada pelo morador'
-                                : proof.statusLabel,
+                            value: proof.statusLabel,
                           ),
                           if (pkg.observacaoEntrega != null &&
                               pkg.observacaoEntrega!.isNotEmpty)
@@ -467,69 +455,6 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                         ],
                       ),
 
-                      // Ações de confirmação ficam FORA da expansão:
-                      // são urgentes (janela de 24h).
-                      // Item 12 (1.0.30+31): antes, os botões só
-                      // apareciam com confirmacao_pendente == true —
-                      // e o copyWith descartava o campo na atualização
-                      // otimista, então a folha recém-entregue não
-                      // mostrava nada ("não acontece nada"). Agora a
-                      // condição é só "entregue e não contestada".
-                      if (_contestadaEm == null) ...[
-                        const SizedBox(height: 16),
-                        _HighlightBox(
-                          icon: Icons.hourglass_bottom_rounded,
-                          color: Theme.of(context).brightness ==
-                                  Brightness.dark
-                              ? AppColors.darkPending
-                              : AppColors.pending,
-                          text: pkg.confirmacaoPendente
-                              ? 'Aguardando confirmação do morador (janela de 24h). '
-                                  'Avise no WhatsApp se o morador disser que não recebeu.'
-                              : 'Entrega confirmada. Se o morador disser que não recebeu, conteste aqui para registrar.',
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                onPressed: () => _confirmarRecebimento(context),
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: Theme.of(context)
-                                      .colorScheme
-                                      .onSurface,
-                                  side: BorderSide(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .onSurface),
-                                  minimumSize: const Size(0, 48),
-                                ),
-                                icon: const Icon(
-                                    Icons.check_circle_outline_rounded),
-                                label: const Text('Morador confirmou'),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                onPressed: () => _contestar(context),
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: Theme.of(context)
-                                      .colorScheme
-                                      .error,
-                                  side: BorderSide(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .error),
-                                  minimumSize: const Size(0, 48),
-                                ),
-                                icon: const Icon(Icons.report_problem_outlined),
-                                label: const Text('Contestar'),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
                     ] else ...[
                       const SizedBox(height: 16),
                       _HighlightBox(
@@ -675,76 +600,6 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
         return 'Funcionário da portaria';
       default:
         return '—';
-    }
-  }
-
-  Future<void> _confirmarRecebimento(BuildContext context) async {
-    try {
-      await DeliveryService().confirmReceipt(pkg.id);
-      if (!context.mounted) return;
-      Navigator.of(context).pop();
-      widget.onChanged?.call();
-    } catch (e) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Erro: $e')),
-      );
-    }
-  }
-
-  Future<void> _contestar(BuildContext context) async {
-    final ctrl = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Morador contestou'),
-        content: TextField(
-          controller: ctrl,
-          maxLines: 3,
-          decoration: const InputDecoration(
-            labelText: 'Motivo (ex.: não recebi, nome errado...)',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.error,
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('Registrar contestação'),
-          ),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    final motivo = ctrl.text.trim();
-    try {
-      await DeliveryService().contestDelivery(pkg.id, motivo);
-      if (!context.mounted) return;
-      // Item 8 (1.0.31+32): a folha NÃO fecha — antes ela fechava e
-      // o reload mostrava o card entregue sem nenhum sinal da
-      // contestação (a caixa vivia dentro de uma expansão fechada),
-      // então parecia que tinha sumido. Agora a folha fica aberta, o
-      // estado local acende a caixa vermelha na hora e o Rastreio
-      // recarrega por trás com o flag do banco.
-      setState(() {
-        _contestadaEmLocal = AppDateTime.nowUtc();
-        _contestacaoMotivoLocal = motivo;
-      });
-      widget.onChanged?.call();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Contestação registrada')),
-      );
-    } catch (e) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Erro: $e')),
-      );
     }
   }
 }

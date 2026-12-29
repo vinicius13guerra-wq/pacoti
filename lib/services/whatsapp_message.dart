@@ -14,6 +14,14 @@ class WhatsAppMessage {
   static const defaultTemplate =
       'Olá {nome}, sua encomenda chegou na portaria! Veja sua encomenda e o código de retirada aqui: {link}';
 
+  /// Página do morador (link secreto por morador), no domínio
+  /// próprio do Pacoti. O redirecionamento no Cloudflare espera o
+  /// token no caminho (pacoti.app/m/<token>) e devolve a página com
+  /// ?m=<token> — por isso o link é montado como base/token.
+  /// Fonte única da base (antes vivia no ResidentNotifier; o
+  /// EvolutionNotifier usa a mesma).
+  static const moradorPageBaseUrl = 'https://pacoti.app/m';
+
   /// Valores de exemplo da pré-visualização em Ajustes.
   static const previewResidentName = 'lucas guerra';
   static const previewPackageCode = 'BR12345';

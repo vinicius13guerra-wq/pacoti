@@ -31,7 +31,8 @@ abstract final class SupabaseColumns {
       'retirante_autorizado_por, retirada_metodo, assinatura_url, '
       'foto_entrega_url, entregue_por, registrado_por_nome, '
       'observacao_entrega, '
-      'confirmacao_pendente, contestada_em, contestacao_motivo';
+      'confirmacao_pendente, contestada_em, contestacao_motivo, '
+      'notificacao_status, notificacao_erro';
   static const packageSelect =
       '$packageColumns, morador:moradores($residentColumns), '
       'tipo_entrega:tipos_entrega(nome)';

@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../config/app_theme.dart';
 import '../models/package.dart';
 import '../models/resident.dart';
+import '../services/evolution_notifier.dart';
 import '../utils/app_datetime.dart';
 
 /// Lista das encomendas pendentes de um morador (Rastreio agrupado):
@@ -13,10 +16,12 @@ class ResidentPackagesSheet extends StatefulWidget {
   final Resident resident;
   final List<Package> packages;
 
-  /// Notifica o morador (só as encomendas ainda não avisadas).
+  /// Notifica o morador (todas as encomendas pendentes — o reenvio
+  /// passa a ser permitido, item 5, 1.0.35+36; o que barra repetição
+  /// imediata é o cooldown de 60s + a idempotência no banco).
   /// Devolve true quando o aviso foi confirmado (e as encomendas
-  /// marcadas como avisadas) — a folha usa isso para desabilitar o
-  /// botão na hora (item 6, 1.0.32+33).
+  /// marcadas como avisadas) — a folha usa isso para trocar o rótulo
+  /// para "Reenviar" na hora (item 6, 1.0.32+33).
   final Future<bool> Function()? onNotify;
 
   /// Confirma a retirada das encomendas selecionadas (abre o sheet de
@@ -64,16 +69,15 @@ class _ResidentPackagesSheetState extends State<ResidentPackagesSheet> {
   /// mostra "Avisando..." com spinner na hora do toque.
   bool _notifying = false;
 
+  /// Timer do contador de cooldown (item 5, 1.0.35+36): só existe
+  /// enquanto há cooldown para este morador.
+  Timer? _cooldownTimer;
+
   /// Item 6 (1.0.32+33): ids das encomendas da folha já avisadas —
   /// as que abriram com lastNotifiedAt preenchido + as avisadas
-  /// nesta folha. O botão "Notificar" desabilita quando todas
-  /// estão aqui.
+  /// nesta folha. O rótulo do botão vira "Reenviar" quando há ao
+  /// menos uma aqui (o botão não desabilita mais — item 5).
   late final Set<String> _notifiedIds;
-
-  /// Todas as encomendas da folha já foram avisadas.
-  bool get _allNotified =>
-      widget.packages.isNotEmpty &&
-      widget.packages.every((p) => _notifiedIds.contains(p.id));
 
   @override
   void initState() {
@@ -83,6 +87,32 @@ class _ResidentPackagesSheetState extends State<ResidentPackagesSheet> {
         .where((p) => p.lastNotifiedAt != null)
         .map((p) => p.id)
         .toSet();
+    _maybeStartCooldownTimer();
+  }
+
+  @override
+  void dispose() {
+    _cooldownTimer?.cancel();
+    super.dispose();
+  }
+
+  /// Tempo restante do cooldown para este morador (só memória —
+  /// a trava real vive no EvolutionNotifier.send).
+  Duration? get _cooldownRemaining =>
+      EvolutionNotifier.cooldownRemaining(widget.resident.id);
+
+  void _maybeStartCooldownTimer() {
+    final remaining = _cooldownRemaining;
+    if (remaining == null || remaining <= Duration.zero) return;
+    _cooldownTimer ??= Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      setState(() {});
+      final now = _cooldownRemaining;
+      if (now == null || now <= Duration.zero) {
+        _cooldownTimer?.cancel();
+        _cooldownTimer = null;
+      }
+    });
   }
 
   @override
@@ -256,12 +286,16 @@ class _ResidentPackagesSheetState extends State<ResidentPackagesSheet> {
                 children: [
                   Expanded(
                     child: OutlinedButton.icon(
-                      // Item 6 (1.0.32+33): desabilita quando todas as
-                      // encomendas da folha já foram avisadas — antes
-                      // só desabilitava durante o aviso em andamento.
+                      // Item 5 (1.0.35+36): o botão não desabilita
+                      // mais quando tudo já foi avisado — o reenvio
+                      // é permitido. Só desabilita durante o aviso
+                      // em andamento ou no cooldown de 60s (com
+                      // contador); o rótulo vira "Reenviar" após
+                      // o primeiro aviso.
                       onPressed: widget.onNotify == null ||
                               _notifying ||
-                              _allNotified
+                              (_cooldownRemaining != null &&
+                                  _cooldownRemaining! > Duration.zero)
                           ? null
                           : () async {
                               setState(() => _notifying = true);
@@ -275,14 +309,16 @@ class _ResidentPackagesSheetState extends State<ResidentPackagesSheet> {
                               }
                               // Aviso confirmado: marca as encomendas
                               // da folha como avisadas na hora, para o
-                              // botão desabilitar sem esperar o reload
-                              // do Rastreio (a folha tem sua própria
-                              // cópia da lista).
+                              // rótulo virar "Reenviar" sem esperar o
+                              // reload do Rastreio (a folha tem sua
+                              // própria cópia da lista). E inicia o
+                              // contador do cooldown.
                               if (ok && mounted) {
                                 setState(() {
                                   _notifiedIds.addAll(
                                       widget.packages.map((p) => p.id));
                                 });
+                                _maybeStartCooldownTimer();
                               }
                             },
                       icon: _notifying
@@ -297,9 +333,12 @@ class _ResidentPackagesSheetState extends State<ResidentPackagesSheet> {
                               size: 18),
                       label: Text(_notifying
                           ? 'Avisando...'
-                          : _allNotified
-                              ? 'Avisado'
-                              : 'Notificar'),
+                          : _cooldownRemaining != null &&
+                                  _cooldownRemaining! > Duration.zero
+                              ? 'Reenviar em ${EvolutionNotifier.formatRemaining(_cooldownRemaining!)}'
+                              : _notifiedIds.isNotEmpty
+                                  ? 'Reenviar'
+                                  : 'Notificar'),
                       style: OutlinedButton.styleFrom(
                         foregroundColor:
                             Theme.of(context).colorScheme.onSurface,

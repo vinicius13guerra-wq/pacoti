@@ -32,9 +32,11 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
   /// erro com retry em vez de lista vazia.
   bool _loadError = false;
 
-  /// S2: só o admin edita/exclui moradores (a 010 restringe UPDATE
-  /// e DELETE de moradores a admin; o porteiro continua podendo
-  /// cadastrar, definir PIN e gerenciar autorizados).
+  /// S2 (1.0.35+36, item 1): só o admin exclui moradores; editar
+  /// é para todos os papéis (a 023 libera UPDATE de moradores
+  /// para porteiro + admins do próprio condomínio; o porteiro
+  /// continua podendo cadastrar, definir PIN e gerenciar
+  /// autorizados).
   bool get _isAdmin => RoleService().isAdmin;
 
   /// Encomendas aguardando retirada por morador (morador_id -> qtd).
@@ -421,11 +423,10 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
                               resident: resident,
                               pendingCount:
                                   _pendingByResident[resident.id] ?? 0,
-                              // S2: editar/excluir moradores é só para
-                              // admin (o menu some para o porteiro).
-                              onEdit: _isAdmin
-                                  ? () => _editResident(resident)
-                                  : null,
+                              // S2 (1.0.35+36, item 1): editar é para
+                              // todos os papéis; só excluir é admin
+                              // (o item Excluir some para o porteiro).
+                              onEdit: () => _editResident(resident),
                               onDelete: _isAdmin
                                   ? () => _deleteResident(resident)
                                   : null,
@@ -519,6 +520,11 @@ class _EditResidentDialogState extends State<_EditResidentDialog> {
       if (mounted) Navigator.of(context).pop();
     } catch (e) {
       setState(() => _isLoading = false);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erro ao salvar: $e')),
+        );
+      }
     }
   }
 

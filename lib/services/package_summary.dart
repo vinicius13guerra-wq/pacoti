@@ -8,12 +8,18 @@ import 'supabase_service.dart';
 /// (`_statusCount` / `_notifyCount` / `build()`, cada um
 /// re-decidindo) e Moradores (contagem por morador).
 ///
-/// A RPC é a mesma (`contagem_resumo_condominio`, 009) e as
-/// chaves da matriz são as mesmas de `getPackageSummary` — nada
-/// aqui muda a RPC nem o SQL: `total`, `pendentes`, `entregues`,
+/// A RPC é a mesma (`contagem_resumo_condominio`, 009, redefinida
+/// na 024) e as chaves da matriz são as mesmas de `getPackageSummary`
+/// — nada aqui muda a RPC nem o SQL: `total`, `pendentes`, `entregues`,
 /// `avisadas`, `nao_avisadas`, `pendentes_avisadas`,
 /// `pendentes_nao_avisadas`, `entregues_avisadas`,
 /// `entregues_nao_avisadas`, `moradores`.
+/// Item 7 (1.0.35+36, migration 024): a chave `nao_avisadas` passou
+/// a contar só pendentes não avisadas (`status = 'recebido' AND
+/// last_notified_at IS NULL`) — o mesmo valor de
+/// `pendentes_nao_avisadas`. As chaves cruzadas (`entregues_...`)
+/// não mudaram: Entregues + Não avisadas continua contando
+/// entregues nunca avisadas.
 ///
 /// [matrix] null = RPC indisponível (SQL 009 não rodado — o
 /// `load()` engole o erro, como os call sites faziam antes).
@@ -44,6 +50,9 @@ class PackageSummary {
   int get pendentes => matrix?['pendentes'] ?? 0;
   int get entregues => matrix?['entregues'] ?? 0;
   int get avisadas => matrix?['avisadas'] ?? 0;
+  /// Item 7 (1.0.35+36, migration 024): "não avisadas" = só
+  /// pendentes não avisadas. Sem consumidor conhecido no app além
+  /// dos chips do Rastreio (que passam por statusCount/notifyCount).
   int get naoAvisadas => matrix?['nao_avisadas'] ?? 0;
   int get moradores => matrix?['moradores'] ?? 0;
 
@@ -89,8 +98,13 @@ class PackageSummary {
   ) {
     final s = matrix;
     if (s == null) {
-      final byNotify =
-          packages.where((p) => _matchesNotify(p, notifyFilter)).toList();
+      // Item 7 (1.0.35+36): a exigência de pendente em
+      // _matchesNotify só vale quando nenhum status foi escolhido
+      // (status null); com status explícito o cruzamento
+      // status × aviso continua valendo.
+      final byNotify = packages
+          .where((p) => _matchesNotify(p, notifyFilter, status: status))
+          .toList();
       if (status == null) return byNotify.length;
       return byNotify.where((p) => p.status == status).length;
     }
@@ -129,16 +143,18 @@ class PackageSummary {
   ) {
     final s = matrix;
     if (s == null) {
+      final statusValue = PackageStatus.tryFromDbValue(statusFilter);
       final byStatus = statusFilter == 'todos'
           ? packages
-          : packages
-              .where(
-                (p) => p.status == PackageStatus.tryFromDbValue(statusFilter),
-              )
-              .toList();
+          : packages.where((p) => p.status == statusValue).toList();
       switch (notify) {
         case 'nao_avisadas':
-          return byStatus.where((p) => p.lastNotifiedAt == null).length;
+          // Item 7 (1.0.35+36): espelha _matchesNotify — pendente
+          // exigida só quando nenhum status foi escolhido.
+          return byStatus
+              .where((p) =>
+                  _matchesNotify(p, notify, status: statusValue))
+              .length;
         case 'avisadas':
           return byStatus.where((p) => p.lastNotifiedAt != null).length;
         default:
@@ -186,16 +202,33 @@ class PackageSummary {
               (p) => p.status == PackageStatus.tryFromDbValue(statusFilter),
             )
             .toList();
-    return byStatus.where((p) => _matchesNotify(p, notifyFilter)).toList();
+    // Item 7 (1.0.35+36): a exigência de pendente só vale com
+    // statusFilter 'todos' (status null); com status explícito o
+    // cruzamento status × aviso continua valendo.
+    final statusValue = statusFilter == 'todos'
+        ? null
+        : PackageStatus.tryFromDbValue(statusFilter);
+    return byStatus
+        .where((p) => _matchesNotify(p, notifyFilter, status: statusValue))
+        .toList();
   }
 
   /// Avisada = já recebeu o WhatsApp (lastNotifiedAt preenchido
-  /// pelo notifier). Vale para todos os status: uma entregue que
-  /// nunca foi avisada continua como não avisada.
-  static bool _matchesNotify(Package pkg, String notifyFilter) {
+  /// pelo notifier). Item 7 (1.0.35+36): "não avisadas" = pendente
+  /// E não avisada quando nenhum status foi escolhido ([status]
+  /// null, i.e. filtro 'todos') — entregues/canceladas nunca
+  /// avisadas não têm o que fazer e ficam fora. Com um status
+  /// explícito o cruzamento status × aviso continua valendo
+  /// (ex.: Entregues + Não avisadas = entregues_nao_avisadas).
+  static bool _matchesNotify(
+    Package pkg,
+    String notifyFilter, {
+    PackageStatus? status,
+  }) {
     switch (notifyFilter) {
       case 'nao_avisadas':
-        return pkg.lastNotifiedAt == null;
+        return pkg.lastNotifiedAt == null &&
+            (status != null || pkg.status.isPending);
       case 'avisadas':
         return pkg.lastNotifiedAt != null;
       default:

@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import '../config/app_theme.dart';
 import '../models/package.dart';
+import '../services/evolution_notifier.dart';
 import '../utils/app_datetime.dart';
 import 'package_progress_steps.dart';
 import 'status_badge.dart';
@@ -210,7 +212,7 @@ class PackageCard extends StatelessWidget {
                     ),
                   ],
                 ),
-              ] else ...[
+              ] else if (!package.hasNotifyFailure) ...[
                 // Ainda não avisada: selo âmbar de pendente — vale
                 // para todos os status, uma entregue que nunca foi
                 // avisada continua aqui.
@@ -218,6 +220,15 @@ class PackageCard extends StatelessWidget {
                 // Semelhança (item 12): mesmo texto do selo
                 // "não avisada" do grupo no Rastreio.
                 const NotNotifiedBadge(),
+              ],
+              // Item 6 (1.0.35+36): a última tentativa de aviso
+              // FALHOU — difere de "nunca tentado" (selo âmbar
+              // acima): aqui já houve tentativa e o porteiro
+              // precisa reenviar. Aparece junto com a linha
+              // "Notificado em" quando houve um aviso anterior.
+              if (package.hasNotifyFailure) ...[
+                const SizedBox(height: 8),
+                const NotifyFailedBadge(),
               ],
               if (package.status.isDelivered &&
                   package.deliveredAt != null) ...[
@@ -236,6 +247,12 @@ class PackageCard extends StatelessWidget {
                     ),
                   ],
                 ),
+              ],
+              // Item 3 (1.0.35+36): contestação do morador — sem
+              // selo ela só aparecia reabrindo a folha de detalhes.
+              if (package.contestadaEm != null) ...[
+                const SizedBox(height: 8),
+                const ContestedBadge(),
               ],
               if (package.customDeliveryType != null &&
                   package.customDeliveryType!.isNotEmpty) ...[
@@ -270,42 +287,20 @@ class PackageCard extends StatelessWidget {
                 const SizedBox(height: 12),
                 Row(
                   children: [
-                    // Item 6 (1.0.32+33): encomenda já avisada não
-                    // pode ser avisada de novo — o botão fica
-                    // desabilitado com o estado "Avisado" (a data/hora
+                    // Item 5 (1.0.35+36): o reenvio passa a ser
+                    // permitido — o botão fica sempre disponível
+                    // (só desabilita durante o aviso em andamento
+                    // ou no cooldown de 60s, com contador). Após o
+                    // envio, o rótulo vira "Reenviar" (a data/hora
                     // está na linha "Notificado em" acima, com
-                    // .toLocal()). Antes só desabilitava durante o
-                    // aviso em andamento (isNotifying).
+                    // .toLocal()). O contador vive no _NotifyButton.
                     if (onNotify != null) ...[
                       Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: (isNotifying ||
-                                  package.lastNotifiedAt != null)
-                              ? null
-                              : onNotify,
-                          icon: isNotifying
-                              ? const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : const Icon(
-                                  Icons.notifications_active_rounded,
-                                  size: 18,
-                                ),
-                          label: Text(isNotifying
-                              ? 'Avisando...'
-                              : package.lastNotifiedAt != null
-                                  ? 'Avisado'
-                                  : 'Notificar'),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: colorScheme.onSurface,
-                            side: BorderSide(color: colorScheme.outline),
-                            // Alvo de toque 48dp (item 1).
-                            minimumSize: const Size(0, 48),
-                          ),
+                        child: _NotifyButton(
+                          residentId: package.residentId,
+                          lastNotifiedAt: package.lastNotifiedAt,
+                          isNotifying: isNotifying,
+                          onNotify: onNotify,
                         ),
                       ),
                       if (onMarkDelivered != null) const SizedBox(width: 10),
@@ -335,3 +330,141 @@ class PackageCard extends StatelessWidget {
   }
 }
 
+/// Selo vermelho "Falha no aviso — tentar novamente" (item 6,
+/// 1.0.35+36): a última tentativa de aviso falhou. Mesmo formato
+/// dos selos de status_badge.dart (padding 10/4, raio 20, ícone +
+/// texto) — vive aqui porque status_badge.dart é da A4 e não é
+/// tocado por este lote.
+class NotifyFailedBadge extends StatelessWidget {
+  const NotifyFailedBadge({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final colorScheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: colorScheme.errorContainer,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.warning_rounded,
+              size: 14, color: colorScheme.onErrorContainer),
+          const SizedBox(width: 4),
+          Text(
+            'Falha no aviso — tentar novamente',
+            style: textTheme.labelMedium?.copyWith(
+              color: colorScheme.onErrorContainer,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Botão "Notificar" / "Reenviar" com cooldown (item 5, 1.0.35+36).
+///
+/// O card é StatelessWidget, então o contador do cooldown vive
+/// aqui: um Timer de 1s que só existe enquanto há cooldown para
+/// este morador (lido da memória do EvolutionNotifier). O cooldown
+/// é só UI — a trava real é o [EvolutionNotifier.send] (cooldown +
+/// idempotência no banco), que barra o reenvio mesmo que o botão
+/// esteja habilitado (ex.: app recém-aberto, sem a memória).
+class _NotifyButton extends StatefulWidget {
+  final String? residentId;
+  final DateTime? lastNotifiedAt;
+  final bool isNotifying;
+  final VoidCallback? onNotify;
+
+  const _NotifyButton({
+    required this.residentId,
+    required this.lastNotifiedAt,
+    required this.isNotifying,
+    required this.onNotify,
+  });
+
+  @override
+  State<_NotifyButton> createState() => _NotifyButtonState();
+}
+
+class _NotifyButtonState extends State<_NotifyButton> {
+  Timer? _timer;
+
+  Duration? get _remaining {
+    final residentId = widget.residentId;
+    if (residentId == null) return null;
+    return EvolutionNotifier.cooldownRemaining(residentId);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _maybeStartTimer();
+  }
+
+  @override
+  void didUpdateWidget(_NotifyButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _maybeStartTimer();
+  }
+
+  void _maybeStartTimer() {
+    final remaining = _remaining;
+    if (remaining == null || remaining <= Duration.zero) return;
+    _timer ??= Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      setState(() {});
+      final now = _remaining;
+      if (now == null || now <= Duration.zero) {
+        _timer?.cancel();
+        _timer = null;
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final remaining = _remaining;
+    final coolingDown = remaining != null && remaining > Duration.zero;
+    final disabled = widget.isNotifying || coolingDown;
+    return OutlinedButton.icon(
+      onPressed: disabled ? null : widget.onNotify,
+      icon: widget.isNotifying
+          ? const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+              ),
+            )
+          : const Icon(
+              Icons.notifications_active_rounded,
+              size: 18,
+            ),
+      label: Text(widget.isNotifying
+          ? 'Avisando...'
+          : coolingDown
+              ? 'Reenviar em ${EvolutionNotifier.formatRemaining(remaining!)}'
+              : widget.lastNotifiedAt != null
+                  ? 'Reenviar'
+                  : 'Notificar'),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: colorScheme.onSurface,
+        side: BorderSide(color: colorScheme.outline),
+        // Alvo de toque 48dp (item 1).
+        minimumSize: const Size(0, 48),
+      ),
+    );
+  }
+}

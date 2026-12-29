@@ -23,7 +23,9 @@ class PackageRepository {
   /// apartamento continuam no cliente (eles atravessam o join com
   /// moradores), sobre o conjunto já limitado.
   /// [notifyFilter]: 'avisadas' (last_notified_at não nulo) ou
-  /// 'nao_avisadas' (nulo). [limit]: teto de linhas (padrão 500).
+  /// 'nao_avisadas' (nulo + pendente — item 7, 1.0.35+36: sem status
+  /// escolhido, entregues/canceladas nunca avisadas ficam fora).
+  /// [limit]: teto de linhas (padrão 500).
   ///
   /// Item 17 (1.0.30+31): cada situação tem o seu próprio campo de
   /// data — recebimento (data_recebimento), entrega (data_entrega)
@@ -52,6 +54,14 @@ class PackageRepository {
     if (status != null) query = query.eq('status', status.dbValue);
     if (notifyFilter == 'nao_avisadas') {
       query = query.isFilter('last_notified_at', null);
+      // Item 7 (1.0.35+36): "não avisadas" = pendente E não avisada.
+      // Sem status escolhido, somar status = 'recebido' (o literal
+      // de pendente é 'recebido', nunca 'pendente'): entregues e
+      // canceladas nunca avisadas não têm o que fazer — o botão
+      // Notificar só existe para pendentes. Com status explícito
+      // (ex.: Entregues + Não avisadas) o eq('status', ...) acima
+      // já restringe, e o cruzamento continua valendo.
+      if (status == null) query = query.eq('status', 'recebido');
     } else if (notifyFilter == 'avisadas') {
       query = query.not('last_notified_at', 'is', null);
     }
@@ -96,18 +106,21 @@ class PackageRepository {
       final nextDay = AppDateTime.dayAfterUtc(notifiedDateTo);
       query = query.lt('last_notified_at', nextDay.toIso8601String());
     }
-    // Item 6 (1.0.31+32): a aba Entregues é cronológica por baixa —
-    // quem recebeu baixa por último aparece por último (crescente
-    // por data_entrega; sem data — ex.: cancelada — vai para o fim,
-    // que é o padrão do Postgres para ASC). As demais listagens
-    // seguem por recebimento, mais recente primeiro, como antes.
-    // O Rastreio ainda reordena no cliente para o caminho sem
-    // resumo (009), onde o status filtra no cliente.
+    // Item 6 (1.0.31+32), invertido pelo item 2 (1.0.35+36): a aba
+    // Entregues passa a ser cronológica DECRESCENTE por baixa —
+    // quem recebeu baixa por último aparece primeiro. As demais
+    // listagens seguem por recebimento, mais recente primeiro, como
+    // antes (já eram DESC — a inversão só muda as Entregues).
+    // Efeito colateral: com limit(500) o servidor passa a devolver
+    // as 500 entregues mais recentes, não as mais antigas.
+    // O Rastreio ainda reordena no cliente (a autoridade da ordem),
+    // com o fallback deliveredAt ?? receivedAt — é ele que resolve
+    // as linhas sem data_entrega, não o ORDER BY do servidor.
     final orderColumn = status == PackageStatus.entregue
         ? 'data_entrega'
         : 'data_recebimento';
     var response = await query
-        .order(orderColumn, ascending: status == PackageStatus.entregue)
+        .order(orderColumn, ascending: false)
         .limit(limit);
 
     List<dynamic> packages = response;
