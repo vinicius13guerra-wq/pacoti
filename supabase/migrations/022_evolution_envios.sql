@@ -47,8 +47,11 @@ create table if not exists public.envios_whatsapp (
 create index if not exists idx_envios_protocolo
   on public.envios_whatsapp (protocolo_id);
 
+-- AT TIME ZONE 'UTC': date_trunc sobre timestamptz NÃO é IMMUTABLE
+-- (erro 42P17 no índice) — sobre timestamp é. O minuto é em UTC,
+-- igual à idempotency_key do app (<morador_id>:<origem>:<yyyyMMddHHmm>).
 create unique index if not exists idx_envios_idempotente
-  on public.envios_whatsapp (protocolo_id, date_trunc('minute', enviado_em));
+  on public.envios_whatsapp (protocolo_id, date_trunc('minute', enviado_em AT TIME ZONE 'UTC'));
 
 alter table public.envios_whatsapp enable row level security;
 
