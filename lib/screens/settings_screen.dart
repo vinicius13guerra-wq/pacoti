@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:icons_d2/vadivam.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
@@ -69,14 +70,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ?.copyWith(color: colorScheme.onSurfaceVariant),
             ),
           ),
-          // Seletor de tema: Sistema (segue o aparelho), Claro ou
+          // Seletor de tema: Claro, Automático (segue o aparelho) ou
           // Escuro. O valor reflete o modo salvo — inclusive system.
           ListTile(
-            leading: Icon(
+            leading: VadivamIcon(
               switch (appTheme.themeMode) {
-                ThemeMode.dark => Icons.dark_mode,
-                ThemeMode.light => Icons.light_mode,
-                ThemeMode.system => Icons.brightness_auto,
+                ThemeMode.dark => VadivamIcons.moon,
+                ThemeMode.light => VadivamIcons.sun,
+                ThemeMode.system => VadivamIcons.sunMoon,
               },
             ),
             title: const Text('Tema'),
@@ -84,35 +85,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: SegmentedButton<ThemeMode>(
-              segments: const [
-                ButtonSegment<ThemeMode>(
-                  value: ThemeMode.system,
-                  icon: Icon(Icons.brightness_auto, size: 18),
-                  label: Text('Sistema'),
-                ),
-                ButtonSegment<ThemeMode>(
-                  value: ThemeMode.light,
-                  icon: Icon(Icons.light_mode, size: 18),
-                  label: Text('Claro'),
-                ),
-                ButtonSegment<ThemeMode>(
-                  value: ThemeMode.dark,
-                  icon: Icon(Icons.dark_mode, size: 18),
-                  label: Text('Escuro'),
-                ),
-              ],
-              style: SegmentedButton.styleFrom(
-                backgroundColor: cardColor,
-                foregroundColor: colorScheme.onSurface,
-                selectedBackgroundColor: AppColors.azul,
-                selectedForegroundColor: Colors.white,
-                side: BorderSide(color: colorScheme.outline),
-              ),
-              selected: {appTheme.themeMode},
-              onSelectionChanged: (selection) {
-                appTheme.setThemeMode(selection.first);
-              },
+            child: _ThemeSwitch(
+              key: const ValueKey('theme_switch'),
+              mode: appTheme.themeMode,
+              onChanged: appTheme.setThemeMode,
+              cardColor: cardColor,
             ),
           ),
           const Divider(),
@@ -127,18 +104,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           ListTile(
-            leading: const Icon(Icons.person_outline),
+            leading: const VadivamIcon(VadivamIcons.user),
             title: const Text('Meu Perfil'),
             subtitle: const Text('Visualizar e editar perfil'),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const VadivamIcon(VadivamIcons.chevronRight),
             onTap: () {
               Navigator.of(context).pushNamed(AppRoutes.profile);
             },
           ),
           ListTile(
-            leading: const Icon(Icons.edit_outlined),
+            leading: const VadivamIcon(VadivamIcons.pencil),
             title: const Text('Editar Perfil'),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const VadivamIcon(VadivamIcons.chevronRight),
             onTap: () {
               Navigator.of(context).pushNamed(AppRoutes.editProfile);
             },
@@ -152,7 +129,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               final condo = snapshot.data;
               final code = condo?['codigo_convite']?.toString() ?? '';
               return ListTile(
-                leading: const Icon(Icons.apartment_outlined),
+                leading: const VadivamIcon(VadivamIcons.building),
                 title: const Text('Condomínio'),
                 subtitle: Text(
                   condo == null
@@ -161,7 +138,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 trailing: condo == null
                     ? null
-                    : const Icon(Icons.copy_rounded, size: 20),
+                    : const VadivamIcon(VadivamIcons.copy, size: 20),
                 onTap: condo == null || code.isEmpty
                     ? null
                     : () async {
@@ -201,10 +178,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             if (RoleService().isMaster) ...[
               ListTile(
-                leading: const Icon(Icons.apartment_outlined),
+                leading: const VadivamIcon(VadivamIcons.building),
                 title: const Text('Condomínios'),
                 subtitle: const Text('Criar e ver todos os condomínios'),
-                trailing: const Icon(Icons.chevron_right),
+                trailing: const VadivamIcon(VadivamIcons.chevronRight),
                 onTap: () {
                   Navigator.of(context).pushNamed(
                     AppRoutes.admin,
@@ -213,10 +190,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.security_outlined),
+                leading: const VadivamIcon(VadivamIcons.shield),
                 title: const Text('Porteiros'),
                 subtitle: const Text('Ver e cadastrar porteiros'),
-                trailing: const Icon(Icons.chevron_right),
+                trailing: const VadivamIcon(VadivamIcons.chevronRight),
                 onTap: () {
                   Navigator.of(context).pushNamed(
                     AppRoutes.admin,
@@ -225,10 +202,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.admin_panel_settings_outlined),
+                leading: const VadivamIcon(VadivamIcons.shieldCog),
                 title: const Text('Síndicos'),
                 subtitle: const Text('Ver administradores de condomínio'),
-                trailing: const Icon(Icons.chevron_right),
+                trailing: const VadivamIcon(VadivamIcons.chevronRight),
                 onTap: () {
                   Navigator.of(context).pushNamed(
                     AppRoutes.admin,
@@ -239,10 +216,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ],
             if (RoleService().isCondoAdmin) ...[
               ListTile(
-                leading: const Icon(Icons.security_outlined),
+                leading: const VadivamIcon(VadivamIcons.shield),
                 title: const Text('Porteiros'),
                 subtitle: const Text('Ver e cadastrar porteiros'),
-                trailing: const Icon(Icons.chevron_right),
+                trailing: const VadivamIcon(VadivamIcons.chevronRight),
                 onTap: () {
                   Navigator.of(context).pushNamed(
                     AppRoutes.admin,
@@ -251,10 +228,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.people_outline_rounded),
+                leading: const VadivamIcon(VadivamIcons.users),
                 title: const Text('Moradores'),
                 subtitle: const Text('Ver moradores do condomínio'),
-                trailing: const Icon(Icons.chevron_right),
+                trailing: const VadivamIcon(VadivamIcons.chevronRight),
                 onTap: () {
                   Navigator.of(context).pushNamed(AppRoutes.residents);
                 },
@@ -263,10 +240,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             // Item 6 (1.0.30+31): PIN fixo e duração do turno, por
             // condomínio — só síndico e master.
             ListTile(
-              leading: const Icon(Icons.settings_applications_outlined),
+              leading: const VadivamIcon(VadivamIcons.settings),
               title: const Text('Configurações do condomínio'),
               subtitle: const Text('PIN de retirada e duração do turno'),
-              trailing: const Icon(Icons.chevron_right),
+              trailing: const VadivamIcon(VadivamIcons.chevronRight),
               onTap: () {
                 Navigator.of(context).pushNamed(AppRoutes.condoSettings);
               },
@@ -276,10 +253,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             // o salvar falhava por RLS sem explicar. Só admin/síndico
             // veem esta seção.
             ListTile(
-              leading: const Icon(Icons.support_agent),
+              leading: const VadivamIcon(VadivamIcons.headset),
               title: const Text('WhatsApp da Portaria'),
               subtitle: const Text('Configurar número e mensagem'),
-              trailing: const Icon(Icons.chevron_right),
+              trailing: const VadivamIcon(VadivamIcons.chevronRight),
               onTap: () {
                 Navigator.of(context).pushNamed(AppRoutes.whatsappSettings);
               },
@@ -297,24 +274,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           ListTile(
-            leading: const Icon(Icons.privacy_tip_outlined),
+            leading: const VadivamIcon(VadivamIcons.shieldQuestionMark),
             title: const Text('Política de Privacidade'),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const VadivamIcon(VadivamIcons.chevronRight),
             onTap: () {
               Navigator.of(context).pushNamed(AppRoutes.privacyPolicy);
             },
           ),
           // Item 18 (1.0.30+31): Termos de Uso — sem trava de aceite.
           ListTile(
-            leading: const Icon(Icons.description_outlined),
+            leading: const VadivamIcon(VadivamIcons.fileText),
             title: const Text('Termos de Uso'),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const VadivamIcon(VadivamIcons.chevronRight),
             onTap: () {
               Navigator.of(context).pushNamed(AppRoutes.termsOfUse);
             },
           ),
           ListTile(
-            leading: const Icon(Icons.info_outline),
+            leading: const VadivamIcon(VadivamIcons.info),
             title: const Text('Sobre'),
             subtitle: FutureBuilder<String>(
               future: _versionFuture,
@@ -329,7 +306,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             padding: const EdgeInsets.all(16),
             child: FilledButton.icon(
               onPressed: () => _logout(context),
-              icon: const Icon(Icons.logout),
+              icon: const VadivamIcon(VadivamIcons.logOut),
               label: const Text('Sair da Conta'),
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.error,
@@ -339,6 +316,139 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Chave de tema com 3 posicoes (Claro | Automatico | Escuro).
+///
+/// Trilho arredondado com um thumb azul animado ([AnimatedAlign]);
+/// tocar num lado move o thumb e arrastar o thumb tambem move.
+/// So o controle visual muda - o estado e a persistencia continuam
+/// em [AppTheme.setThemeMode].
+class _ThemeSwitch extends StatefulWidget {
+  const _ThemeSwitch({
+    super.key,
+    required this.mode,
+    required this.onChanged,
+    required this.cardColor,
+  });
+
+  final ThemeMode mode;
+  final ValueChanged<ThemeMode> onChanged;
+  final Color cardColor;
+
+  @override
+  State<_ThemeSwitch> createState() => _ThemeSwitchState();
+}
+
+class _ThemeSwitchState extends State<_ThemeSwitch> {
+  static const _modes = [ThemeMode.light, ThemeMode.system, ThemeMode.dark];
+  static const _labels = ['Claro', 'Automático', 'Escuro'];
+  static const _icons = [
+    VadivamIcons.sun,
+    VadivamIcons.sunMoon,
+    VadivamIcons.moon,
+  ];
+
+  /// Posicao x do dedo durante o arraste (null quando nao arrastando).
+  double? _dragX;
+
+  int get _index => _modes.indexOf(widget.mode);
+
+  void _select(int index) {
+    if (index != _index) widget.onChanged(_modes[index]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final dragging = _dragX != null;
+        final alignment = dragging
+            ? Alignment(((_dragX! / width) * 2 - 1).clamp(-1.0, 1.0), 0)
+            : Alignment(_index == 0 ? -1 : _index == 2 ? 1 : 0, 0);
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onHorizontalDragUpdate: (details) {
+            setState(() {
+              _dragX = details.localPosition.dx.clamp(0.0, width);
+            });
+          },
+          onHorizontalDragEnd: (_) {
+            final target =
+                ((_dragX ?? 0) / width * _modes.length).floor().clamp(0, 2);
+            setState(() => _dragX = null);
+            _select(target);
+          },
+          onHorizontalDragCancel: () => setState(() => _dragX = null),
+          child: Container(
+            height: 48,
+            decoration: BoxDecoration(
+              color: widget.cardColor,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: colorScheme.outline),
+            ),
+            child: Stack(
+              children: [
+                AnimatedAlign(
+                  alignment: alignment,
+                  duration: dragging
+                      ? Duration.zero
+                      : const Duration(milliseconds: 200),
+                  curve: Curves.easeInOut,
+                  child: FractionallySizedBox(
+                    widthFactor: 1 / _modes.length,
+                    child: Container(
+                      height: 40,
+                      margin: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: AppColors.azul,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                    ),
+                  ),
+                ),
+                Row(
+                  children: [
+                    for (int i = 0; i < _modes.length; i++)
+                      Expanded(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => _select(i),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              VadivamIcon(
+                                _icons[i],
+                                size: 16,
+                                color: i == _index
+                                    ? Colors.white
+                                    : colorScheme.onSurface,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                _labels[i],
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: i == _index
+                                      ? Colors.white
+                                      : colorScheme.onSurface,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
