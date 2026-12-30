@@ -9,7 +9,7 @@ import '../services/supabase_service.dart';
 /// (admin_condominio) e master. O porteiro não vê a entrada em
 /// Ajustes e, se chegar aqui por rota direta, vê só a mensagem de
 /// acesso restrito. Sem o SQL 012, a tela mostra os defaults atuais
-/// (PIN ligado, turno 12h) e o salvar não persiste nada — o app
+/// (turno 12h) e o salvar não persiste nada — o app
 /// continua funcionando como hoje.
 class CondoSettingsScreen extends StatefulWidget {
   const CondoSettingsScreen({super.key});
@@ -23,6 +23,10 @@ class _CondoSettingsScreenState extends State<CondoSettingsScreen> {
 
   bool _loading = true;
   bool _saving = false;
+  // Task 13 (1.0.36+37): sem toggle na tela — o PIN do morador
+  // acabou. O valor carregado é devolvido intacto no salvar
+  // (saveCondoSettings ainda exige pinEnabled); nada aqui muda
+  // o valor guardado.
   bool _pinEnabled = true;
   int _logoutHours = SessionService.defaultShiftHours;
   // Item 9 (1.0.31+32): início do turno, em minutos desde
@@ -156,18 +160,6 @@ class _CondoSettingsScreenState extends State<CondoSettingsScreen> {
                   : ListView(
                       padding: const EdgeInsets.all(16),
                       children: [
-                        SwitchListTile(
-                          title: const Text('PIN fixo do morador'),
-                          subtitle: const Text(
-                            'Quando ligado, o morador pode retirar com o '
-                            'PIN fixo de 4 dígitos. Desligado, a retirada '
-                            'é só com o código da encomenda.',
-                          ),
-                          value: _pinEnabled,
-                          onChanged: (v) =>
-                              setState(() => _pinEnabled = v),
-                        ),
-                        const SizedBox(height: 16),
                         Text(
                           'Duração do turno do porteiro',
                           style: Theme.of(context).textTheme.titleSmall,

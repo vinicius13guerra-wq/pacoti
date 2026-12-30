@@ -1,14 +1,11 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:icons_d2/vadivam.dart';
-import 'package:flutter/services.dart';
 import '../config/app_theme.dart';
 import '../models/resident.dart';
-import '../models/delivery_proof.dart';
 import '../services/package_summary.dart';
 import '../services/role_service.dart';
 import '../services/supabase_service.dart';
-import '../services/delivery_service.dart';
 import '../utils/text_normalize.dart';
 import '../widgets/load_error_state.dart';
 import '../widgets/resident_card.dart';
@@ -35,17 +32,13 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
 
   /// S2 (1.0.35+36, item 1): só o admin exclui moradores; editar
   /// é para todos os papéis (a 023 libera UPDATE de moradores
-  /// para porteiro + admins do próprio condomínio; o porteiro
-  /// continua podendo cadastrar, definir PIN e gerenciar
-  /// autorizados).
+  /// para porteiro + admins do próprio condomínio).
+  /// Task 13 (1.0.36+37): PIN do morador e autorizados não
+  /// existem mais — o porteiro só cadastra e edita.
   bool get _isAdmin => RoleService().isAdmin;
 
   /// Encomendas aguardando retirada por morador (morador_id -> qtd).
   Map<String, int> _pendingByResident = {};
-
-  /// Item 6.1 (1.0.30+31): PIN fixo habilitado no condomínio?
-  /// Default true (como hoje) até as configurações carregarem.
-  bool _pinEnabled = true;
 
   @override
   void initState() {
@@ -83,8 +76,6 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
               : TextNormalize.noAccents(_searchQuery),
         ),
         PackageSummary.loadCountsByResident(),
-        // Item 6.1: PIN fixo habilitado no condomínio?
-        supabase.isPinEnabled(),
       ]);
       final residents = results[0] as List<Resident>;
       final counts =
@@ -93,7 +84,6 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
       setState(() {
         _residents = residents;
         _pendingByResident = pendingByResident;
-        _pinEnabled = results[2] as bool;
         _isLoading = false;
       });
     } catch (e) {
@@ -129,86 +119,6 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
         );
       }
     }
-  }
-
-  Future<void> _setResidentPin(Resident resident) async {
-    final ctrl = TextEditingController();
-    final formKey = GlobalKey<FormState>();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('PIN de retirada — ${resident.name}'),
-        content: Form(
-          key: formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                'PIN de 4 dígitos usado como alternativa de segurança na retirada. '
-                'Compartilhe apenas com o morador (ou configure com ele na portaria).',
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: ctrl,
-                keyboardType: TextInputType.number,
-                obscureText: true,
-                maxLength: 4,
-                inputFormatters: [
-                  FilteringTextInputFormatter.digitsOnly,
-                ],
-                decoration: const InputDecoration(
-                  labelText: 'Novo PIN (4 dígitos)',
-                  prefixIcon: VadivamIcon(VadivamIcons.keyRound),
-                  counterText: '',
-                ),
-                validator: (v) =>
-                    (v == null || v.length != 4) ? 'Informe 4 dígitos' : null,
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (formKey.currentState!.validate()) {
-                Navigator.of(ctx).pop(true);
-              }
-            },
-            child: const Text('Salvar PIN'),
-          ),
-        ],
-      ),
-    );
-    if (ok == true) {
-      try {
-        await DeliveryService().savePin(resident.id, ctrl.text.trim());
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('PIN salvo com segurança (hash SHA-256).'),
-            backgroundColor: AppColors.marrom,
-          ),
-        );
-      } catch (e) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Erro: $e')));
-      }
-    }
-    ctrl.dispose();
-  }
-
-  Future<void> _manageAuthorized(Resident resident) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _AuthorizedSheet(resident: resident),
-    );
   }
 
   void _editResident(Resident resident) {
@@ -431,10 +341,6 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
                               onDelete: _isAdmin
                                   ? () => _deleteResident(resident)
                                   : null,
-                              onSetPin: _pinEnabled
-                                  ? () => _setResidentPin(resident)
-                                  : null,
-                              onAuthorized: () => _manageAuthorized(resident),
                             ),
                           );
                         },
@@ -617,115 +523,6 @@ class _EditResidentDialogState extends State<_EditResidentDialog> {
               : const Text('Salvar'),
         ),
       ],
-    );
-  }
-}
-
-/// Gerencia pessoas autorizadas a retirar encomendas em nome do morador.
-class _AuthorizedSheet extends StatefulWidget {
-  final Resident resident;
-  const _AuthorizedSheet({required this.resident});
-
-  @override
-  State<_AuthorizedSheet> createState() => _AuthorizedSheetState();
-}
-
-class _AuthorizedSheetState extends State<_AuthorizedSheet> {
-  final _service = DeliveryService();
-  List<AuthorizedPerson> _people = [];
-  bool _loading = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    final list = await _service.getAuthorizedPeople(widget.resident.id);
-    if (!mounted) return;
-    setState(() {
-      _people = list;
-      _loading = false;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: MediaQuery.of(context).size.height * 0.7,
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      child: Column(
-        children: [
-          const SizedBox(height: 12),
-          Container(
-            width: 40,
-            height: 4,
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.outline,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Autorizados a retirar — ${widget.resident.fullName}',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ),
-                IconButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const VadivamIcon(VadivamIcons.x),
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: _loading
-                ? const Center(child: CircularProgressIndicator())
-                : _people.isEmpty
-                    ? const Center(
-                        child: Padding(
-                          padding: EdgeInsets.all(24),
-                          child: Text(
-                            'Nenhuma pessoa autorizada cadastrada.',
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
-                      )
-                    : ListView.builder(
-                        itemCount: _people.length,
-                        itemBuilder: (ctx, i) {
-                          final p = _people[i];
-                          return ListTile(
-                            leading: const VadivamIcon(VadivamIcons.shieldCheck),
-                            title: Text(p.nome),
-                            subtitle: Text([
-                              if (p.parentesco != null &&
-                                  p.parentesco!.isNotEmpty)
-                                p.parentesco!,
-                              if (p.telefone != null && p.telefone!.isNotEmpty)
-                                p.telefone!,
-                            ].join(' • ')),
-                            trailing: IconButton(
-                              icon: const VadivamIcon(VadivamIcons.trash),
-                              onPressed: () async {
-                                await _service.removeAuthorizedPerson(p.id);
-                                _load();
-                              },
-                            ),
-                          );
-                        },
-                      ),
-          ),
-        ],
-      ),
     );
   }
 }
