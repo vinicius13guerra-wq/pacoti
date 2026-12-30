@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:icons_d2/vadivam.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/app_theme.dart';
@@ -152,71 +153,96 @@ class _AuthScreenState extends State<AuthScreen> {
     // Azul de texto/link: #2879E4 no claro, #6FA8F0 no escuro.
     final linkColor = isDark ? AppColors.azulOnDark : AppColors.azul;
 
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SizedBox(height: 16),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      // A arte do hero é clara nos dois temas: ícones escuros na
+      // status bar para continuarem legíveis sobre ela.
+      value: SystemUiOverlayStyle.dark,
+      child: Scaffold(
+        extendBodyBehindAppBar: true,
+        body: SafeArea(
+          top: false,
+          child: Center(
+            child: SingleChildScrollView(
+              padding: EdgeInsets.zero,
+              child: Column(
+                key: const Key('login_content'),
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
 
-                // Hero claro com a logo colorida (P azul + wordmark
-                // azul-marinho). No escuro o fundo é azul-marinho e
-                // só vai o símbolo azul — o wordmark azul-marinho
-                // sumiria sobre o fundo escuro.
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.fromLTRB(24, 32, 24, 28),
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? AppColors.darkSurface
-                        : AppColors.marrom10,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Column(
-                    children: [
-                      SvgPicture.asset(
-                        isDark
-                            ? 'assets/images/simbolo.svg'
-                            : 'assets/images/logo.svg',
-                        width: 180,
-                        placeholderBuilder: (_) => const SizedBox(
-                          width: 180,
-                          height: 64,
+                // Hero full-bleed (1.0.36+37): a mesma cena da splash,
+                // estática, até o topo da tela, por trás da status bar.
+                // A arte é clara nos dois temas; logo e slogan vão por
+                // cima, com um véu em degradê para garantir a leitura
+                // sobre o toldo azul da portaria.
+                Stack(
+                  children: [
+                    Image.asset(
+                      'assets/images/splash_fundo_portaria.png',
+                      key: const Key('login_hero'),
+                      width: double.infinity,
+                      height: 180,
+                      fit: BoxFit.cover,
+                    ),
+                    Container(
+                      width: double.infinity,
+                      height: 180,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            AppColors.papelao.withValues(alpha: 0.0),
+                            AppColors.papelao.withValues(alpha: 0.55),
+                            AppColors.papelao.withValues(alpha: 0.9),
+                          ],
+                          stops: const [0.0, 0.55, 1.0],
                         ),
                       ),
-                      const SizedBox(height: 20),
-                      Text(
-                        'Gerenciamento de encomendas',
-                        textAlign: TextAlign.center,
-                        style: textTheme.titleMedium?.copyWith(
-                          color: isDark
-                              ? AppColors.papelao
-                              : AppColors.marrom,
-                        ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          SvgPicture.asset(
+                            'assets/images/logo.svg',
+                            width: 150,
+                            placeholderBuilder: (_) => const SizedBox(
+                              width: 150,
+                              height: 53,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            'Gerenciamento de encomendas',
+                            textAlign: TextAlign.center,
+                            style: textTheme.titleMedium?.copyWith(
+                              color: AppColors.marrom,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Para condomínios',
+                            textAlign: TextAlign.center,
+                            style: textTheme.bodyMedium?.copyWith(
+                              color: AppColors.marrom70,
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                        ],
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Para condomínios',
-                        textAlign: TextAlign.center,
-                        style: textTheme.bodyMedium?.copyWith(
-                          color: isDark
-                              ? AppColors.papelao.withValues(alpha: 0.75)
-                              : AppColors.marrom70,
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 12),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
 
                 // Card branco "Acesse sua conta"
                 Card(
                   margin: EdgeInsets.zero,
                   child: Padding(
-                    padding: const EdgeInsets.all(20),
+                    padding: const EdgeInsets.all(16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -236,7 +262,7 @@ class _AuthScreenState extends State<AuthScreen> {
                             color: colorScheme.onSurfaceVariant,
                           ),
                         ),
-                        const SizedBox(height: 20),
+                        const SizedBox(height: 12),
 
                         // Mensagem informativa (ex.: turno encerrado)
                         if (widget.initialMessage != null)
@@ -249,10 +275,9 @@ class _AuthScreenState extends State<AuthScreen> {
                             ),
                             child: Row(
                               children: [
-                                Icon(
-                                  Icons.schedule_rounded,
-                                  color:
-                                      colorScheme.onPrimaryContainer,
+                                VadivamIcon(
+                                  VadivamIcons.clock,
+                                  color: colorScheme.onPrimaryContainer,
                                   size: 20,
                                 ),
                                 const SizedBox(width: 8),
@@ -284,8 +309,8 @@ class _AuthScreenState extends State<AuthScreen> {
                             ),
                             child: Row(
                               children: [
-                                Icon(
-                                  Icons.error_outline,
+                                VadivamIcon(
+                                  VadivamIcons.circleExclamationPoint,
                                   color: colorScheme.error,
                                   size: 20,
                                 ),
@@ -304,7 +329,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
                         ..._codeLoginFields(),
 
-                        const SizedBox(height: 24),
+                        const SizedBox(height: 16),
 
                         // Entrar (ação primária da tela)
                         FilledButton(
@@ -354,7 +379,7 @@ class _AuthScreenState extends State<AuthScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 8),
 
                 // Criar conta (botão de texto azul)
                 Row(
@@ -377,7 +402,7 @@ class _AuthScreenState extends State<AuthScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 4),
 
                 // Política de privacidade
                 Center(
@@ -391,7 +416,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       // Alvo de toque 48dp (item 1).
                       minimumSize: const Size(48, 48),
                     ),
-                    icon: const Icon(Icons.privacy_tip_outlined, size: 18),
+                    icon: const VadivamIcon(VadivamIcons.shieldQuestionMark, size: 18),
                     label: const Text('Política de Privacidade'),
                   ),
                 ),
@@ -408,17 +433,21 @@ class _AuthScreenState extends State<AuthScreen> {
                       // Alvo de toque 48dp (item 1).
                       minimumSize: const Size(48, 48),
                     ),
-                    icon: const Icon(Icons.description_outlined, size: 18),
+                    icon: const VadivamIcon(VadivamIcons.fileText, size: 18),
                     label: const Text('Termos de Uso'),
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 8),
+                  ],
+                ),
               ],
             ),
           ),
         ),
       ),
-    );
+    ),
+  ),
+);
   }
 
   /// Campos do login por códigos: código do condomínio (pré-preenchido
@@ -438,10 +467,10 @@ class _AuthScreenState extends State<AuthScreen> {
           hintText: 'Ex: K7M2PQ',
           // Item 3 (Jakob): o que é o código e onde conseguir.
           helperText: 'Código de 6 letras do condomínio. Peça ao síndico.',
-          prefixIcon: Icon(Icons.key_outlined),
+          prefixIcon: const VadivamIcon(VadivamIcons.keyRound),
         ),
       ),
-      const SizedBox(height: 16),
+      const SizedBox(height: 12),
       TextField(
         controller: _personalCodeController,
         keyboardType: TextInputType.number,
@@ -452,10 +481,10 @@ class _AuthScreenState extends State<AuthScreen> {
           hintText: 'Ex: 12',
           // Item 3 (Jakob): o que é o código pessoal.
           helperText: 'Número que você recebeu ao criar a conta.',
-          prefixIcon: Icon(Icons.badge_outlined),
+          prefixIcon: const VadivamIcon(VadivamIcons.badge),
         ),
       ),
-      const SizedBox(height: 16),
+      const SizedBox(height: 12),
       TextField(
         controller: _passwordController,
         obscureText: !_passwordVisible,
@@ -463,12 +492,12 @@ class _AuthScreenState extends State<AuthScreen> {
         onSubmitted: (_) => _signInWithCode(),
         decoration: InputDecoration(
           labelText: 'Senha',
-          prefixIcon: const Icon(Icons.lock_outlined),
+          prefixIcon: const VadivamIcon(VadivamIcons.keyRound),
           suffixIcon: IconButton(
-            icon: Icon(
+            icon: VadivamIcon(
               _passwordVisible
-                  ? Icons.visibility_off_outlined
-                  : Icons.visibility_outlined,
+                  ? VadivamIcons.eyeOff
+                  : VadivamIcons.eye,
             ),
             onPressed: () =>
                 setState(() => _passwordVisible = !_passwordVisible),
@@ -663,7 +692,7 @@ class _SignUpDialogState extends State<_SignUpDialog> {
               ).showSnackBar(const SnackBar(content: Text('Código copiado!')));
             }
           },
-          icon: const Icon(Icons.copy_rounded, size: 18),
+          icon: const VadivamIcon(VadivamIcons.copy, size: 18),
           label: const Text('Copiar código'),
         ),
       ],
@@ -705,7 +734,7 @@ class _SignUpDialogState extends State<_SignUpDialog> {
             decoration: const InputDecoration(
               labelText: 'Nome completo *',
               hintText: 'Ex: João Silva Santos',
-              prefixIcon: Icon(Icons.person_outlined),
+              prefixIcon: const VadivamIcon(VadivamIcons.user),
             ),
             validator: (value) {
               if (value == null || value.trim().isEmpty) {
@@ -724,12 +753,12 @@ class _SignUpDialogState extends State<_SignUpDialog> {
             decoration: InputDecoration(
               labelText: 'Senha *',
               hintText: 'Mínimo 6 caracteres',
-              prefixIcon: const Icon(Icons.lock_outlined),
+              prefixIcon: const VadivamIcon(VadivamIcons.keyRound),
               suffixIcon: IconButton(
-                icon: Icon(
+                icon: VadivamIcon(
                   _passwordVisible
-                      ? Icons.visibility_off_outlined
-                      : Icons.visibility_outlined,
+                      ? VadivamIcons.eyeOff
+                      : VadivamIcons.eye,
                 ),
                 onPressed: () =>
                     setState(() => _passwordVisible = !_passwordVisible),
@@ -755,12 +784,12 @@ class _SignUpDialogState extends State<_SignUpDialog> {
             onFieldSubmitted: (_) => _submit(),
             decoration: InputDecoration(
               labelText: 'Confirmar senha *',
-              prefixIcon: const Icon(Icons.lock_outlined),
+              prefixIcon: const VadivamIcon(VadivamIcons.keyRound),
               suffixIcon: IconButton(
-                icon: Icon(
+                icon: VadivamIcon(
                   _confirmPasswordVisible
-                      ? Icons.visibility_off_outlined
-                      : Icons.visibility_outlined,
+                      ? VadivamIcons.eyeOff
+                      : VadivamIcons.eye,
                 ),
                 onPressed: () => setState(
                   () => _confirmPasswordVisible = !_confirmPasswordVisible,
@@ -791,7 +820,7 @@ class _SignUpDialogState extends State<_SignUpDialog> {
               Expanded(
                 child: ChoiceChip(
                   label: const Text('Porteiro'),
-                  avatar: const Icon(Icons.security_outlined, size: 18),
+                  avatar: const VadivamIcon(VadivamIcons.shield, size: 18),
                   selected: _papel == 'porteiro',
                   selectedColor: colorScheme.primaryContainer,
                   // Alvo de toque 48dp (item 1): o chip visual continua
@@ -807,7 +836,7 @@ class _SignUpDialogState extends State<_SignUpDialog> {
               Expanded(
                 child: ChoiceChip(
                   label: const Text('Morador'),
-                  avatar: const Icon(Icons.home_outlined, size: 18),
+                  avatar: const VadivamIcon(VadivamIcons.house, size: 18),
                   selected: _papel == 'morador',
                   selectedColor: colorScheme.primaryContainer,
                   // Alvo de toque 48dp (item 1): o chip visual continua
@@ -846,7 +875,7 @@ class _SignUpDialogState extends State<_SignUpDialog> {
             decoration: const InputDecoration(
               labelText: 'Código do condomínio *',
               hintText: 'Ex: K7M2PQ',
-              prefixIcon: Icon(Icons.key_outlined),
+              prefixIcon: const VadivamIcon(VadivamIcons.keyRound),
             ),
             validator: (value) {
               final code = value?.trim() ?? '';
@@ -1047,7 +1076,7 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
             ],
             decoration: const InputDecoration(
               labelText: 'Código do condomínio *',
-              prefixIcon: Icon(Icons.key_outlined),
+              prefixIcon: const VadivamIcon(VadivamIcons.keyRound),
             ),
             validator: (value) {
               if (value == null || value.trim().isEmpty) {
@@ -1066,7 +1095,7 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
             decoration: const InputDecoration(
               labelText: 'Seu código *',
               hintText: 'Ex: 12',
-              prefixIcon: Icon(Icons.badge_outlined),
+              prefixIcon: const VadivamIcon(VadivamIcons.badge),
             ),
             validator: (value) {
               if (value == null || value.trim().isEmpty) {
