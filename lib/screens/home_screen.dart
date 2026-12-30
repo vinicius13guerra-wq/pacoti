@@ -592,7 +592,7 @@ class _HeroBanner extends StatelessWidget {
                 FilledButton.icon(
                   onPressed: onQuickRegister,
                   icon: const Icon(Icons.add_box_rounded, size: 18),
-                  label: const Text('+ Registrar Encomenda'),
+                  label: const Text('Registrar Encomenda'),
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.azul,
                     foregroundColor: AppColors.cardLight,
