@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:icons_d2/vadivam.dart';
 import '../config/app_theme.dart';
 import '../services/role_service.dart';
 import '../services/supabase_service.dart';
@@ -128,7 +129,7 @@ class _WhatsAppSettingsScreenState extends State<WhatsAppSettingsScreen> {
                   decoration: const InputDecoration(
                     labelText: 'Número da Portaria (WhatsApp)',
                     hintText: 'Ex: 5511999999999',
-                    prefixIcon: Icon(Icons.phone_outlined),
+                    prefixIcon: VadivamIcon(VadivamIcons.phone),
                   ),
                   keyboardType: TextInputType.phone,
                 ),
@@ -140,7 +141,7 @@ class _WhatsAppSettingsScreenState extends State<WhatsAppSettingsScreen> {
                   decoration: const InputDecoration(
                     labelText: 'Mensagem de Notificação',
                     hintText: 'Use {nome} e {link}',
-                    prefixIcon: Icon(Icons.message_outlined),
+                    prefixIcon: VadivamIcon(VadivamIcons.messageSquare),
                   ),
                   maxLines: 3,
                 ),
@@ -168,8 +169,7 @@ class _WhatsAppSettingsScreenState extends State<WhatsAppSettingsScreen> {
                     children: [
                       Row(
                         children: [
-                          Icon(
-                            Icons.preview,
+                          VadivamIcon(VadivamIcons.eye,
                             size: 18,
                             color: Theme.of(context).colorScheme.onSurface,
                           ),
@@ -201,7 +201,7 @@ class _WhatsAppSettingsScreenState extends State<WhatsAppSettingsScreen> {
                             color: Colors.white,
                           ),
                         )
-                      : const Icon(Icons.save_outlined),
+                      : const VadivamIcon(VadivamIcons.save),
                   label: Text(_isSaving ? 'Salvando...' : 'Salvar'),
                   style: FilledButton.styleFrom(
                     minimumSize: const Size(double.infinity, 48),

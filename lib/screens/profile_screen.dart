@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:icons_d2/vadivam.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 
 import '../services/auth_service.dart';
@@ -34,8 +35,7 @@ class ProfileScreen extends StatelessWidget {
                 padding: const EdgeInsets.all(32),
                 child: Column(
                   children: [
-                    Icon(
-                      Icons.person_off_outlined,
+                    VadivamIcon(VadivamIcons.userX,
                       size: 64,
                       color: colorScheme.onSurfaceVariant,
                     ),
@@ -78,19 +78,16 @@ class ProfileScreen extends StatelessWidget {
                         ? CachedNetworkImage(
                             imageUrl: profile.avatarUrl!,
                             fit: BoxFit.cover,
-                            placeholder: (context, url) => Icon(
-                              Icons.person,
+                            placeholder: (context, url) => VadivamIcon(VadivamIcons.user,
                               size: 60,
                               color: linkColor,
                             ),
-                            errorWidget: (context, url, error) => Icon(
-                              Icons.person,
+                            errorWidget: (context, url, error) => VadivamIcon(VadivamIcons.user,
                               size: 60,
                               color: linkColor,
                             ),
                           )
-                        : Icon(
-                            Icons.person,
+                        : VadivamIcon(VadivamIcons.user,
                             size: 60,
                             color: linkColor,
                           ),
@@ -112,13 +109,13 @@ class ProfileScreen extends StatelessWidget {
                 // que o usuário entra, junto com a senha.
                 if (isCodeUser) ...[
                   _ProfileDetailTile(
-                    icon: Icons.badge_outlined,
+                    icon: VadivamIcons.badge,
                     label: 'Seu código',
                     value: '${profile.codigo}',
                   ),
                   const SizedBox(height: 12),
                   _ProfileDetailTile(
-                    icon: Icons.security_outlined,
+                    icon: VadivamIcons.shield,
                     label: 'Papel',
                     value: UserRole.fromString(profile.papel).label,
                   ),
@@ -129,7 +126,7 @@ class ProfileScreen extends StatelessWidget {
                   onPressed: () {
                     Navigator.of(context).pushNamed(AppRoutes.editProfile);
                   },
-                  icon: const Icon(Icons.edit_outlined),
+                  icon: const VadivamIcon(VadivamIcons.pencil),
                   label: const Text('Editar Perfil'),
                   style: FilledButton.styleFrom(
                     minimumSize: const Size(double.infinity, 48),
@@ -143,7 +140,7 @@ class ProfileScreen extends StatelessWidget {
                       builder: (_) => const _ChangePasswordDialog(),
                     );
                   },
-                  icon: const Icon(Icons.lock_outlined),
+                  icon: const VadivamIcon(VadivamIcons.keyRound),
                   label: const Text('Alterar senha'),
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size(double.infinity, 48),
@@ -159,7 +156,7 @@ class ProfileScreen extends StatelessWidget {
 }
 
 class _ProfileDetailTile extends StatelessWidget {
-  final IconData icon;
+  final VadivamIconData icon;
   final String label;
   final String value;
 
@@ -188,7 +185,7 @@ class _ProfileDetailTile extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(icon, size: 20, color: linkColor),
+          VadivamIcon(icon, size: 20, color: linkColor),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -297,12 +294,12 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
               textInputAction: TextInputAction.next,
               decoration: InputDecoration(
                 labelText: 'Senha atual *',
-                prefixIcon: const Icon(Icons.lock_outlined),
+                prefixIcon: const VadivamIcon(VadivamIcons.keyRound),
                 suffixIcon: IconButton(
-                  icon: Icon(
+                  icon: VadivamIcon(
                     _currentVisible
-                        ? Icons.visibility_off_outlined
-                        : Icons.visibility_outlined,
+                        ? VadivamIcons.eyeOff
+                        : VadivamIcons.eye,
                   ),
                   onPressed: () =>
                       setState(() => _currentVisible = !_currentVisible),
@@ -323,12 +320,12 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
               decoration: InputDecoration(
                 labelText: 'Nova senha *',
                 hintText: 'Mínimo 6 caracteres',
-                prefixIcon: const Icon(Icons.lock_outlined),
+                prefixIcon: const VadivamIcon(VadivamIcons.keyRound),
                 suffixIcon: IconButton(
-                  icon: Icon(
+                  icon: VadivamIcon(
                     _newVisible
-                        ? Icons.visibility_off_outlined
-                        : Icons.visibility_outlined,
+                        ? VadivamIcons.eyeOff
+                        : VadivamIcons.eye,
                   ),
                   onPressed: () => setState(() => _newVisible = !_newVisible),
                 ),
@@ -351,7 +348,7 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
               onFieldSubmitted: (_) => _submit(),
               decoration: const InputDecoration(
                 labelText: 'Confirmar nova senha *',
-                prefixIcon: Icon(Icons.lock_outlined),
+                prefixIcon: VadivamIcon(VadivamIcons.keyRound),
               ),
               validator: (value) {
                 if (value == null || value.isEmpty) {

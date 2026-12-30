@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:icons_d2/vadivam.dart';
 
 import '../config/app_theme.dart';
 import '../services/auth_service.dart';
@@ -92,7 +93,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               textCapitalization: TextCapitalization.words,
               decoration: const InputDecoration(
                 labelText: 'Nome',
-                prefixIcon: Icon(Icons.person_outline),
+                prefixIcon: VadivamIcon(VadivamIcons.user),
               ),
               validator: (v) => (v == null || v.isEmpty) ? 'Obrigatório' : null,
               textInputAction: TextInputAction.next,
@@ -103,7 +104,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               textCapitalization: TextCapitalization.words,
               decoration: const InputDecoration(
                 labelText: 'Sobrenome',
-                prefixIcon: Icon(Icons.person_outline),
+                prefixIcon: VadivamIcon(VadivamIcons.user),
               ),
               validator: (v) => (v == null || v.isEmpty) ? 'Obrigatório' : null,
               textInputAction: TextInputAction.next,

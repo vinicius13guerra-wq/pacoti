@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:icons_d2/vadivam.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/app_theme.dart';
@@ -47,18 +48,18 @@ class ReportsScreen extends StatefulWidget {
 
 /// Um relatório do hub (item 13).
 enum _ReportKind {
-  operacoes('Operações', Icons.dashboard_rounded),
-  restricao('Operações com restrição', Icons.shield_rounded),
-  moradores('Moradores', Icons.people_rounded),
-  entregues('Entregas realizadas', Icons.check_circle_rounded),
-  pendentes('Entregas pendentes', Icons.hourglass_top_rounded),
-  porteiros('Porteiros', Icons.badge_rounded),
-  condominios('Condomínios', Icons.apartment_rounded),
-  tipos('Tipos de entrega', Icons.local_shipping_rounded);
+  operacoes('Operações', VadivamIcons.layoutDashboard),
+  restricao('Operações com restrição', VadivamIcons.shield),
+  moradores('Moradores', VadivamIcons.users),
+  entregues('Entregas realizadas', VadivamIcons.circleCheck),
+  pendentes('Entregas pendentes', VadivamIcons.hourglass),
+  porteiros('Porteiros', VadivamIcons.badge),
+  condominios('Condomínios', VadivamIcons.building),
+  tipos('Tipos de entrega', VadivamIcons.truck);
 
   const _ReportKind(this.title, this.icon);
   final String title;
-  final IconData icon;
+  final VadivamIconData icon;
 }
 
 class _ReportsScreenState extends State<ReportsScreen> {
@@ -392,13 +393,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
         leading: _selected == null
             ? null
             : IconButton(
-                icon: const Icon(Icons.arrow_back_rounded),
+                icon: const VadivamIcon(VadivamIcons.arrowLeft),
                 tooltip: 'Voltar aos relatórios',
                 onPressed: () => setState(() => _selected = null),
               ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh_rounded),
+            icon: const VadivamIcon(VadivamIcons.refreshCw),
             tooltip: 'Atualizar',
             onPressed: _loading ? null : _load,
           ),
@@ -415,7 +416,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   // lista única e longa sem agrupar o topo — filtros
                   // e totais agora têm seção própria, como as listas
                   // abaixo (Por porteiro / Por tipo / Operações).
-                  _buildSectionTitle(scheme, Icons.tune_rounded, 'Filtros'),
+                  _buildSectionTitle(scheme, VadivamIcons.slidersHorizontal, 'Filtros'),
                   if (_isMaster) _buildCondoFilter(scheme),
                   _buildPeriodFilter(),
                   const SizedBox(height: 8),
@@ -481,7 +482,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildSectionTitle(scheme, Icons.dashboard_rounded, 'Totais'),
+            _buildSectionTitle(scheme, VadivamIcons.layoutDashboard, 'Totais'),
             _buildCountCards(scheme),
           ],
         );
@@ -491,7 +492,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
           children: [
             _buildSectionTitle(
               scheme,
-              Icons.shield_rounded,
+              VadivamIcons.shield,
               'Operações com restrição',
             ),
             _buildAuditList(scheme),
@@ -501,17 +502,17 @@ class _ReportsScreenState extends State<ReportsScreen> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildSectionTitle(scheme, Icons.people_rounded, 'Moradores'),
+            _buildSectionTitle(scheme, VadivamIcons.users, 'Moradores'),
             _CountCard(
               scheme: scheme,
               label: 'Moradores',
               value: _residents.length,
-              icon: Icons.people_rounded,
+              icon: VadivamIcons.users,
             ),
             const SizedBox(height: 16),
             _buildSectionTitle(
               scheme,
-              Icons.inventory_2_rounded,
+              VadivamIcons.package,
               'Encomendas por morador',
             ),
             _buildRankedList(
@@ -527,19 +528,19 @@ class _ReportsScreenState extends State<ReportsScreen> {
           children: [
             _buildSectionTitle(
               scheme,
-              Icons.check_circle_rounded,
+              VadivamIcons.circleCheck,
               'Entregas realizadas',
             ),
             _CountCard(
               scheme: scheme,
               label: 'Entregues',
               value: _delivered,
-              icon: Icons.check_circle_rounded,
+              icon: VadivamIcons.circleCheck,
             ),
             const SizedBox(height: 16),
             _buildSectionTitle(
               scheme,
-              Icons.local_shipping_rounded,
+              VadivamIcons.truck,
               'Por tipo de entrega',
             ),
             _buildRankedList(
@@ -555,19 +556,19 @@ class _ReportsScreenState extends State<ReportsScreen> {
           children: [
             _buildSectionTitle(
               scheme,
-              Icons.hourglass_top_rounded,
+              VadivamIcons.hourglass,
               'Entregas pendentes',
             ),
             _CountCard(
               scheme: scheme,
               label: 'A receber',
               value: _received,
-              icon: Icons.hourglass_top_rounded,
+              icon: VadivamIcons.hourglass,
             ),
             const SizedBox(height: 16),
             _buildSectionTitle(
               scheme,
-              Icons.local_shipping_rounded,
+              VadivamIcons.truck,
               'Por tipo de entrega',
             ),
             _buildRankedList(
@@ -583,7 +584,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
           children: [
             _buildSectionTitle(
               scheme,
-              Icons.inventory_2_rounded,
+              VadivamIcons.package,
               'Encomendas por porteiro',
             ),
             _buildRankedList(
@@ -599,7 +600,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
           children: [
             _buildSectionTitle(
               scheme,
-              Icons.apartment_rounded,
+              VadivamIcons.building,
               'Encomendas por condomínio',
             ),
             _buildRankedList(
@@ -616,7 +617,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
           children: [
             _buildSectionTitle(
               scheme,
-              Icons.local_shipping_rounded,
+              VadivamIcons.truck,
               'Encomendas por tipo de entrega',
             ),
             _buildRankedList(scheme, _byType),
@@ -699,37 +700,37 @@ class _ReportsScreenState extends State<ReportsScreen> {
         scheme: scheme,
         label: 'Encomendas',
         value: _total,
-        icon: Icons.inventory_2_rounded,
+        icon: VadivamIcons.package,
       ),
       _CountCard(
         scheme: scheme,
         label: 'Entregues',
         value: _delivered,
-        icon: Icons.check_circle_rounded,
+        icon: VadivamIcons.circleCheck,
       ),
       _CountCard(
         scheme: scheme,
         label: 'A receber',
         value: _received,
-        icon: Icons.hourglass_top_rounded,
+        icon: VadivamIcons.hourglass,
       ),
       _CountCard(
         scheme: scheme,
         label: 'Canceladas',
         value: _cancelled,
-        icon: Icons.cancel_rounded,
+        icon: VadivamIcons.x,
       ),
       _CountCard(
         scheme: scheme,
         label: 'Moradores',
         value: _residents.length,
-        icon: Icons.people_rounded,
+        icon: VadivamIcons.users,
       ),
       _CountCard(
         scheme: scheme,
         label: 'Porteiros',
         value: _porteiros.length,
-        icon: Icons.badge_rounded,
+        icon: VadivamIcons.badge,
       ),
       // Quantidade de condomínios: só o master vê.
       if (_isMaster)
@@ -737,7 +738,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
           scheme: scheme,
           label: 'Condomínios',
           value: _condos.length,
-          icon: Icons.apartment_rounded,
+          icon: VadivamIcons.building,
         ),
     ];
     return Wrap(
@@ -749,14 +750,14 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   Widget _buildSectionTitle(
     ColorScheme scheme,
-    IconData icon,
+    VadivamIconData icon,
     String title,
   ) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
         children: [
-          Icon(
+          VadivamIcon(
             icon,
             color: scheme.brightness == Brightness.dark
                 ? AppColors.azulOnDark
@@ -839,8 +840,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         children: [
           for (var i = 0; i < _audit.length; i++) ...[
             ListTile(
-              leading: Icon(
-                Icons.shield_rounded,
+              leading: VadivamIcon(VadivamIcons.shield,
                 color: scheme.brightness == Brightness.dark
                     ? AppColors.darkPending
                     : AppColors.pending,
@@ -874,7 +874,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.info_outline_rounded, color: scheme.onSurfaceVariant),
+            VadivamIcon(VadivamIcons.info, color: scheme.onSurfaceVariant),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -915,7 +915,7 @@ class _ReportButton extends StatelessWidget {
 
   final ColorScheme scheme;
   final String title;
-  final IconData icon;
+  final VadivamIconData icon;
   final int value;
   final VoidCallback onTap;
 
@@ -936,7 +936,7 @@ class _ReportButton extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Icon(
+                  VadivamIcon(
                     icon,
                     color: scheme.brightness == Brightness.dark
                         ? AppColors.azulOnDark
@@ -944,8 +944,7 @@ class _ReportButton extends StatelessWidget {
                     size: 22,
                   ),
                   const Spacer(),
-                  Icon(
-                    Icons.chevron_right_rounded,
+                  VadivamIcon(VadivamIcons.chevronRight,
                     color: scheme.onSurfaceVariant,
                     size: 20,
                   ),
@@ -987,7 +986,7 @@ class _CountCard extends StatelessWidget {
   final ColorScheme scheme;
   final String label;
   final int value;
-  final IconData icon;
+  final VadivamIconData icon;
 
   @override
   Widget build(BuildContext context) {
@@ -1000,7 +999,7 @@ class _CountCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(
+              VadivamIcon(
                 icon,
                 color: scheme.brightness == Brightness.dark
                     ? AppColors.azulOnDark

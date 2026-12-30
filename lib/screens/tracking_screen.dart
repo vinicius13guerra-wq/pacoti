@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:icons_d2/vadivam.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../config/app_theme.dart';
 import '../services/package_summary.dart';
@@ -731,7 +732,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
-          icon: const Icon(Icons.menu_rounded),
+          icon: const VadivamIcon(VadivamIcons.menu),
           onPressed: widget.onOpenDrawer,
           tooltip: "Menu",
         ),
@@ -749,7 +750,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
           if (_selectionMode)
             IconButton(
               onPressed: _exitSelectionMode,
-              icon: const Icon(Icons.close_rounded),
+              icon: const VadivamIcon(VadivamIcons.x),
               tooltip: 'Cancelar seleção',
             )
           else ...[
@@ -760,7 +761,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
                 onPressed: () {
                   setState(() => _selectionMode = true);
                 },
-                icon: const Icon(Icons.delete_outline_rounded),
+                icon: const VadivamIcon(VadivamIcons.trash),
                 tooltip: 'Excluir encomendas',
               ),
             IconButton(
@@ -773,8 +774,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
                 // cálculo que o Badge e o texto de "lista vazia" já
                 // usam (6 datas + nome/bloco/apto/tipo; status e
                 // aviso são chips e já mostram o próprio estado).
-                child: Icon(
-                  Icons.filter_list_rounded,
+                child: VadivamIcon(VadivamIcons.listFilter,
                   color: _hasActiveFilters ? AppColors.azul : null,
                 ),
               ),
@@ -791,7 +791,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
                 child: FilledButton.icon(
                   onPressed:
                       _selectedIds.isEmpty ? null : _deleteSelected,
-                  icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                  icon: const VadivamIcon(VadivamIcons.trash, size: 20),
                   label: Text(
                     _selectedIds.isEmpty
                         ? 'Excluir'
@@ -814,7 +814,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
               children: [
                 _StatusFilterChip(
                   label: 'Todas (${_statusCount(null)})',
-                  icon: Icons.all_inbox_rounded,
+                  icon: VadivamIcons.inbox,
                   selected: _statusFilter == 'todos',
                   onSelected: () =>
                       _applyChipFilter(() => _statusFilter = 'todos'),
@@ -822,7 +822,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
                 const SizedBox(width: 8),
                 _StatusFilterChip(
                   label: 'Pendentes (${_statusCount(PackageStatus.recebido)})',
-                  icon: Icons.schedule_rounded,
+                  icon: VadivamIcons.clock,
                   selected: _statusFilter == 'recebido',
                   onSelected: () =>
                       _applyChipFilter(() => _statusFilter = 'recebido'),
@@ -830,7 +830,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
                 const SizedBox(width: 8),
                 _StatusFilterChip(
                   label: 'Entregues (${_statusCount(PackageStatus.entregue)})',
-                  icon: Icons.check_circle_rounded,
+                  icon: VadivamIcons.circleCheck,
                   selected: _statusFilter == 'entregue',
                   onSelected: () =>
                       _applyChipFilter(() => _statusFilter = 'entregue'),
@@ -840,7 +840,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
                 // no cliente (contestadaEm != null), sem recarregar.
                 _StatusFilterChip(
                   label: 'Contestadas ($_contestadasCount)',
-                  icon: Icons.report_problem_rounded,
+                  icon: VadivamIcons.octagonExclamationPoint,
                   selected: _contestadasOnly,
                   onSelected: () => setState(
                     () => _contestadasOnly = !_contestadasOnly,
@@ -874,7 +874,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
                   children: [
                     _StatusFilterChip(
                       label: 'Todos (${_notifyCount('todos')})',
-                      icon: Icons.notifications_rounded,
+                      icon: VadivamIcons.bellCheck,
                       selected: _notifyFilter == 'todos',
                       onSelected: () =>
                           _applyChipFilter(() => _notifyFilter = 'todos'),
@@ -882,7 +882,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
                     const SizedBox(width: 8),
                     _StatusFilterChip(
                       label: 'Não avisadas (${_notifyCount('nao_avisadas')})',
-                      icon: Icons.notification_important_rounded,
+                      icon: VadivamIcons.bellCheck,
                       selected: _notifyFilter == 'nao_avisadas',
                       onSelected: () => _applyChipFilter(
                         () => _notifyFilter = 'nao_avisadas',
@@ -891,7 +891,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
                     const SizedBox(width: 8),
                     _StatusFilterChip(
                       label: 'Avisadas (${_notifyCount('avisadas')})',
-                      icon: Icons.notifications_active_rounded,
+                      icon: VadivamIcons.bellCheck,
                       selected: _notifyFilter == 'avisadas',
                       onSelected: () =>
                           _applyChipFilter(() => _notifyFilter = 'avisadas'),
@@ -929,8 +929,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
                                       .surfaceContainerHighest,
                                   shape: BoxShape.circle,
                                 ),
-                                child: Icon(
-                                  Icons.search_off_rounded,
+                                child: VadivamIcon(VadivamIcons.searchX,
                                   size: 48,
                                   color: Theme.of(context)
                                       .colorScheme
@@ -1223,8 +1222,7 @@ class _ResidentGroupCard extends StatelessWidget {
                   ],
                 ),
               ),
-              Icon(
-                Icons.chevron_right_rounded,
+              VadivamIcon(VadivamIcons.chevronRight,
                 color: colorScheme.onSurfaceVariant,
               ),
             ],
@@ -1237,7 +1235,7 @@ class _ResidentGroupCard extends StatelessWidget {
 
 class _StatusFilterChip extends StatelessWidget {
   final String label;
-  final IconData icon;
+  final VadivamIconData icon;
   final bool selected;
   final VoidCallback onSelected;
 
@@ -1252,7 +1250,7 @@ class _StatusFilterChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     return ChoiceChip(
-      avatar: Icon(
+      avatar: VadivamIcon(
         icon,
         size: 16,
         color: selected ? Colors.white : colorScheme.onSurface,
@@ -1344,8 +1342,7 @@ class _DismissBackground extends StatelessWidget {
       ),
       alignment: alignment,
       padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: const Icon(
-        Icons.delete_outline_rounded,
+      child: const VadivamIcon(VadivamIcons.trash,
         color: Colors.white,
         size: 28,
       ),

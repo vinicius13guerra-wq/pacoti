@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:icons_d2/vadivam.dart';
 import 'package:flutter/services.dart';
 import '../config/app_theme.dart';
 import '../models/resident.dart';
@@ -157,7 +158,7 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
                 ],
                 decoration: const InputDecoration(
                   labelText: 'Novo PIN (4 dígitos)',
-                  prefixIcon: Icon(Icons.lock_outline_rounded),
+                  prefixIcon: VadivamIcon(VadivamIcons.keyRound),
                   counterText: '',
                 ),
                 validator: (v) =>
@@ -335,7 +336,7 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
-          icon: const Icon(Icons.menu_rounded),
+          icon: const VadivamIcon(VadivamIcons.menu),
           onPressed: widget.onOpenDrawer,
           tooltip: "Menu",
         ),
@@ -348,14 +349,14 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
             child: TextField(
               decoration: InputDecoration(
                 hintText: 'Buscar morador...',
-                prefixIcon: const Icon(Icons.search),
+                prefixIcon: const VadivamIcon(VadivamIcons.search),
                 suffixIcon: _searchQuery.isNotEmpty
                     ? IconButton(
                         onPressed: () {
                           setState(() => _searchQuery = '');
                           _loadResidents();
                         },
-                        icon: const Icon(Icons.clear),
+                        icon: const VadivamIcon(VadivamIcons.x),
                       )
                     : null,
               ),
@@ -381,7 +382,7 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
                           padding: const EdgeInsets.all(32),
                           child: Column(
                             children: [
-                              Icon(Icons.people_outline,
+                              VadivamIcon(VadivamIcons.users,
                                   size: 64,
                                   color: Theme.of(context)
                                       .colorScheme
@@ -403,7 +404,7 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
                                 const SizedBox(height: 12),
                                 FilledButton.icon(
                                   onPressed: _showRegisterResident,
-                                  icon: const Icon(Icons.add),
+                                  icon: const VadivamIcon(VadivamIcons.plus),
                                   label:
                                       const Text('Cadastrar Primeiro Morador'),
                                 ),
@@ -443,7 +444,7 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: _showRegisterResident,
-        child: const Icon(Icons.add),
+        child: const VadivamIcon(VadivamIcons.plus),
       ),
     );
   }
@@ -680,7 +681,7 @@ class _AuthorizedSheetState extends State<_AuthorizedSheet> {
                 ),
                 IconButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close),
+                  icon: const VadivamIcon(VadivamIcons.x),
                 ),
               ],
             ),
@@ -703,7 +704,7 @@ class _AuthorizedSheetState extends State<_AuthorizedSheet> {
                         itemBuilder: (ctx, i) {
                           final p = _people[i];
                           return ListTile(
-                            leading: const Icon(Icons.verified_user_outlined),
+                            leading: const VadivamIcon(VadivamIcons.shieldCheck),
                             title: Text(p.nome),
                             subtitle: Text([
                               if (p.parentesco != null &&
@@ -713,7 +714,7 @@ class _AuthorizedSheetState extends State<_AuthorizedSheet> {
                                 p.telefone!,
                             ].join(' • ')),
                             trailing: IconButton(
-                              icon: const Icon(Icons.delete_outline),
+                              icon: const VadivamIcon(VadivamIcons.trash),
                               onPressed: () async {
                                 await _service.removeAuthorizedPerson(p.id);
                                 _load();

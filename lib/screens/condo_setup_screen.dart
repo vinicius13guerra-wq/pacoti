@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:icons_d2/vadivam.dart';
 import 'package:flutter/services.dart';
 
 import '../config/app_theme.dart';
@@ -119,8 +120,7 @@ class _CondoSetupScreenState extends State<CondoSetupScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SizedBox(height: 32),
-              Icon(
-                Icons.apartment_rounded,
+              VadivamIcon(VadivamIcons.building,
                 size: 64,
                 color: linkColor,
               ),
@@ -151,12 +151,12 @@ class _CondoSetupScreenState extends State<CondoSetupScreen> {
                     segments: const [
                       ButtonSegment<bool>(
                         value: true,
-                        icon: Icon(Icons.add_business_rounded, size: 18),
+                        icon: VadivamIcon(VadivamIcons.buildingComplexPlus, size: 18),
                         label: Text('Criar condomínio'),
                       ),
                       ButtonSegment<bool>(
                         value: false,
-                        icon: Icon(Icons.key_rounded, size: 18),
+                        icon: VadivamIcon(VadivamIcons.keyRound, size: 18),
                         label: Text('Entrar com código'),
                       ),
                     ],
@@ -186,7 +186,7 @@ class _CondoSetupScreenState extends State<CondoSetupScreen> {
                     decoration: const InputDecoration(
                       labelText: 'Nome do condomínio',
                       hintText: 'Ex: Residencial das Flores',
-                      prefixIcon: Icon(Icons.apartment_outlined),
+                      prefixIcon: VadivamIcon(VadivamIcons.building),
                     ),
                     onSubmitted: (_) => _submit(),
                   ),
@@ -209,7 +209,7 @@ class _CondoSetupScreenState extends State<CondoSetupScreen> {
                     decoration: const InputDecoration(
                       labelText: 'Código de convite',
                       hintText: 'Ex: K7M2PQ',
-                      prefixIcon: Icon(Icons.key_outlined),
+                      prefixIcon: VadivamIcon(VadivamIcons.keyRound),
                     ),
                     onSubmitted: (_) => _submit(),
                   ),
@@ -233,7 +233,7 @@ class _CondoSetupScreenState extends State<CondoSetupScreen> {
                     ),
                     child: Row(
                       children: [
-                        Icon(Icons.error_outline,
+                        VadivamIcon(VadivamIcons.circleExclamationPoint,
                             color: colorScheme.error, size: 20),
                         const SizedBox(width: 8),
                         Expanded(
@@ -270,7 +270,7 @@ class _CondoSetupScreenState extends State<CondoSetupScreen> {
                 const SizedBox(height: 16),
                 TextButton.icon(
                   onPressed: _isLoading ? null : _logout,
-                  icon: const Icon(Icons.logout_rounded, size: 18),
+                  icon: const VadivamIcon(VadivamIcons.logOut, size: 18),
                   label: const Text('Sair da conta'),
                 ),
               ],

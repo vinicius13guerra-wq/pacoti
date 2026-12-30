@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:icons_d2/vadivam.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -396,23 +397,23 @@ class _MainScreenState extends State<MainScreen>
           height: 68,
           destinations: const [
             NavigationDestination(
-              icon: Icon(Icons.home_outlined),
-              selectedIcon: Icon(Icons.home_rounded),
+              icon: VadivamIcon(VadivamIcons.house),
+              selectedIcon: VadivamIcon(VadivamIcons.house),
               label: 'Início',
             ),
             NavigationDestination(
-              icon: Icon(Icons.inventory_2_outlined),
-              selectedIcon: Icon(Icons.inventory_2_rounded),
+              icon: VadivamIcon(VadivamIcons.packageOpen),
+              selectedIcon: VadivamIcon(VadivamIcons.packageOpen),
               label: 'Protocolo',
             ),
             NavigationDestination(
-              icon: Icon(Icons.local_shipping_outlined),
-              selectedIcon: Icon(Icons.local_shipping_rounded),
+              icon: VadivamIcon(VadivamIcons.packageOpen),
+              selectedIcon: VadivamIcon(VadivamIcons.packageOpen),
               label: 'Encomendas',
             ),
             NavigationDestination(
-              icon: Icon(Icons.people_outline_rounded),
-              selectedIcon: Icon(Icons.people_rounded),
+              icon: VadivamIcon(VadivamIcons.usersRound),
+              selectedIcon: VadivamIcon(VadivamIcons.usersRound),
               label: 'Moradores',
             ),
           ],
@@ -469,8 +470,7 @@ class _MainScreenState extends State<MainScreen>
                   // que o drawer abre).
                   if (_condoName != null && _condoName!.isNotEmpty)
                     ListTile(
-                      leading: Icon(
-                        Icons.apartment_rounded,
+                      leading: VadivamIcon(VadivamIcons.building,
                         color:
                             Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
@@ -486,8 +486,7 @@ class _MainScreenState extends State<MainScreen>
                   // Área do master: só o admin_master vê.
                   if (_isMaster)
                     ListTile(
-                      leading: Icon(
-                        Icons.admin_panel_settings_rounded,
+                      leading: VadivamIcon(VadivamIcons.shieldCog,
                         color:
                             Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
@@ -500,8 +499,7 @@ class _MainScreenState extends State<MainScreen>
                   // Meu condomínio: só o admin do condomínio vê.
                   if (_isCondoAdmin)
                     ListTile(
-                      leading: Icon(
-                        Icons.apartment_rounded,
+                      leading: VadivamIcon(VadivamIcons.building,
                         color:
                             Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
@@ -515,8 +513,7 @@ class _MainScreenState extends State<MainScreen>
                   // veem (mesmo padrão de resolução de papel acima).
                   if (_isMaster || _isCondoAdmin)
                     ListTile(
-                      leading: Icon(
-                        Icons.bar_chart_rounded,
+                      leading: VadivamIcon(VadivamIcons.chartColumn,
                         color:
                             Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
@@ -536,8 +533,7 @@ class _MainScreenState extends State<MainScreen>
                     // (igual ao anterior), #1E3A5C no escuro.
                     selectedTileColor:
                         Theme.of(context).colorScheme.primaryContainer,
-                    leading: Icon(
-                      Icons.tune_rounded,
+                    leading: VadivamIcon(VadivamIcons.slidersHorizontal,
                       color: _currentIndex == 4
                           ? (isDark ? AppColors.azulOnDark : AppColors.azul)
                           : Theme.of(context).colorScheme.onSurfaceVariant,
@@ -549,8 +545,7 @@ class _MainScreenState extends State<MainScreen>
                     },
                   ),
                   ListTile(
-                    leading: Icon(
-                      Icons.person_rounded,
+                    leading: VadivamIcon(VadivamIcons.user,
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                     title: const Text('Perfil'),
@@ -573,8 +568,7 @@ class _MainScreenState extends State<MainScreen>
                 children: [
                   const Divider(height: 1),
                   ListTile(
-                    leading: Icon(
-                      Icons.logout_rounded,
+                    leading: VadivamIcon(VadivamIcons.logOut,
                       color: Theme.of(context).colorScheme.error,
                     ),
                     title: Text(
