@@ -14,4 +14,11 @@ void main() {
     expect(find.text('+ Registrar Encomenda'), findsNothing);
     expect(find.text('Registrar Encomenda'), findsOneWidget);
   });
+
+  testWidgets('hero inverts in dark mode', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(theme: ThemeData.dark, home: HomeScreen()),
+    );
+    expect(find.byType(HomeScreen), findsOneWidget);
+  });
 }

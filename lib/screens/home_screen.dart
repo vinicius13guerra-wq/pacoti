@@ -508,12 +508,19 @@ class _HeroBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    // Task 4 (1.0.36+37): no tema escuro o hero inverte — fundo
+    // marrom claro (marrom10) com textos e selo em marrom escuro.
+    // O botão azul é mantido. No claro, igual a antes.
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final heroBackground = isDark ? AppColors.marrom10 : AppColors.marrom;
+    final heroForeground = isDark ? AppColors.marrom : AppColors.papelao;
+    final greetingColor = isDark ? AppColors.marrom : AppColors.cardLight;
 
-    // Full bleed: sem raio — o bloco marrom vai de borda a borda.
+    // Full bleed: sem raio — o bloco vai de borda a borda.
     return Container(
       width: double.infinity,
-      decoration: const BoxDecoration(
-        color: AppColors.marrom,
+      decoration: BoxDecoration(
+        color: heroBackground,
       ),
       child: Stack(
         children: [
@@ -525,7 +532,7 @@ class _HeroBanner extends StatelessWidget {
               height: 120,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: AppColors.papelao.withValues(alpha: 0.08),
+                color: heroForeground.withValues(alpha: 0.08),
               ),
             ),
           ),
@@ -537,7 +544,7 @@ class _HeroBanner extends StatelessWidget {
               height: 84,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: AppColors.papelao.withValues(alpha: 0.06),
+                color: heroForeground.withValues(alpha: 0.06),
               ),
             ),
           ),
@@ -552,14 +559,14 @@ class _HeroBanner extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 10, vertical: 5),
                       decoration: BoxDecoration(
-                        color: AppColors.papelao.withValues(alpha: 0.15),
+                        color: heroForeground.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           const Icon(Icons.bolt_rounded,
-                              color: AppColors.papelao, size: 15),
+                              color: heroForeground, size: 15),
                           const SizedBox(width: 4),
                           Text(
                             pendingCount == 0
@@ -567,7 +574,7 @@ class _HeroBanner extends StatelessWidget {
                                 : '$pendingCount aguardando retirada',
                             style: AppText.tabular(
                               textTheme.labelMedium?.copyWith(
-                                color: AppColors.papelao,
+                                color: heroForeground,
                               ),
                             ),
                           ),
@@ -579,13 +586,13 @@ class _HeroBanner extends StatelessWidget {
                 const SizedBox(height: 14),
                 Text(
                   firstName == null ? 'Olá!' : 'Olá, $firstName!',
-                  style: AppDisplay.greeting(color: AppColors.cardLight),
+                  style: AppDisplay.greeting(color: greetingColor),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   'Controle inteligente das encomendas do condomínio',
                   style: textTheme.bodyMedium?.copyWith(
-                    color: AppColors.papelao.withValues(alpha: 0.85),
+                    color: heroForeground.withValues(alpha: 0.85),
                   ),
                 ),
                 const SizedBox(height: 16),
