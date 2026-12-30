@@ -574,7 +574,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
-          icon: const Icon(Icons.menu_rounded),
+          icon: const VadivamIcon(VadivamIcons.menu),
           onPressed: widget.onOpenDrawer,
           tooltip: 'Menu',
         ),
@@ -622,8 +622,8 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
               // sair. Só exibição — nunca bloqueia o cadastro.
               Row(
                 children: [
-                  Icon(
-                    Icons.badge_outlined,
+                  VadivamIcon(
+                    VadivamIcons.badge,
                     size: 18,
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
@@ -663,7 +663,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                   ),
                   child: Row(
                     children: [
-                      Icon(Icons.error_outline,
+                      VadivamIcon(VadivamIcons.circleExclamationPoint,
                           color: Theme.of(context).colorScheme.error,
                           size: 20),
                       const SizedBox(width: 8),
@@ -845,7 +845,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                                   ? IconButton(
                                       onPressed: () =>
                                           _removePackageRow(index),
-                                      icon: const Icon(Icons.close, size: 20),
+                                      icon: const VadivamIcon(VadivamIcons.x, size: 20),
                                       tooltip: 'Remover encomenda',
                                     )
                                   : null,
@@ -857,7 +857,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                         const SizedBox(width: 12),
                         IconButton.filled(
                           onPressed: () => _scanBarcode(index),
-                          icon: const Icon(Icons.qr_code_scanner),
+                          icon: const VadivamIcon(VadivamIcons.scanQrCode),
                           tooltip: 'Escanear código',
                         ),
                       ],
@@ -944,7 +944,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                           onPressed: () {
                             setState(() => _selectedResident = null);
                           },
-                          icon: const Icon(Icons.close, size: 20),
+                          icon: const VadivamIcon(VadivamIcons.x, size: 20),
                         ),
                       ],
                     ),
@@ -955,7 +955,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                         decoration: InputDecoration(
                           hintText:
                               'Buscar morador por nome, bloco ou apto...',
-                          prefixIcon: const Icon(Icons.search_rounded),
+                          prefixIcon: const VadivamIcon(VadivamIcons.search),
                           suffixIcon: _isSearching
                               ? const Padding(
                                   padding: EdgeInsets.all(12),
@@ -1049,7 +1049,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                             style: TextButton.styleFrom(
                               minimumSize: const Size(48, 48),
                             ),
-                            icon: const Icon(Icons.add, size: 18),
+                            icon: const VadivamIcon(VadivamIcons.plus, size: 18),
                             label: const Text('Cadastrar'),
                           ),
                         ],
@@ -1092,7 +1092,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                 controller: _rows[i].customController,
                 decoration: const InputDecoration(
                   hintText: 'Nome da transportadora',
-                  prefixIcon: Icon(Icons.edit_outlined),
+                  prefixIcon: VadivamIcon(VadivamIcons.pencil),
                 ),
               ),
             ],
@@ -1190,7 +1190,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                       padding: const EdgeInsets.only(bottom: 8),
                       child: Row(
                         children: [
-                          const Icon(Icons.inventory_2_outlined, size: 18),
+                          const VadivamIcon(VadivamIcons.package, size: 18),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(_rows[i].code),
@@ -1258,10 +1258,10 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                           ],
                         ),
                       ),
-                      Icon(
+                      VadivamIcon(
                         _showAdvanced
-                            ? Icons.expand_less_rounded
-                            : Icons.expand_more_rounded,
+                            ? VadivamIcons.chevronUp
+                            : VadivamIcons.chevronDown,
                         color:
                             Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
@@ -1286,7 +1286,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                         textCapitalization: TextCapitalization.words,
                         decoration: const InputDecoration(
                           hintText: 'Ex: Ana Paula Souza',
-                          prefixIcon: Icon(Icons.local_shipping_outlined),
+                          prefixIcon: VadivamIcon(VadivamIcons.truck),
                         ),
                       ),
                     ],

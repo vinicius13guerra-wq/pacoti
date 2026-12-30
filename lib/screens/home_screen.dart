@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:icons_d2/vadivam.dart';
 import '../services/package_summary.dart';
 import '../services/supabase_service.dart';
 import '../models/package.dart';
@@ -216,7 +217,7 @@ class _HomeScreenState extends State<HomeScreen> {
         foregroundColor: AppColors.papelao,
         systemOverlayStyle: SystemUiOverlayStyle.light,
         leading: IconButton(
-          icon: const Icon(Icons.menu_rounded),
+          icon: const VadivamIcon(VadivamIcons.menu),
           onPressed: widget.onOpenDrawer,
           tooltip: 'Menu',
         ),
@@ -282,7 +283,13 @@ class _HomeScreenState extends State<HomeScreen> {
                                   stepMs: 35,
                                   curve: Curves.easeOutCubic,
                                   child: _StatCard(
-                                    icon: Icons.inventory_2_rounded,
+                                    icon: VadivamIcon(
+                                      VadivamIcons.package,
+                                      size: 22,
+                                      color: isDark
+                                          ? AppColors.darkPending
+                                          : AppColors.pending,
+                                    ),
                                     label: 'Pendentes',
                                     value: _pendingCount,
                                     color: isDark
@@ -301,7 +308,11 @@ class _HomeScreenState extends State<HomeScreen> {
                                   stepMs: 35,
                                   curve: Curves.easeOutCubic,
                                   child: _StatCard(
-                                    icon: Icons.verified_rounded,
+                                    icon: VadivamIcon(
+                                      VadivamIcons.badgeCheck,
+                                      size: 22,
+                                      color: colorScheme.onSurfaceVariant,
+                                    ),
                                     label: 'Entregues',
                                     value: _deliveredCount,
                                     color: colorScheme.onSurfaceVariant,
@@ -318,7 +329,11 @@ class _HomeScreenState extends State<HomeScreen> {
                                   stepMs: 35,
                                   curve: Curves.easeOutCubic,
                                   child: _StatCard(
-                                    icon: Icons.groups_rounded,
+                                    icon: VadivamIcon(
+                                      VadivamIcons.users,
+                                      size: 22,
+                                      color: linkColor,
+                                    ),
                                     label: 'Moradores',
                                     value: _residentsCount,
                                     color: linkColor,
@@ -369,8 +384,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           if (_firstName != null) ...[
                             Row(
                               children: [
-                                Icon(
-                                  Icons.person_rounded,
+                                VadivamIcon(
+                                  VadivamIcons.user,
                                   size: 16,
                                   color: colorScheme.onSurfaceVariant,
                                 ),
@@ -410,7 +425,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   minimumSize: const Size(0, 48),
                                 ),
                                 icon:
-                                    const Icon(Icons.arrow_forward_rounded, size: 16),
+                                    const VadivamIcon(VadivamIcons.arrowRight, size: 16),
                                 label: const Text('Ver todas'),
                               ),
                             ],
@@ -436,8 +451,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                           .withValues(alpha: 0.08),
                                       shape: BoxShape.circle,
                                     ),
-                                    child: Icon(
-                                      Icons.inbox_rounded,
+                                    child: VadivamIcon(
+                                      VadivamIcons.inbox,
                                       size: 40,
                                       color: colorScheme.onSurface,
                                     ),
@@ -565,7 +580,7 @@ class _HeroBanner extends StatelessWidget {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.bolt_rounded,
+                          VadivamIcon(VadivamIcons.bolt,
                               color: heroForeground, size: 15),
                           const SizedBox(width: 4),
                           Text(
@@ -598,7 +613,7 @@ class _HeroBanner extends StatelessWidget {
                 const SizedBox(height: 16),
                 FilledButton.icon(
                   onPressed: onQuickRegister,
-                  icon: const Icon(Icons.add_box_rounded, size: 18),
+                  icon: const VadivamIcon(VadivamIcons.packagePlus, size: 18),
                   label: const Text('Registrar Encomenda'),
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.azul,
@@ -621,7 +636,7 @@ class _HeroBanner extends StatelessWidget {
 }
 
 class _StatCard extends StatelessWidget {
-  final IconData icon;
+  final Widget icon;
   final String label;
   final int value;
   final Color color;
@@ -665,7 +680,7 @@ class _StatCard extends StatelessWidget {
                   color: color.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(icon, color: color, size: 22),
+                child: icon,
               ),
               const SizedBox(height: 10),
               TweenAnimationBuilder<int>(
@@ -730,8 +745,8 @@ class _PendingAttentionCard extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
             child: Row(
               children: [
-                Icon(
-                  Icons.warning_amber_rounded,
+                VadivamIcon(
+                  VadivamIcons.octagonExclamationPoint,
                   size: 20,
                   color: colorScheme.error,
                 ),
@@ -745,7 +760,8 @@ class _PendingAttentionCard extends StatelessWidget {
           ),
           if (oldPendingCount > 0)
             _PendingRow(
-              icon: Icons.inventory_2_rounded,
+              icon: VadivamIcon(VadivamIcons.package,
+                  size: 20, color: colorScheme.onSurfaceVariant),
               label: oldPendingCount == 1
                   ? '1 encomenda aguardando retirada há 7+ dias'
                   : '$oldPendingCount encomendas aguardando retirada há 7+ dias',
@@ -753,7 +769,8 @@ class _PendingAttentionCard extends StatelessWidget {
             ),
           if (passwordRequestCount > 0)
             _PendingRow(
-              icon: Icons.key_rounded,
+              icon: VadivamIcon(VadivamIcons.keyRound,
+                  size: 20, color: colorScheme.onSurfaceVariant),
               label: passwordRequestCount == 1
                   ? '1 solicitação de senha aguardando aprovação'
                   : '$passwordRequestCount solicitações de senha aguardando aprovação',
@@ -766,7 +783,7 @@ class _PendingAttentionCard extends StatelessWidget {
 }
 
 class _PendingRow extends StatelessWidget {
-  final IconData icon;
+  final Widget icon;
   final String label;
   final VoidCallback onTap;
 
@@ -789,7 +806,7 @@ class _PendingRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           child: Row(
             children: [
-              Icon(icon, size: 20, color: colorScheme.onSurfaceVariant),
+              icon,
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
@@ -797,8 +814,8 @@ class _PendingRow extends StatelessWidget {
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
               ),
-              Icon(
-                Icons.chevron_right_rounded,
+              VadivamIcon(
+                VadivamIcons.chevronRight,
                 size: 20,
                 color: colorScheme.onSurfaceVariant,
               ),
