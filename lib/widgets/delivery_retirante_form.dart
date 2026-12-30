@@ -2,17 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:icons_d2/vadivam.dart';
 
 import '../config/app_theme.dart';
-import '../models/delivery_proof.dart';
 
 /// Formulário de quem retirou (extraído de DeliverySheet): tipo de
-/// retirante (morador / autorizado / outra pessoa / portaria) e os
+/// retirante (morador / outra pessoa / portaria) e os
 /// campos de nome, documento e "autorizado por".
 class DeliveryRetiranteForm extends StatelessWidget {
   final String retiranteTipo;
   final ValueChanged<String> onRetiranteTipoChanged;
-  final List<AuthorizedPerson> autorizados;
-  final AuthorizedPerson? autorizadoSelecionado;
-  final ValueChanged<AuthorizedPerson?> onAutorizadoSelecionadoChanged;
   final TextEditingController nomeCtrl;
   final TextEditingController docCtrl;
   final TextEditingController autorizadoPorCtrl;
@@ -22,9 +18,6 @@ class DeliveryRetiranteForm extends StatelessWidget {
     super.key,
     required this.retiranteTipo,
     required this.onRetiranteTipoChanged,
-    required this.autorizados,
-    required this.autorizadoSelecionado,
-    required this.onAutorizadoSelecionadoChanged,
     required this.nomeCtrl,
     required this.docCtrl,
     required this.autorizadoPorCtrl,
@@ -51,13 +44,6 @@ class DeliveryRetiranteForm extends StatelessWidget {
                   onRetiranteTipoChanged('morador'),
             ),
             _ChoiceChip(
-              label: 'Autorizado',
-              icon: VadivamIcons.badge,
-              selected: retiranteTipo == 'autorizado',
-              onTap: () =>
-                  onRetiranteTipoChanged('autorizado'),
-            ),
-            _ChoiceChip(
               label: 'Outra pessoa',
               icon: VadivamIcons.users,
               selected: retiranteTipo == 'outro',
@@ -74,35 +60,7 @@ class DeliveryRetiranteForm extends StatelessWidget {
         ),
         const SizedBox(height: 12),
 
-        if (retiranteTipo == 'autorizado') ...[
-          if (autorizados.isNotEmpty)
-            DropdownButtonFormField<AuthorizedPerson>(
-              value: autorizadoSelecionado,
-              items: autorizados
-                  .map((a) => DropdownMenuItem(
-                        value: a,
-                        child: Text(
-                            '${a.nome}${a.parentesco != null ? ' (${a.parentesco})' : ''}'),
-                      ))
-                  .toList(),
-              onChanged: (v) =>
-                  onAutorizadoSelecionadoChanged(v),
-              decoration: const InputDecoration(
-                labelText: 'Morador autorizado',
-                prefixIcon: VadivamIcon(VadivamIcons.shieldCheck),
-              ),
-            ),
-          const SizedBox(height: 12),
-          TextFormField(
-            controller: nomeCtrl,
-            decoration: const InputDecoration(
-              labelText:
-                  'Nome de quem retira (se não for um autorizado cadastrado)',
-              prefixIcon: VadivamIcon(VadivamIcons.user),
-            ),
-          ),
-          const SizedBox(height: 12),
-        ] else if (retiranteTipo == 'outro') ...[
+        if (retiranteTipo == 'outro') ...[
           TextFormField(
             controller: nomeCtrl,
             decoration: const InputDecoration(
@@ -132,8 +90,7 @@ class DeliveryRetiranteForm extends StatelessWidget {
               prefixIcon: const VadivamIcon(VadivamIcons.user),
             ),
           ),
-        if (retiranteTipo == 'outro' ||
-            retiranteTipo == 'autorizado') ...[
+        if (retiranteTipo == 'outro') ...[
           const SizedBox(height: 12),
           TextFormField(
             controller: autorizadoPorCtrl,

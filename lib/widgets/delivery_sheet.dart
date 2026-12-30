@@ -7,7 +7,6 @@ import 'package:image_picker/image_picker.dart';
 
 import '../config/app_theme.dart';
 import '../models/delivery_method.dart';
-import '../models/delivery_proof.dart';
 import '../models/package.dart';
 import '../services/barcode_service.dart';
 import '../services/delivery_service.dart';
@@ -19,7 +18,7 @@ import '../widgets/delivery_retirante_form.dart';
 import '../widgets/signature_pad.dart';
 
 /// Folha de registro da entrega: quem retirou, como foi validado e os
-/// comprovantes (código/PIN, assinatura e foto).
+/// comprovantes (código, assinatura e foto).
 class DeliverySheet extends StatefulWidget {
   final Package package;
 
@@ -44,16 +43,13 @@ class _DeliverySheetState extends State<DeliverySheet> {
 
   // Quem retirou
   String _retiranteTipo =
-      'morador'; // morador | autorizado | outro | funcionario
+      'morador'; // morador | outro | funcionario
   final _nomeCtrl = TextEditingController();
   final _docCtrl = TextEditingController();
   final _autorizadoPorCtrl = TextEditingController();
-  List<AuthorizedPerson> _autorizados = [];
-  AuthorizedPerson? _autorizadoSelecionado;
 
   // Validação
   final _codigoCtrl = TextEditingController();
-  final _pinCtrl = TextEditingController();
   final _obsCtrl = TextEditingController();
   // Um único método — os toggles editam este enum, por isso nunca
   // contradizem o método que vai para a confirmação.
@@ -69,10 +65,6 @@ class _DeliverySheetState extends State<DeliverySheet> {
   String? _erro;
 
   final _codeField = CodeEntryFieldController();
-
-  /// Item 6.1 (1.0.30+31): PIN fixo habilitado no condomínio?
-  /// Default true (como hoje) até as configurações carregarem.
-  bool _pinEnabled = true;
 
   /// Pico-fim (item 15): entrega confirmada — resumo do sucesso
   /// (morador, código usado, horário) em vez de só fechar a folha.
@@ -101,25 +93,12 @@ class _DeliverySheetState extends State<DeliverySheet> {
     _autorizadoPorCtrl.dispose();
     _codigoCtrl.dispose();
     _codeField.dispose();
-    _pinCtrl.dispose();
     _obsCtrl.dispose();
     _signature.dispose();
     super.dispose();
   }
 
   Future<void> _carregarDados() async {
-    final residentId = widget.package.residentId;
-    if (residentId != null) {
-      _autorizados = await _service.getAuthorizedPeople(residentId);
-      // Item 6.1: o PIN só é oferecido quando está habilitado no
-      // condomínio (SQL 012; sem ele, ligado como hoje).
-      _pinEnabled = await SupabaseService().isPinEnabled();
-      final temPin = _pinEnabled && await _service.hasPin(residentId);
-      // Sugere o PIN se o morador tem PIN cadastrado e o retirante é o morador.
-      if (temPin) {
-        _metodo = _comporMetodo(pin: true);
-      }
-    }
     // O código de retirada não vem mais na listagem (C4): lê só o
     // deste pacote (o RLS restringe a linha ao condomínio do
     // porteiro). Se o pacote já tem código, não pede para digitar.
@@ -152,20 +131,17 @@ class _DeliverySheetState extends State<DeliverySheet> {
   /// só o componente passado (a foto vem de `_fotoBytes`).
   DeliveryMethod? _comporMetodo({
     bool? codigo,
-    bool? pin,
     bool? assinatura,
   }) =>
       DeliveryMethod.fromComponents(
         codigo: codigo ?? _metodoBase?.requiresCode ?? false,
-        pin: pin ?? _metodoBase?.requiresPin ?? false,
+        pin: false,
         assinatura: assinatura ?? _metodoBase?.requiresSignature ?? false,
         foto: _fotoBytes != null,
       );
 
   void _setCodigo(bool v) =>
       setState(() => _setMetodoBase(_comporMetodo(codigo: v)));
-
-  void _setPin(bool v) => setState(() => _setMetodoBase(_comporMetodo(pin: v)));
 
   void _setAssinatura(bool v) =>
       setState(() => _setMetodoBase(_comporMetodo(assinatura: v)));
@@ -223,12 +199,12 @@ class _DeliverySheetState extends State<DeliverySheet> {
     });
     try {
       final metodo = _metodoSelecionado();
-      // R4: sem prova nenhuma não confirma — exige código, PIN,
+      // R4: sem prova nenhuma não confirma — exige código,
       // assinatura ou foto (ou a retirada excepcional, com
       // justificativa obrigatória).
       if (metodo == null) {
         throw ArgumentError(
-          'Escolha ao menos um método de validação (código, PIN, '
+          'Escolha ao menos um método de validação (código, '
           'assinatura ou foto) ou marque a retirada como excepcional.',
         );
       }
@@ -242,10 +218,6 @@ class _DeliverySheetState extends State<DeliverySheet> {
           BarcodeService.normalizePickupCode(_codigoCtrl.text).isEmpty) {
         throw ArgumentError('Informe o código de retirada.');
       }
-      if ((_metodoBase?.requiresPin ?? false) &&
-          _pinCtrl.text.trim().length != 4) {
-        throw ArgumentError('Informe o PIN de 4 dígitos.');
-      }
       final assinatura = (_metodoBase?.requiresSignature ?? false)
           ? await _signature.toPngBytes()
           : null;
@@ -256,9 +228,7 @@ class _DeliverySheetState extends State<DeliverySheet> {
       final pkg = widget.package;
       final nomeRetirante = _retiranteTipo == 'morador'
           ? (pkg.resident?.fullName ?? 'Morador')
-          : (_retiranteTipo == 'autorizado'
-              ? (_autorizadoSelecionado?.nome ?? _nomeCtrl.text)
-              : _nomeCtrl.text);
+          : _nomeCtrl.text;
       final codigoRetirada = (_metodoBase?.requiresCode ?? false)
           ? BarcodeService.normalizePickupCode(_codigoCtrl.text)
           : null;
@@ -266,9 +236,6 @@ class _DeliverySheetState extends State<DeliverySheet> {
       final confirmed = await _service.confirmDelivery(
         pkg: pkg,
         metodo: metodo,
-        pin: (_metodoBase?.requiresPin ?? false)
-            ? _pinCtrl.text.trim()
-            : null,
         codigoRetirada: codigoRetirada,
         retiranteNome: nomeRetirante.trim(),
         retiranteDocumento:
@@ -318,7 +285,7 @@ class _DeliverySheetState extends State<DeliverySheet> {
       });
       if (isCodeError) {
         _codeField.showError(msg.contains('inválido')
-            ? 'Código incorreto. Confira os 6 dígitos com o morador e tente de novo.'
+            ? 'Código incorreto. Confira os 4 dígitos com o morador e tente de novo.'
             : msg);
       } else {
         _codeField.clearError();
@@ -452,10 +419,6 @@ class _DeliverySheetState extends State<DeliverySheet> {
                           retiranteTipo: _retiranteTipo,
                           onRetiranteTipoChanged: (v) =>
                               setState(() => _retiranteTipo = v),
-                          autorizados: _autorizados,
-                          autorizadoSelecionado: _autorizadoSelecionado,
-                          onAutorizadoSelecionadoChanged: (v) =>
-                              setState(() => _autorizadoSelecionado = v),
                           nomeCtrl: _nomeCtrl,
                           docCtrl: _docCtrl,
                           autorizadoPorCtrl: _autorizadoPorCtrl,
@@ -466,16 +429,13 @@ class _DeliverySheetState extends State<DeliverySheet> {
                         DeliveryProofCapture(
                           metodoBase: _metodoBase,
                           metodo: _metodo,
-                          pinEnabled: _pinEnabled,
                           codigoPacote: _codigoPacote,
                           codigoCtrl: _codigoCtrl,
-                          pinCtrl: _pinCtrl,
                           obsCtrl: _obsCtrl,
                           codeField: _codeField,
                           signature: _signature,
                           fotoBytes: _fotoBytes,
                           onSetCodigo: _setCodigo,
-                          onSetPin: _setPin,
                           onSetAssinatura: _setAssinatura,
                           onSetExcepcional: _setExcepcional,
                           onTakePhoto: _pegarFoto,

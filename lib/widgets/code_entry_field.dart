@@ -96,7 +96,7 @@ class _CodeEntryFieldState extends State<CodeEntryField> {
         keyboardType: TextInputType.text,
         textCapitalization: TextCapitalization.characters,
         inputFormatters: [
-          LengthLimitingTextInputFormatter(6),
+          LengthLimitingTextInputFormatter(4),
         ],
         onChanged: (_) {
           // Item 9: digitou de novo — limpa o

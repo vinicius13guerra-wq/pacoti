@@ -1,7 +1,6 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:icons_d2/vadivam.dart';
 
 import '../config/app_theme.dart';
@@ -10,23 +9,20 @@ import 'code_entry_field.dart';
 import 'signature_pad.dart';
 
 /// Comprovantes da entrega (extraído de DeliverySheet): toggles do
-/// método de validação (código / PIN / assinatura), campo do código,
-/// código do pacote, PIN, assinatura, foto e retirada excepcional.
+/// método de validação (código / assinatura), campo do código,
+/// código do pacote, assinatura, foto e retirada excepcional.
 /// A folha mantém a orquestração (estado, validação, chamada de
 /// confirmação, estado de sucesso); este widget só apresenta os campos.
 class DeliveryProofCapture extends StatelessWidget {
   final DeliveryMethod? metodoBase;
   final DeliveryMethod? metodo;
-  final bool pinEnabled;
   final String? codigoPacote;
   final TextEditingController codigoCtrl;
-  final TextEditingController pinCtrl;
   final TextEditingController obsCtrl;
   final CodeEntryFieldController codeField;
   final SignaturePadController signature;
   final Uint8List? fotoBytes;
   final ValueChanged<bool> onSetCodigo;
-  final ValueChanged<bool> onSetPin;
   final ValueChanged<bool> onSetAssinatura;
   final ValueChanged<bool> onSetExcepcional;
   final VoidCallback onTakePhoto;
@@ -36,16 +32,13 @@ class DeliveryProofCapture extends StatelessWidget {
     super.key,
     required this.metodoBase,
     required this.metodo,
-    required this.pinEnabled,
     required this.codigoPacote,
     required this.codigoCtrl,
-    required this.pinCtrl,
     required this.obsCtrl,
     required this.codeField,
     required this.signature,
     required this.fotoBytes,
     required this.onSetCodigo,
-    required this.onSetPin,
     required this.onSetAssinatura,
     required this.onSetExcepcional,
     required this.onTakePhoto,
@@ -75,7 +68,7 @@ class DeliveryProofCapture extends StatelessWidget {
             child: CodeEntryField(
               controller: codigoCtrl,
               fieldController: codeField,
-              labelText: 'Código de retirada (6 dígitos)',
+              labelText: 'Código de retirada (4 dígitos)',
             ),
           ),
         if (codigoPacote != null &&
@@ -151,38 +144,6 @@ class DeliveryProofCapture extends StatelessWidget {
               ),
             ),
           ),
-        // Item 6.1: sem PIN habilitado no condomínio,
-        // a opção nem aparece.
-        if (pinEnabled)
-          _CheckTile(
-            value: metodoBase?.requiresPin ?? false,
-            icon: VadivamIcons.keyRound,
-            title: 'PIN do morador',
-            subtitle:
-                'PIN de 4 dígitos cadastrado pelo morador no app.',
-            onChanged: onSetPin,
-          ),
-        if (pinEnabled &&
-            (metodoBase?.requiresPin ?? false))
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: TextFormField(
-              controller: pinCtrl,
-              keyboardType: TextInputType.number,
-              obscureText: true,
-              inputFormatters: [
-                FilteringTextInputFormatter.digitsOnly,
-                LengthLimitingTextInputFormatter(4),
-              ],
-              style: const TextStyle(
-                fontFeatures: [FontFeature.tabularFigures()],
-              ),
-              decoration: const InputDecoration(
-                labelText: 'PIN (4 dígitos)',
-                prefixIcon: VadivamIcon(VadivamIcons.keyRound),
-              ),
-            ),
-          ),
         _CheckTile(
           value: metodoBase?.requiresSignature ?? false,
           icon: VadivamIcons.penLine,
@@ -250,7 +211,7 @@ class DeliveryProofCapture extends StatelessWidget {
           icon: VadivamIcons.circleX,
           title: 'Retirada excepcional',
           subtitle:
-              'Quando o código/PIN não pôde ser usado. Fica marcada em amarelo na auditoria.',
+              'Quando o código não pôde ser usado. Fica marcada em amarelo na auditoria.',
           onChanged: onSetExcepcional,
         ),
         if (metodo == DeliveryMethod.excepcional)

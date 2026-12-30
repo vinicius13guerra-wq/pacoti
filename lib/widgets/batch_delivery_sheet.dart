@@ -161,7 +161,7 @@ class _BatchDeliverySheetState extends State<BatchDeliverySheet> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Informe UM código de retirada — o código de 6 dígitos de qualquer encomenda do lote (enviado no WhatsApp) vale para todas.',
+                  'Informe UM código de retirada — o código de 4 dígitos de qualquer encomenda do lote (enviado no WhatsApp) vale para todas.',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: Theme.of(context)
                             .colorScheme
@@ -214,7 +214,7 @@ class _BatchDeliverySheetState extends State<BatchDeliverySheet> {
                     fieldController: _codeField,
                     enabled: !_isLoading,
                     labelText: 'Código de retirada',
-                    hintText: 'Código de 6 dígitos',
+                    hintText: 'Código de 4 dígitos',
                   ),
                 ],
                 if (done) ...[
