@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:icons_d2/vadivam.dart';
 
 import '../config/app_theme.dart';
 
@@ -28,8 +29,8 @@ class LoadErrorState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.cloud_off_outlined,
+            VadivamIcon(
+              VadivamIcons.cloudOff,
               size: 48,
               color: isDark ? AppColors.darkError : AppColors.error,
             ),
@@ -44,7 +45,7 @@ class LoadErrorState extends StatelessWidget {
             const SizedBox(height: 16),
             FilledButton.icon(
               onPressed: onRetry,
-              icon: const Icon(Icons.refresh_rounded, size: 20),
+              icon: const VadivamIcon(VadivamIcons.refreshCw, size: 20),
               label: const Text('Tentar novamente'),
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.azul,

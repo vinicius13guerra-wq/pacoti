@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:icons_d2/vadivam.dart';
 
 import 'shake_field.dart';
 
@@ -113,7 +114,7 @@ class _CodeEntryFieldState extends State<CodeEntryField> {
         decoration: InputDecoration(
           labelText: widget.labelText,
           hintText: widget.hintText,
-          prefixIcon: const Icon(Icons.key_outlined),
+          prefixIcon: const VadivamIcon(VadivamIcons.keyRound),
           // Item 9: erro aqui = borda vermelha.
           errorText: widget.fieldController.errorText,
         ),

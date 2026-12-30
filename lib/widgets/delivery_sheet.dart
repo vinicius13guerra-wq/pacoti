@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:icons_d2/vadivam.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../config/app_theme.dart';
@@ -497,7 +498,7 @@ class _DeliverySheetState extends State<DeliverySheet> {
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Icon(Icons.privacy_tip_outlined,
+                              VadivamIcon(VadivamIcons.shieldQuestionMark,
                                   size: 16,
                                   color: Theme.of(context)
                                       .colorScheme
@@ -538,7 +539,7 @@ class _DeliverySheetState extends State<DeliverySheet> {
                           ),
                           child: Row(
                             children: [
-                              Icon(Icons.error_outline,
+                              VadivamIcon(VadivamIcons.circleExclamationPoint,
                                   color: Theme.of(context)
                                       .colorScheme
                                       .error,
@@ -577,7 +578,7 @@ class _DeliverySheetState extends State<DeliverySheet> {
                                 child: CircularProgressIndicator(
                                     strokeWidth: 2, color: Colors.white),
                               )
-                            : const Icon(Icons.check_circle_outline),
+                            : const VadivamIcon(VadivamIcons.circleCheck),
                         label: Text(_isLoading
                             ? 'Registrando...'
                             : 'Confirmar entrega'),
@@ -615,8 +616,8 @@ class _DeliverySheetState extends State<DeliverySheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Icon(
-                Icons.check_circle_rounded,
+              const VadivamIcon(
+                VadivamIcons.circleCheck,
                 size: 72,
                 color: AppColors.azul,
               ),
@@ -662,8 +663,8 @@ class _DeliverySheetState extends State<DeliverySheet> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(
-                        Icons.warning_amber_rounded,
+                      VadivamIcon(
+                        VadivamIcons.octagonExclamationPoint,
                         size: 20,
                         color: Theme.of(context).brightness == Brightness.dark
                             ? AppColors.darkPending
@@ -683,7 +684,7 @@ class _DeliverySheetState extends State<DeliverySheet> {
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
                   onPressed: _retryProofUpload,
-                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                  icon: const VadivamIcon(VadivamIcons.refreshCw, size: 18),
                   label: const Text('Tentar enviar novamente'),
                   style: OutlinedButton.styleFrom(
                     foregroundColor:

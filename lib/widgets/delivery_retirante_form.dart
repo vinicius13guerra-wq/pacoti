@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:icons_d2/vadivam.dart';
 
 import '../config/app_theme.dart';
 import '../models/delivery_proof.dart';
@@ -44,28 +45,28 @@ class DeliveryRetiranteForm extends StatelessWidget {
           children: [
             _ChoiceChip(
               label: 'Próprio morador',
-              icon: Icons.person_rounded,
+              icon: VadivamIcons.user,
               selected: retiranteTipo == 'morador',
               onTap: () =>
                   onRetiranteTipoChanged('morador'),
             ),
             _ChoiceChip(
               label: 'Autorizado',
-              icon: Icons.badge_outlined,
+              icon: VadivamIcons.badge,
               selected: retiranteTipo == 'autorizado',
               onTap: () =>
                   onRetiranteTipoChanged('autorizado'),
             ),
             _ChoiceChip(
               label: 'Outra pessoa',
-              icon: Icons.people_outline,
+              icon: VadivamIcons.users,
               selected: retiranteTipo == 'outro',
               onTap: () =>
                   onRetiranteTipoChanged('outro'),
             ),
             _ChoiceChip(
               label: 'Portaria',
-              icon: Icons.support_agent_rounded,
+              icon: VadivamIcons.headset,
               selected: retiranteTipo == 'funcionario',
               onTap: () => onRetiranteTipoChanged('funcionario'),
             ),
@@ -88,7 +89,7 @@ class DeliveryRetiranteForm extends StatelessWidget {
                   onAutorizadoSelecionadoChanged(v),
               decoration: const InputDecoration(
                 labelText: 'Morador autorizado',
-                prefixIcon: Icon(Icons.verified_user_outlined),
+                prefixIcon: VadivamIcon(VadivamIcons.shieldCheck),
               ),
             ),
           const SizedBox(height: 12),
@@ -97,7 +98,7 @@ class DeliveryRetiranteForm extends StatelessWidget {
             decoration: const InputDecoration(
               labelText:
                   'Nome de quem retira (se não for um autorizado cadastrado)',
-              prefixIcon: Icon(Icons.person_outline),
+              prefixIcon: VadivamIcon(VadivamIcons.user),
             ),
           ),
           const SizedBox(height: 12),
@@ -106,7 +107,7 @@ class DeliveryRetiranteForm extends StatelessWidget {
             controller: nomeCtrl,
             decoration: const InputDecoration(
               labelText: 'Nome de quem está retirando *',
-              prefixIcon: Icon(Icons.person_outline),
+              prefixIcon: VadivamIcon(VadivamIcons.user),
             ),
           ),
           const SizedBox(height: 12),
@@ -117,7 +118,7 @@ class DeliveryRetiranteForm extends StatelessWidget {
             controller: docCtrl,
             decoration: const InputDecoration(
               labelText: 'Documento (CPF/RG) de quem retira',
-              prefixIcon: Icon(Icons.badge_outlined),
+              prefixIcon: VadivamIcon(VadivamIcons.badge),
             ),
           ),
           const SizedBox(height: 12),
@@ -128,7 +129,7 @@ class DeliveryRetiranteForm extends StatelessWidget {
             decoration: InputDecoration(
               labelText: 'Nome de quem retira',
               hintText: residentName ?? 'Morador',
-              prefixIcon: const Icon(Icons.person_outline),
+              prefixIcon: const VadivamIcon(VadivamIcons.user),
             ),
           ),
         if (retiranteTipo == 'outro' ||
@@ -138,7 +139,7 @@ class DeliveryRetiranteForm extends StatelessWidget {
             controller: autorizadoPorCtrl,
             decoration: const InputDecoration(
               labelText: 'Autorizado por (nome do morador)',
-              prefixIcon: Icon(Icons.phone_in_talk_outlined),
+              prefixIcon: VadivamIcon(VadivamIcons.phoneCall),
             ),
           ),
         ],
@@ -150,7 +151,7 @@ class DeliveryRetiranteForm extends StatelessWidget {
 
 class _ChoiceChip extends StatelessWidget {
   final String label;
-  final IconData icon;
+  final VadivamIconData icon;
   final bool selected;
   final VoidCallback onTap;
 
@@ -164,7 +165,7 @@ class _ChoiceChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ChoiceChip(
-      avatar: Icon(
+      avatar: VadivamIcon(
         icon,
         size: 16,
         color: selected

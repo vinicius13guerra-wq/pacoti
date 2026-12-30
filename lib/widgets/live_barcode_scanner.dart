@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:icons_d2/vadivam.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import '../config/app_theme.dart';
 import '../services/barcode_service.dart';
@@ -159,8 +160,8 @@ class _LiveBarcodeScannerScreenState extends State<LiveBarcodeScannerScreen>
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(
-                          Icons.no_photography_outlined,
+                        const VadivamIcon(
+                          VadivamIcons.cameraOff,
                           size: 64,
                           color: AppColors.errorContainer,
                         ),
@@ -183,7 +184,7 @@ class _LiveBarcodeScannerScreenState extends State<LiveBarcodeScannerScreen>
                             backgroundColor: AppColors.azul,
                             foregroundColor: Colors.white,
                           ),
-                          icon: const Icon(Icons.arrow_back_rounded),
+                          icon: const VadivamIcon(VadivamIcons.arrowLeft),
                           label: const Text('Voltar'),
                         ),
                       ],
@@ -253,8 +254,8 @@ class _LiveBarcodeScannerScreenState extends State<LiveBarcodeScannerScreen>
                     children: [
                       IconButton(
                         onPressed: () => Navigator.of(context).pop(),
-                        icon: const Icon(
-                          Icons.close_rounded,
+                        icon: const VadivamIcon(
+                          VadivamIcons.x,
                           color: Colors.white,
                         ),
                         tooltip: 'Fechar',
@@ -272,12 +273,15 @@ class _LiveBarcodeScannerScreenState extends State<LiveBarcodeScannerScreen>
                       ),
                       IconButton(
                         onPressed: _toggleTorch,
-                        icon: Icon(
-                          _torchOn
-                              ? Icons.flashlight_on_rounded
-                              : Icons.flashlight_off_rounded,
-                          color: Colors.white,
-                        ),
+                        icon: _torchOn
+                              ? const VadivamIcon(
+                                  VadivamIcons.flashlight,
+                                  color: Colors.white,
+                                )
+                              : const VadivamIcon(
+                                  VadivamIcons.flashlightOff,
+                                  color: Colors.white,
+                                ),
                         tooltip: 'Lanterna',
                       ),
                     ],

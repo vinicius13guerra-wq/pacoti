@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:icons_d2/vadivam.dart';
 
 import '../config/app_theme.dart';
 import '../models/delivery_method.dart';
@@ -62,7 +63,7 @@ class DeliveryProofCapture extends StatelessWidget {
         const SizedBox(height: 8),
         _CheckTile(
           value: metodoBase?.requiresCode ?? false,
-          icon: Icons.pin_outlined,
+          icon: VadivamIcons.mapPin,
           title: 'Código de retirada (uso único)',
           subtitle:
               'O morador recebe o código pelo WhatsApp e repassa a quem for retirar.',
@@ -92,8 +93,8 @@ class DeliveryProofCapture extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  Icon(
-                    Icons.key_outlined,
+                  VadivamIcon(
+                    VadivamIcons.keyRound,
                     size: 18,
                     color: Theme.of(context)
                         .colorScheme
@@ -155,7 +156,7 @@ class DeliveryProofCapture extends StatelessWidget {
         if (pinEnabled)
           _CheckTile(
             value: metodoBase?.requiresPin ?? false,
-            icon: Icons.lock_outline_rounded,
+            icon: VadivamIcons.keyRound,
             title: 'PIN do morador',
             subtitle:
                 'PIN de 4 dígitos cadastrado pelo morador no app.',
@@ -178,13 +179,13 @@ class DeliveryProofCapture extends StatelessWidget {
               ),
               decoration: const InputDecoration(
                 labelText: 'PIN (4 dígitos)',
-                prefixIcon: Icon(Icons.password_rounded),
+                prefixIcon: VadivamIcon(VadivamIcons.keyRound),
               ),
             ),
           ),
         _CheckTile(
           value: metodoBase?.requiresSignature ?? false,
-          icon: Icons.draw_outlined,
+          icon: VadivamIcons.penLine,
           title: 'Assinatura de quem retira',
           subtitle:
               'Assine abaixo com o dedo (obrigatório para retirante).',
@@ -206,7 +207,7 @@ class DeliveryProofCapture extends StatelessWidget {
                 // Alvo de toque 48dp (item 1).
                 minimumSize: const Size(0, 48),
               ),
-              icon: const Icon(Icons.refresh_rounded, size: 18),
+              icon: const VadivamIcon(VadivamIcons.refreshCw, size: 18),
               label: const Text('Limpar'),
             ),
           ),
@@ -228,7 +229,7 @@ class DeliveryProofCapture extends StatelessWidget {
                   minimumSize:
                       const Size(double.infinity, 48),
                 ),
-                icon: const Icon(Icons.photo_camera_outlined),
+                icon: const VadivamIcon(VadivamIcons.camera),
                 label: Text(fotoBytes == null
                     ? 'Foto do pacote/pessoa (opcional)'
                     : 'Foto capturada'),
@@ -237,7 +238,7 @@ class DeliveryProofCapture extends StatelessWidget {
             if (fotoBytes != null)
               IconButton(
                 onPressed: onClearPhoto,
-                icon: const Icon(Icons.close),
+                icon: const VadivamIcon(VadivamIcons.x),
               ),
           ],
         ),
@@ -246,7 +247,7 @@ class DeliveryProofCapture extends StatelessWidget {
         // Retirada excepcional
         _CheckTile(
           value: metodo == DeliveryMethod.excepcional,
-          icon: Icons.report_gmailerrorred_outlined,
+          icon: VadivamIcons.circleX,
           title: 'Retirada excepcional',
           subtitle:
               'Quando o código/PIN não pôde ser usado. Fica marcada em amarelo na auditoria.',
@@ -260,7 +261,7 @@ class DeliveryProofCapture extends StatelessWidget {
               labelText: 'Justificativa *',
               hintText:
                   'Ex.: interfone/morador não atendeu; código expirou...',
-              prefixIcon: Icon(Icons.notes_outlined),
+              prefixIcon: VadivamIcon(VadivamIcons.notebookText),
             ),
           ),
       ],
@@ -270,7 +271,7 @@ class DeliveryProofCapture extends StatelessWidget {
 
 class _CheckTile extends StatelessWidget {
   final bool value;
-  final IconData icon;
+  final VadivamIconData icon;
   final String title;
   final String subtitle;
   final ValueChanged<bool> onChanged;
@@ -292,7 +293,7 @@ class _CheckTile extends StatelessWidget {
       checkColor: Colors.white,
       contentPadding: EdgeInsets.zero,
       controlAffinity: ListTileControlAffinity.leading,
-      secondary: Icon(icon,
+      secondary: VadivamIcon(icon,
           color: Theme.of(context).colorScheme.onSurface),
       title: Text(title, style: Theme.of(context).textTheme.bodyMedium),
       subtitle: Text(subtitle, style: Theme.of(context).textTheme.bodySmall),

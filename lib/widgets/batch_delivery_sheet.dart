@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:icons_d2/vadivam.dart';
 
 import '../config/app_theme.dart';
 import '../models/package.dart';
@@ -194,8 +195,8 @@ class _BatchDeliverySheetState extends State<BatchDeliverySheet> {
                         ),
                         if (done) ...[
                           const SizedBox(width: 8),
-                          Icon(
-                            Icons.check_circle_rounded,
+                          VadivamIcon(
+                            VadivamIcons.circleCheck,
                             size: 20,
                             color: Theme.of(context)
                                 .colorScheme
@@ -231,8 +232,8 @@ class _BatchDeliverySheetState extends State<BatchDeliverySheet> {
                     // da entrega individual.
                     child: Row(
                       children: [
-                        const Icon(
-                          Icons.check_circle_rounded,
+                        const VadivamIcon(
+                          VadivamIcons.circleCheck,
                           color: AppColors.azul,
                           size: 28,
                         ),
@@ -281,9 +282,9 @@ class _BatchDeliverySheetState extends State<BatchDeliverySheet> {
                         child: CircularProgressIndicator(
                             strokeWidth: 2, color: Colors.white),
                       )
-                    : Icon(done
-                        ? Icons.done_rounded
-                        : Icons.check_circle_outline),
+                    : (done
+                        ? const VadivamIcon(VadivamIcons.check)
+                        : const VadivamIcon(VadivamIcons.circleCheck)),
                 label: Text(_isLoading
                     ? 'Confirmando...'
                     : done

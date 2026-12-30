@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:icons_d2/vadivam.dart';
 
 import '../config/app_theme.dart';
 import '../models/package_filters.dart';
@@ -144,7 +145,7 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
         child: InputDecorator(
           decoration: InputDecoration(
             labelText: label,
-            prefixIcon: Icon(Icons.calendar_today_outlined,
+            prefixIcon: VadivamIcon(VadivamIcons.calendar,
                 color: colorScheme.onSurfaceVariant),
             // O × é um IconButton dentro do campo: o toque nele
             // vence o InkWell externo e só limpa esta data, sem
@@ -152,7 +153,7 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
             suffixIcon: value != null
                 ? IconButton(
                     onPressed: onClear,
-                    icon: const Icon(Icons.clear, size: 18),
+                    icon: const VadivamIcon(VadivamIcons.x, size: 18),
                     tooltip: 'Limpar data',
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(
@@ -288,7 +289,7 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
                 style: TextButton.styleFrom(
                   foregroundColor: azulText,
                 ),
-                icon: const Icon(Icons.clear_all, size: 18),
+                icon: const VadivamIcon(VadivamIcons.listX, size: 18),
                 label: const Text('Limpar'),
               ),
             ],
@@ -298,7 +299,7 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
             controller: _residentNameController,
             decoration: InputDecoration(
               labelText: 'Nome do Morador',
-              prefixIcon: Icon(Icons.person_search_outlined,
+              prefixIcon: VadivamIcon(VadivamIcons.userSearch,
                   color: colorScheme.onSurfaceVariant),
             ),
           ),
@@ -313,7 +314,7 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
                   textCapitalization: TextCapitalization.characters,
                   decoration: InputDecoration(
                     labelText: 'Bloco',
-                    prefixIcon: Icon(Icons.apartment_outlined,
+                    prefixIcon: VadivamIcon(VadivamIcons.building,
                         color: colorScheme.onSurfaceVariant),
                   ),
                 ),
@@ -324,7 +325,7 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
                   controller: _apartmentController,
                   decoration: InputDecoration(
                     labelText: 'Apto',
-                    prefixIcon: Icon(Icons.door_front_door_outlined,
+                    prefixIcon: VadivamIcon(VadivamIcons.doorOpen,
                         color: colorScheme.onSurfaceVariant),
                   ),
                 ),
@@ -336,7 +337,7 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
             controller: _deliveryTypeController,
             decoration: InputDecoration(
               labelText: 'Tipo de Entrega',
-              prefixIcon: Icon(Icons.local_shipping_outlined,
+              prefixIcon: VadivamIcon(VadivamIcons.truck,
                   color: colorScheme.onSurfaceVariant),
             ),
           ),
