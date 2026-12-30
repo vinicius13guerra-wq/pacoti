@@ -331,17 +331,6 @@ class DeliveryService {
     return Package.fromJson(Map<String, dynamic>.from(updated as Map));
   }
 
-/// E-mail sintetizado do Auth (AuthService.syntheticEmail):
-/// `u<cod>@c<cond>.pacoti.app` — o domínio carrega o código do
-/// condomínio no meio, então o teste antigo
-/// (`.contains('@pacoti.app')`) nunca casava e o e-mail vazava
-/// como nome. Sintético = termina com `.pacoti.app` (o domínio
-/// inteiro do app; um e-mail real nunca termina assim).
-bool isSyntheticPacotiEmail(String? value) {
-  if (value == null) return false;
-  return value.trim().toLowerCase().endsWith('.pacoti.app');
-}
-
   /// Nome de quem está operando (item 11): nome do perfil, ou o
   /// e-mail do login quando o perfil não carrega. Vai para
   /// `entregue_por` em cada entrega confirmada.
@@ -445,3 +434,16 @@ bool isSyntheticPacotiEmail(String? value) {
   }
 }
 
+/// E-mail sintetizado do Auth (AuthService.syntheticEmail):
+/// `u<cod>@c<cond>.pacoti.app` — o domínio carrega o código do
+/// condomínio no meio, então o teste antigo
+/// (`.contains('@pacoti.app')`) nunca casava e o e-mail vazava
+/// como nome. Sintético = termina com `.pacoti.app` (o domínio
+/// inteiro do app; um e-mail real nunca termina assim).
+///
+/// Top-level (fora da classe DeliveryService): usado também por
+/// package_details_sheet.dart, que importa este arquivo.
+bool isSyntheticPacotiEmail(String? value) {
+  if (value == null) return false;
+  return value.trim().toLowerCase().endsWith('.pacoti.app');
+}
