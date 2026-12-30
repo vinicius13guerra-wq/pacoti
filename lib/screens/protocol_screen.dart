@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:icons_d2/vadivam.dart';
 import '../config/app_theme.dart';
 import '../config/supabase_config.dart';
 import '../models/resident.dart';
@@ -840,7 +841,6 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                             controller: controller,
                             decoration: InputDecoration(
                               hintText: 'Ex: ABC123456BR',
-                              prefixIcon: const Icon(Icons.code_outlined),
                               suffixIcon: _rows.length > 1
                                   ? IconButton(
                                       onPressed: () =>
@@ -867,10 +867,14 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
               );
             }),
             const SizedBox(height: 12),
-            OutlinedButton.icon(
+            IconButton.filled(
               onPressed: () => _addPackageRow(scan: true),
-              icon: const Icon(Icons.add, size: 20),
-              label: const Text('Adicionar outra encomenda'),
+              style: IconButton.styleFrom(
+                backgroundColor: AppColors.azul,
+                foregroundColor: Colors.white,
+              ),
+              icon: const VadivamIcon(VadivamIcons.plus, size: 20),
+              tooltip: 'Adicionar outra encomenda',
             ),
           ],
         ),
