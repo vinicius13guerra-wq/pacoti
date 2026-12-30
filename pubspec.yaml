@@ -59,3 +59,5 @@ flutter:
     - assets/images/logo_mono_claro.svg
     - assets/images/logo_mono_escuro.svg
     - assets/images/simbolo.svg
+    - assets/images/splash_fundo_portaria.png
+    - assets/images/splash_moto.png
