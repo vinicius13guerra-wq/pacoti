@@ -428,7 +428,7 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
           'destinatario': destinatario,
           'registrado_por': registrar?.id,
           'registrado_por_nome': registrarNome,
-          // O código de retirada de 6 dígitos nasce aqui, no registro:
+          // O código de retirada de 4 dígitos nasce aqui, no registro:
           // antes ele só era criado na hora de notificar, e a mensagem
           // padrão do WhatsApp nem o incluía, então o morador nunca o
           // recebia. Cada encomenda do lote ganha o seu próprio código.
