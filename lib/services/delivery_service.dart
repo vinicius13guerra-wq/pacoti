@@ -70,10 +70,13 @@ class DeliveryService {
 
   // --- Código de retirada (uso único) ---
 
-  /// Gera um código aleatório de 6 dígitos para o pacote (ex.: 482913).
+  /// Gera um código aleatório de 4 dígitos para o pacote (ex.: 4829).
+  /// Task 13 (1.0.36+37): era 6 dígitos — pacotes antigos com 6
+  /// continuam validando (a RPC check_pickup_code compara por
+  /// igualdade, sem impor tamanho).
   static String generatePickupCode() {
     final rnd = Random.secure();
-    return List.generate(6, (_) => rnd.nextInt(10)).join();
+    return List.generate(4, (_) => rnd.nextInt(10)).join();
   }
 
   /// Chama uma RPC e traduz "função não existe" para o erro claro
@@ -411,7 +414,7 @@ bool isSyntheticPacotiEmail(String? value) {
     }
     if (matchedId == null) {
       throw ArgumentError(
-          'Código incorreto. Confira os 6 dígitos com o morador e tente de novo.');
+          'Código incorreto. Confira os 4 dígitos com o morador e tente de novo.');
     }
     final delivered = <Package>[];
     final failed = <BatchDeliveryFailure>[];
