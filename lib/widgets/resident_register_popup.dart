@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:icons_d2/vadivam.dart';
 import '../models/resident.dart';
 import '../config/app_theme.dart';
 import '../utils/text_normalize.dart';
@@ -108,8 +109,8 @@ class _ResidentRegisterPopupState extends State<ResidentRegisterPopup> {
               children: [
                 Row(
                   children: [
-                    Icon(
-                      Icons.person_add_rounded,
+                    VadivamIcon(
+                      VadivamIcons.userPlus,
                       color: Theme.of(context).colorScheme.onSurface,
                       size: 28,
                     ),
@@ -122,8 +123,8 @@ class _ResidentRegisterPopupState extends State<ResidentRegisterPopup> {
                     ),
                     IconButton(
                       onPressed: () => Navigator.of(context).pop(),
-                      icon: Icon(
-                        Icons.close,
+                      icon: VadivamIcon(
+                        VadivamIcons.x,
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
@@ -211,8 +212,8 @@ class _ResidentRegisterPopupState extends State<ResidentRegisterPopup> {
                   decoration: InputDecoration(
                     labelText: 'WhatsApp (opcional)',
                     hintText: '(00) 00000-0000',
-                    prefixIcon: Icon(
-                      Icons.phone,
+                    prefixIcon: VadivamIcon(
+                      VadivamIcons.phone,
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),

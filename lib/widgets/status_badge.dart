@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:icons_d2/vadivam.dart';
 
 import '../config/app_theme.dart';
 
@@ -70,7 +71,7 @@ class NotNotifiedBadge extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.notification_important_rounded,
+          VadivamIcon(VadivamIcons.bellCheck,
               size: 14, color: pendingFg),
           const SizedBox(width: 4),
           Text(
@@ -104,7 +105,7 @@ class ContestedBadge extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.report_problem_outlined,
+          VadivamIcon(VadivamIcons.octagonExclamationPoint,
               size: 14, color: colorScheme.onErrorContainer),
           const SizedBox(width: 4),
           Text(

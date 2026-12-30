@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:icons_d2/vadivam.dart';
 import '../config/app_theme.dart';
 import '../models/delivery_type.dart';
 
@@ -45,8 +46,8 @@ class PackageTypeSelector extends StatelessWidget {
                 color: Theme.of(context).colorScheme.onSurfaceVariant),
           ),
           decoration: InputDecoration(
-            prefixIcon: Icon(
-              Icons.local_shipping_outlined,
+            prefixIcon: VadivamIcon(
+              VadivamIcons.truck,
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           ),
@@ -65,8 +66,8 @@ class PackageTypeSelector extends StatelessWidget {
                     ),
                   ),
                   if (isSelected)
-                    Icon(
-                      Icons.check_rounded,
+                    VadivamIcon(
+                      VadivamIcons.check,
                       color: Theme.of(context).brightness == Brightness.dark
                           ? AppColors.azulOnDark
                           : AppColors.azul,

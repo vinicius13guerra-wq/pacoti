@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:icons_d2/vadivam.dart';
 
 import '../config/app_theme.dart';
 import '../models/package.dart';
@@ -180,7 +181,7 @@ class _ResidentPackagesSheetState extends State<ResidentPackagesSheet> {
                   ),
                   IconButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close_rounded),
+                    icon: const VadivamIcon(VadivamIcons.x),
                   ),
                 ],
               ),
@@ -329,7 +330,7 @@ class _ResidentPackagesSheetState extends State<ResidentPackagesSheet> {
                                 strokeWidth: 2,
                               ),
                             )
-                          : const Icon(Icons.notifications_active_rounded,
+                          : const VadivamIcon(VadivamIcons.bellCheck,
                               size: 18),
                       label: Text(_notifying
                           ? 'Avisando...'
@@ -372,7 +373,7 @@ class _ResidentPackagesSheetState extends State<ResidentPackagesSheet> {
                           Navigator.of(context).pop(true);
                         }
                       },
-                      icon: const Icon(Icons.check_rounded, size: 18),
+                      icon: const VadivamIcon(VadivamIcons.check, size: 18),
                       label: Text(
                           'Confirmar retirada (${_selected.length})'),
                       style: FilledButton.styleFrom(

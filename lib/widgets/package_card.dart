@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:icons_d2/vadivam.dart';
 import '../config/app_theme.dart';
 import '../models/package.dart';
 import '../services/evolution_notifier.dart';
@@ -110,14 +111,20 @@ class PackageCard extends StatelessWidget {
                       color: statusBg,
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Icon(
-                      package.status.isDelivered
-                          ? Icons.check_circle
-                          : package.status.isCancelled
-                              ? Icons.cancel
-                              : Icons.inventory_2,
-                      color: statusFg,
-                    ),
+                    child: package.status.isDelivered
+                        ? VadivamIcon(
+                            VadivamIcons.circleCheck,
+                            color: statusFg,
+                          )
+                        : package.status.isCancelled
+                            ? VadivamIcon(
+                                VadivamIcons.x,
+                                color: statusFg,
+                              )
+                            : VadivamIcon(
+                                VadivamIcons.package,
+                                color: statusFg,
+                              ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -145,8 +152,8 @@ class PackageCard extends StatelessWidget {
                   // (fora do modo de seleção, onde o toque seleciona).
                   if (onTap != null && !showSelection) ...[
                     const SizedBox(width: 4),
-                    Icon(
-                      Icons.chevron_right_rounded,
+                    VadivamIcon(
+                      VadivamIcons.chevronRight,
                       color: colorScheme.onSurfaceVariant,
                     ),
                   ],
@@ -158,7 +165,7 @@ class PackageCard extends StatelessWidget {
                 const SizedBox(height: 12),
                 Row(
                   children: [
-                    Icon(Icons.person_outline,
+                    VadivamIcon(VadivamIcons.user,
                         size: 18, color: colorScheme.onSurfaceVariant),
                     const SizedBox(width: 8),
                     Expanded(
@@ -181,7 +188,7 @@ class PackageCard extends StatelessWidget {
               const SizedBox(height: 8),
               Row(
                 children: [
-                  Icon(Icons.access_time,
+                  VadivamIcon(VadivamIcons.clock,
                       size: 14, color: colorScheme.onSurfaceVariant),
                   const SizedBox(width: 4),
                   Text(
@@ -200,7 +207,7 @@ class PackageCard extends StatelessWidget {
                 const SizedBox(height: 4),
                 Row(
                   children: [
-                    Icon(Icons.chat_rounded,
+                    VadivamIcon(VadivamIcons.messageCircle,
                         size: 14, color: azulText),
                     const SizedBox(width: 4),
                     Text(
@@ -235,7 +242,7 @@ class PackageCard extends StatelessWidget {
                 const SizedBox(height: 4),
                 Row(
                   children: [
-                    Icon(Icons.check_circle_outline,
+                    VadivamIcon(VadivamIcons.circleCheck,
                         size: 14, color: colorScheme.onSurfaceVariant),
                     const SizedBox(width: 4),
                     Text(
@@ -259,7 +266,7 @@ class PackageCard extends StatelessWidget {
                 const SizedBox(height: 6),
                 Row(
                   children: [
-                    Icon(Icons.edit_outlined,
+                    VadivamIcon(VadivamIcons.pencil,
                         size: 14, color: colorScheme.onSurfaceVariant),
                     const SizedBox(width: 4),
                     Text(
@@ -309,7 +316,7 @@ class PackageCard extends StatelessWidget {
                       Expanded(
                         child: FilledButton.icon(
                           onPressed: onMarkDelivered,
-                          icon: const Icon(Icons.check_rounded, size: 18),
+                          icon: const VadivamIcon(VadivamIcons.check, size: 18),
                           label: const Text('Entregar'),
                           style: FilledButton.styleFrom(
                             backgroundColor: AppColors.azul,
@@ -351,7 +358,7 @@ class NotifyFailedBadge extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.warning_rounded,
+          VadivamIcon(VadivamIcons.octagonExclamationPoint,
               size: 14, color: colorScheme.onErrorContainer),
           const SizedBox(width: 4),
           Text(
@@ -448,8 +455,8 @@ class _NotifyButtonState extends State<_NotifyButton> {
                 strokeWidth: 2,
               ),
             )
-          : const Icon(
-              Icons.notifications_active_rounded,
+          : const VadivamIcon(
+              VadivamIcons.bellCheck,
               size: 18,
             ),
       label: Text(widget.isNotifying

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:icons_d2/vadivam.dart';
 import '../config/app_theme.dart';
 import '../services/barcode_service.dart';
 import 'live_barcode_scanner.dart';
@@ -44,7 +45,7 @@ class BarcodeScannerWidget extends StatelessWidget {
           borderRadius: BorderRadius.circular(13),
         ),
       ),
-      icon: const Icon(Icons.qr_code_scanner),
+      icon: const VadivamIcon(VadivamIcons.scanQrCode),
       label: const Text('Escanear Código'),
     );
   }
@@ -141,7 +142,7 @@ class _BarcodePickerSheetState extends State<_BarcodePickerSheet> {
                     color: Theme.of(context).colorScheme.primaryContainer,
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: Icon(Icons.qr_code_scanner_rounded,
+                  child: VadivamIcon(VadivamIcons.scanQrCode,
                       color: Theme.of(context).brightness == Brightness.dark
                           ? AppColors.azulOnDark
                           : AppColors.azul),
@@ -158,7 +159,7 @@ class _BarcodePickerSheetState extends State<_BarcodePickerSheet> {
                     color: Theme.of(context).colorScheme.primaryContainer,
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: Icon(Icons.photo_library_rounded,
+                  child: VadivamIcon(VadivamIcons.images,
                       color: Theme.of(context).brightness == Brightness.dark
                           ? AppColors.azulOnDark
                           : AppColors.azul),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:icons_d2/vadivam.dart';
 import '../models/resident.dart';
 import '../config/app_theme.dart';
 import '../utils/text_normalize.dart';
@@ -72,7 +73,7 @@ class ResidentCard extends StatelessWidget {
                     const SizedBox(height: 4),
                     Row(
                       children: [
-                        Icon(Icons.apartment_outlined,
+                        VadivamIcon(VadivamIcons.building,
                             size: 14,
                             color: Theme.of(context)
                                 .colorScheme
@@ -95,7 +96,7 @@ class ResidentCard extends StatelessWidget {
                     const SizedBox(height: 4),
                     Row(
                       children: [
-                        Icon(Icons.chat_outlined,
+                        VadivamIcon(VadivamIcons.messageCircle,
                             size: 14,
                             color: Theme.of(context)
                                 .colorScheme
@@ -139,7 +140,7 @@ class ResidentCard extends StatelessWidget {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.inventory_2_rounded,
+                            VadivamIcon(VadivamIcons.package,
                                 size: 14,
                                 color: isDark
                                     ? AppColors.darkPending
@@ -196,7 +197,7 @@ class ResidentCard extends StatelessWidget {
                         value: 'pin',
                         child: Row(
                           children: [
-                            Icon(Icons.lock_outline_rounded, size: 20),
+                            VadivamIcon(VadivamIcons.keyRound, size: 20),
                             SizedBox(width: 12),
                             Text('PIN de retirada'),
                           ],
@@ -207,7 +208,7 @@ class ResidentCard extends StatelessWidget {
                         value: 'authorized',
                         child: Row(
                           children: [
-                            Icon(Icons.verified_user_outlined, size: 20),
+                            VadivamIcon(VadivamIcons.shieldCheck, size: 20),
                             SizedBox(width: 12),
                             Text('Autorizados a retirar'),
                           ],
@@ -218,7 +219,7 @@ class ResidentCard extends StatelessWidget {
                         value: 'edit',
                         child: Row(
                           children: [
-                            Icon(Icons.edit_outlined, size: 20),
+                            VadivamIcon(VadivamIcons.pencil, size: 20),
                             SizedBox(width: 12),
                             Text('Editar'),
                           ],
@@ -229,7 +230,7 @@ class ResidentCard extends StatelessWidget {
                         value: 'delete',
                         child: Row(
                           children: [
-                            Icon(Icons.delete_outline,
+                            VadivamIcon(VadivamIcons.trash,
                                 size: 20,
                                 color:
                                     Theme.of(context).colorScheme.error),
@@ -251,8 +252,8 @@ class ResidentCard extends StatelessWidget {
               // o indício das opções, e o ripple do InkWell só
               // existe quando há onTap de verdade.
               if (onTap != null)
-                Icon(
-                  Icons.chevron_right_rounded,
+                VadivamIcon(
+                  VadivamIcons.chevronRight,
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
             ],

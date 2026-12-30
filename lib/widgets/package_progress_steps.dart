@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:icons_d2/vadivam.dart';
 
 import '../config/app_theme.dart';
 
@@ -45,7 +46,7 @@ class PackageProgressSteps extends StatelessWidget {
         ),
         child: Center(
           child: done
-              ? const Icon(Icons.check_rounded, size: 16, color: Colors.white)
+              ? const VadivamIcon(VadivamIcons.check, size: 16, color: Colors.white)
               : Text(
                   '${i + 1}',
                   style: textTheme.labelMedium?.copyWith(
