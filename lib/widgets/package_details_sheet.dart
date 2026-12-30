@@ -2,11 +2,13 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:icons_d2/vadivam.dart';
 import 'package:printing/printing.dart';
 
 import '../config/app_theme.dart';
 import '../models/package.dart';
 import '../services/delivery_service.dart';
+import '../services/profile_repository.dart';
 import '../services/receipt_pdf.dart';
 import '../utils/app_datetime.dart';
 import '../widgets/delivery_sheet.dart';
@@ -51,10 +53,48 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
   String? _codigoRetirada;
   DateTime? _codigoRetiradaUsadoEm;
 
+  // Nome do porteiro que registrou, resolvido pelo id quando o
+  // nome gravado é o e-mail sintetizado (Task 8, 1.0.36+37).
+  String? _registradoPorNomeResolvido;
+
   @override
   void initState() {
     super.initState();
     _carregarCodigoRetirada();
+    _resolverRegistradoPor();
+  }
+
+  /// Linhas antigas (até 1.0.32+33) gravaram o e-mail sintetizado
+  /// em `registrado_por_nome`. Resolve o nome de verdade pelo
+  /// `registrado_por` (uid → perfil); sem perfil, fica null e a
+  /// linha some — nunca mostra o e-mail.
+  Future<void> _resolverRegistradoPor() async {
+    final nomeGravado = pkg.registradoPorNome;
+    final registrarId = pkg.registradoPor;
+    if (nomeGravado == null ||
+        nomeGravado.isEmpty ||
+        !isSyntheticPacotiEmail(nomeGravado) ||
+        registrarId == null ||
+        registrarId.isEmpty) {
+      return;
+    }
+    final profile =
+        await ProfileRepository().getUserProfileById(registrarId);
+    final nome = profile?.displayName.trim();
+    if (nome == null || nome.isEmpty || !mounted) return;
+    setState(() {
+      _registradoPorNomeResolvido = nome;
+    });
+  }
+
+  /// O que a linha "Registrado por" mostra: o nome gravado, quando
+  /// é nome de verdade; o nome resolvido pelo id, quando o gravado
+  /// é o e-mail sintetizado; null (linha some) quando não há nome.
+  String? get _registradoPorDisplay {
+    final nomeGravado = pkg.registradoPorNome;
+    if (nomeGravado == null || nomeGravado.isEmpty) return null;
+    if (!isSyntheticPacotiEmail(nomeGravado)) return nomeGravado;
+    return _registradoPorNomeResolvido;
   }
 
   Future<void> _carregarCodigoRetirada() async {
@@ -157,7 +197,7 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                     ),
                     IconButton(
                       onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.close_rounded),
+                      icon: const VadivamIcon(VadivamIcons.x),
                     ),
                   ],
                 ),
@@ -172,7 +212,11 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                     // retirada e status (no cabeçalho). O resto fica
                     // atrás de expansões, fechadas por padrão.
                     _SectionTitle(
-                        icon: Icons.person_outline,
+                        icon: VadivamIcon(
+                          VadivamIcons.user,
+                          size: 18,
+                          color: Theme.of(context).colorScheme.onSurface,
+                        ),
                         title: 'Morador responsável'),
                     if (pkg.resident != null) ...[
                       _InfoRow(label: 'Nome', value: pkg.resident!.fullName),
@@ -192,7 +236,14 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                         pkg.destinatario!.isNotEmpty) ...[
                       const SizedBox(height: 4),
                       _HighlightBox(
-                        icon: Icons.local_shipping_outlined,
+                        icon: VadivamIcon(
+                          VadivamIcons.truck,
+                          size: 16,
+                          color: Theme.of(context).brightness ==
+                                  Brightness.dark
+                              ? AppColors.azulOnDark
+                              : AppColors.azul,
+                        ),
                         color: Theme.of(context).brightness ==
                                 Brightness.dark
                             ? AppColors.azulOnDark
@@ -217,8 +268,8 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                           ),
                           child: Row(
                             children: [
-                              Icon(
-                                Icons.key_outlined,
+                              VadivamIcon(
+                                VadivamIcons.keyRound,
                                 size: 18,
                                 color: Theme.of(context)
                                     .colorScheme
@@ -278,7 +329,7 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                               ),
                               IconButton(
                                 onPressed: _copiarCodigoRetirada,
-                                icon: const Icon(Icons.copy_rounded),
+                                icon: const VadivamIcon(VadivamIcons.copy),
                                 tooltip: 'Copiar código',
                               ),
                             ],
@@ -306,7 +357,11 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                     if (isEntregue && pkg.contestadaEm != null) ...[
                       const SizedBox(height: 16),
                       _HighlightBox(
-                        icon: Icons.report_problem_outlined,
+                        icon: VadivamIcon(
+                          VadivamIcons.octagonExclamationPoint,
+                          size: 16,
+                          color: Theme.of(context).colorScheme.error,
+                        ),
                         color: Theme.of(context).colorScheme.error,
                         text: 'Contestada em ${_fmt(pkg.contestadaEm)}'
                             '${(pkg.contestacaoMotivo ?? '').isNotEmpty ? ' — ${pkg.contestacaoMotivo}' : ''}',
@@ -317,7 +372,11 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                     // Logística atrás de expansão, fechada por padrão.
                     _DetailsExpansion(
                       title: 'Detalhes da encomenda',
-                      icon: Icons.inventory_2_outlined,
+                      icon: VadivamIcon(
+                        VadivamIcons.package,
+                        size: 18,
+                        color: Theme.of(context).colorScheme.onSurface,
+                      ),
                       children: [
                         _InfoRow(
                             label: 'Código', value: pkg.packageCode ?? '—'),
@@ -340,17 +399,17 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                         // encomenda — registrado desde 21/12/2026
                         // (registrado_por_nome); nulo em registros
                         // antigos.
-                        // Item 4 (1.0.32+33): linhas antigas carregam
+                        // Task 8 (1.0.36+37): linhas antigas carregam
                         // o e-mail sintetizado do Auth
                         // (u<cod>@c<cond>.pacoti.app) em vez do nome
-                        // — a linha some até a limpeza dos dados
-                        // (ver REPORT.md) em vez de exibir o código.
-                        if (pkg.registradoPorNome != null &&
-                            pkg.registradoPorNome!.isNotEmpty &&
-                            !pkg.registradoPorNome!.contains('@pacoti.app'))
+                        // — o nome é resolvido pelo registrado_por
+                        // (id → perfil) em _resolverRegistradoPor;
+                        // sem perfil, a linha some em vez de exibir
+                        // o código.
+                        if (_registradoPorDisplay != null)
                           _InfoRow(
                             label: 'Registrado por',
-                            value: pkg.registradoPorNome!,
+                            value: _registradoPorDisplay!,
                           ),
                         if (pkg.lastNotifiedAt != null)
                           _InfoRow(
@@ -364,7 +423,11 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                       const SizedBox(height: 8),
                       _DetailsExpansion(
                         title: 'Dados da entrega',
-                        icon: Icons.check_circle_outline,
+                        icon: VadivamIcon(
+                          VadivamIcons.circleCheck,
+                          size: 18,
+                          color: Theme.of(context).colorScheme.onSurface,
+                        ),
                         children: [
                           _InfoRow(
                             label: 'Entregue em',
@@ -394,10 +457,11 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                           // — entregue_por antigo pode trazer o
                           // e-mail sintetizado (u<cod>@c<cond>
                           // .pacoti.app) quando o perfil não carregou
-                          // na entrega; a linha some até a limpeza.
+                          // na entrega; a linha some (não há id para
+                          // resolver, ao contrário do registrado_por).
                           if (pkg.entreguePor != null &&
                               pkg.entreguePor!.isNotEmpty &&
-                              !pkg.entreguePor!.contains('@pacoti.app'))
+                              !isSyntheticPacotiEmail(pkg.entreguePor))
                             _InfoRow(
                                 label: 'Porteiro que entregou',
                                 value: pkg.entreguePor!),
@@ -435,7 +499,13 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                                     child: _ProofThumb(
                                       url: pkg.assinaturaUrl!,
                                       label: 'Assinatura',
-                                      icon: Icons.draw_outlined,
+                                      icon: VadivamIcon(
+                                        VadivamIcons.penLine,
+                                        size: 28,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onSurface,
+                                      ),
                                     ),
                                   ),
                                 if (pkg.assinaturaUrl != null &&
@@ -446,7 +516,13 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                                     child: _ProofThumb(
                                       url: pkg.fotoEntregaUrl!,
                                       label: 'Foto',
-                                      icon: Icons.photo_camera_outlined,
+                                      icon: VadivamIcon(
+                                        VadivamIcons.camera,
+                                        size: 28,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onSurface,
+                                      ),
                                     ),
                                   ),
                               ],
@@ -458,7 +534,14 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                     ] else ...[
                       const SizedBox(height: 16),
                       _HighlightBox(
-                        icon: Icons.info_outline,
+                        icon: VadivamIcon(
+                          VadivamIcons.info,
+                          size: 16,
+                          color: Theme.of(context).brightness ==
+                                  Brightness.dark
+                              ? AppColors.darkPending
+                              : AppColors.pending,
+                        ),
                         color: Theme.of(context).brightness ==
                                 Brightness.dark
                             ? AppColors.darkPending
@@ -473,7 +556,12 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                     // itens soltos. O passo futuro fica apagado.
                     const SizedBox(height: 16),
                     _SectionTitle(
-                        icon: Icons.history_rounded, title: 'Histórico'),
+                        icon: VadivamIcon(
+                          VadivamIcons.rotateCcw,
+                          size: 18,
+                          color: Theme.of(context).colorScheme.onSurface,
+                        ),
+                        title: 'Histórico'),
                     _Timeline(events: [
                       _TimelineEvent(
                         title: 'Recebida na portaria',
@@ -514,7 +602,7 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                                     .onSurface),
                             minimumSize: const Size(double.infinity, 48),
                           ),
-                          icon: const Icon(Icons.picture_as_pdf_outlined),
+                          icon: const VadivamIcon(VadivamIcons.fileText),
                           label: const Text('Compartilhar recibo em PDF'),
                         ),
                       ),
@@ -542,7 +630,7 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                           widget.onChanged?.call();
                         }
                       },
-                      icon: const Icon(Icons.check_rounded, size: 18),
+                      icon: const VadivamIcon(VadivamIcons.check, size: 18),
                       label: const Text('Entregar'),
                       style: FilledButton.styleFrom(
                         backgroundColor: AppColors.azul,
@@ -609,7 +697,7 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
 /// extra, para alinhar com as seções fixas da folha.
 class _DetailsExpansion extends StatelessWidget {
   final String title;
-  final IconData icon;
+  final Widget icon;
   final List<Widget> children;
 
   const _DetailsExpansion({
@@ -621,8 +709,7 @@ class _DetailsExpansion extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ExpansionTile(
-      leading: Icon(icon,
-          size: 18, color: Theme.of(context).colorScheme.onSurface),
+      leading: icon,
       title: Text(
         title.toUpperCase(),
         style: Theme.of(context).textTheme.titleSmall,
@@ -638,7 +725,7 @@ class _DetailsExpansion extends StatelessWidget {
 }
 
 class _SectionTitle extends StatelessWidget {
-  final IconData icon;
+  final Widget icon;
   final String title;
   const _SectionTitle({required this.icon, required this.title});
 
@@ -648,8 +735,7 @@ class _SectionTitle extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
         children: [
-          Icon(icon,
-              size: 18, color: Theme.of(context).colorScheme.onSurface),
+          icon,
           const SizedBox(width: 6),
           Text(
             title.toUpperCase(),
@@ -699,7 +785,7 @@ class _InfoRow extends StatelessWidget {
 }
 
 class _HighlightBox extends StatelessWidget {
-  final IconData icon;
+  final Widget icon;
   final Color color;
   final String text;
   const _HighlightBox({
@@ -720,7 +806,7 @@ class _HighlightBox extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 16, color: color),
+          icon,
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -737,7 +823,7 @@ class _HighlightBox extends StatelessWidget {
 class _ProofThumb extends StatelessWidget {
   final String url;
   final String label;
-  final IconData icon;
+  final Widget icon;
   const _ProofThumb({
     required this.url,
     required this.label,
@@ -760,9 +846,7 @@ class _ProofThumb extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon,
-                size: 28,
-                color: Theme.of(context).colorScheme.onSurface),
+            icon,
             const SizedBox(height: 4),
             Text(label, style: Theme.of(context).textTheme.bodySmall),
           ],
@@ -801,7 +885,7 @@ class _LgpdBox extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.privacy_tip_outlined,
+          VadivamIcon(VadivamIcons.shieldQuestionMark,
               size: 16,
               color: Theme.of(context).colorScheme.onSurface),
           const SizedBox(width: 8),

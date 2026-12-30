@@ -43,6 +43,29 @@ class ProfileRepository {
     }
   }
 
+  /// Perfil de UM usuário pelo id (Auth uid). Usado para resolver
+  /// o nome do porteiro que registrou a encomenda quando o nome
+  /// gravado é o e-mail sintetizado (Task 8, 1.0.36+37): o
+  /// `registrado_por` é o uid, não o usuário logado. Mesma leitura
+  /// de `getCurrentUserProfile`, só muda o id — e SEM o auto-create
+  /// de lá (criar perfil de outro usuário com nome vazio seria
+  /// errado). Devolve null quando não há perfil (ou o RLS não
+  /// deixa ler) — quem chama esconde a linha em vez de mostrar
+  /// o e-mail.
+  Future<UserProfile?> getUserProfileById(String userId) async {
+    try {
+      final response = await Supabase.instance.client
+          .from(SupabaseConfig.profilesTable)
+          .select()
+          .eq('id', userId)
+          .maybeSingle();
+      if (response == null) return null;
+      return UserProfile.fromJson(response);
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Conta desativada (S1, migration 009): o Auth uid está em
   /// usuarios_bloqueados. Sem a tabela (SQL 009 não rodado ainda)
   /// devolve false — o bloqueio só passa a valer depois do SQL.

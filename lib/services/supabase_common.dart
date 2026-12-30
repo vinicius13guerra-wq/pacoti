@@ -29,7 +29,7 @@ abstract final class SupabaseColumns {
       'created_at, updated_at, last_notified_at, destinatario, '
       'retirante_nome, retirante_documento, retirante_tipo, '
       'retirante_autorizado_por, retirada_metodo, assinatura_url, '
-      'foto_entrega_url, entregue_por, registrado_por_nome, '
+      'foto_entrega_url, entregue_por, registrado_por, registrado_por_nome, '
       'observacao_entrega, '
       'confirmacao_pendente, contestada_em, contestacao_motivo, '
       'notificacao_status, notificacao_erro';

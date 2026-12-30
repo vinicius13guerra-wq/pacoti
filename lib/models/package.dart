@@ -84,6 +84,14 @@ class Package {
   /// cadastro — item 11, 1.0.30+31). Null em registros antigos.
   final String? registradoPorNome;
 
+  /// Id (Auth uid) de quem registrou a encomenda na portaria
+  /// (coluna `registrado_por`, gravada junto com
+  /// `registrado_por_nome` desde 21/12/2026). Serve para resolver
+  /// o nome do porteiro quando o `registrado_por_nome` gravado é
+  /// o e-mail sintetizado (Task 8, 1.0.36+37). Null em registros
+  /// antigos.
+  final String? registradoPor;
+
   Package({
     required this.id,
     this.residentId,
@@ -118,6 +126,7 @@ class Package {
     this.notificacaoStatus,
     this.notificacaoErro,
     this.registradoPorNome,
+    this.registradoPor,
   });
 
   /// Dados de entrega agrupados (para modal/comprovante).
@@ -180,6 +189,7 @@ class Package {
       notificacaoStatus: _str(json['notificacao_status']),
       notificacaoErro: _str(json['notificacao_erro']),
       registradoPorNome: _str(json['registrado_por_nome']),
+      registradoPor: _str(json['registrado_por']),
     );
   }
 
@@ -223,6 +233,7 @@ class Package {
     String? notificacaoStatus,
     String? notificacaoErro,
     String? registradoPorNome,
+    String? registradoPor,
   }) {
     return Package(
       id: id ?? this.id,
@@ -261,6 +272,7 @@ class Package {
       notificacaoStatus: notificacaoStatus ?? this.notificacaoStatus,
       notificacaoErro: notificacaoErro ?? this.notificacaoErro,
       registradoPorNome: registradoPorNome ?? this.registradoPorNome,
+      registradoPor: registradoPor ?? this.registradoPor,
     );
   }
 }

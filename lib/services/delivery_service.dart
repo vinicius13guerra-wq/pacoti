@@ -345,6 +345,17 @@ class DeliveryService {
     return Package.fromJson(Map<String, dynamic>.from(updated as Map));
   }
 
+/// E-mail sintetizado do Auth (AuthService.syntheticEmail):
+/// `u<cod>@c<cond>.pacoti.app` — o domínio carrega o código do
+/// condomínio no meio, então o teste antigo
+/// (`.contains('@pacoti.app')`) nunca casava e o e-mail vazava
+/// como nome. Sintético = termina com `.pacoti.app` (o domínio
+/// inteiro do app; um e-mail real nunca termina assim).
+bool isSyntheticPacotiEmail(String? value) {
+  if (value == null) return false;
+  return value.trim().toLowerCase().endsWith('.pacoti.app');
+}
+
   /// Nome de quem está operando (item 11): nome do perfil, ou o
   /// e-mail do login quando o perfil não carrega. Vai para
   /// `entregue_por` em cada entrega confirmada.
@@ -363,7 +374,7 @@ class DeliveryService {
       if (name != null && name.isNotEmpty) return name;
     } catch (_) {}
     final email = _client.auth.currentUser?.email;
-    if (email == null || email.contains('@pacoti.app')) return null;
+    if (email == null || isSyntheticPacotiEmail(email)) return null;
     return email;
   }
 
