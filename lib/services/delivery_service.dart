@@ -129,23 +129,6 @@ class DeliveryService {
     return Map<String, dynamic>.from(row as Map);
   }
 
-  // --- PIN do morador ---
-
-  /// O morador tem PIN cadastrado? Só devolve sim/não — o hash nunca
-  /// volta para o app (RPC has_pin, C3).
-  Future<bool> hasPin(String residentId) async {
-    final ok = await _rpc('has_pin', {'p_morador': residentId});
-    return ok == true;
-  }
-
-  /// Grava o PIN com bcrypt + sal, dentro do banco (RPC set_pin, C3).
-  Future<void> savePin(String residentId, String pin) async {
-    if (pin.length != 4 || int.tryParse(pin) == null) {
-      throw ArgumentError('PIN deve ter 4 dígitos');
-    }
-    await _rpc('set_pin', {'p_morador': residentId, 'p_pin': pin});
-  }
-
   /// Valida o PIN dentro do banco (RPC check_pin, C3).
   Future<bool> validatePin(String residentId, String pin) async {
     if (pin.length != 4 || int.tryParse(pin) == null) return false;
