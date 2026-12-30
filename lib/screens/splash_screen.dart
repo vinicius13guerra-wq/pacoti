@@ -6,6 +6,11 @@ import '../config/app_theme.dart';
 import '../services/session_flow.dart';
 import '../services/session_service.dart';
 
+/// Splash animada (1.0.36+37): portaria parada + moto entrando da
+/// direita e freando (~1,2 s). Toque em qualquer lugar pula.
+/// A sessão é resolvida em paralelo; a navegação só acontece quando
+/// animação-ou-pulo E sessão estiverem resolvidas. Se a sessão
+/// demorar, aparece o spinner até resolver. Sem delay fixo (item 18).
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
@@ -13,165 +18,193 @@ class SplashScreen extends StatefulWidget {
   State<SplashScreen> createState() => _SplashScreenState();
 }
 
+enum _NextStep { home, auth, shiftExpired }
+
 class _SplashScreenState extends State<SplashScreen>
-    with TickerProviderStateMixin {
-  late AnimationController _controller;
-  late Animation<double> _scaleAnimation;
-  late Animation<double> _fadeAnimation;
-  late Animation<double> _bounceAnimation;
-  late AnimationController _pulseController;
-  late Animation<double> _pulseAnimation;
+    with SingleTickerProviderStateMixin {
+  static const _rideDuration = Duration(milliseconds: 1200);
+
+  late final AnimationController _controller;
+  late final Animation<Offset> _motoSlide;
+  late final Animation<double> _brandFade;
+
+  _NextStep? _nextStep;
+  bool _sessionResolved = false;
+  bool _animationDone = false;
+  bool _navigated = false;
 
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(
-      duration: const Duration(milliseconds: 2500),
-      vsync: this,
+    _controller = AnimationController(duration: _rideDuration, vsync: this);
+
+    // A moto entra da direita e freia: desaceleração com leve
+    // retorno (easeOutBack). O deslocamento é 1,2x a largura da
+    // moto, então ela começa totalmente fora da tela.
+    _motoSlide = Tween<Offset>(
+      begin: const Offset(1.2, 0),
+      end: Offset.zero,
+    ).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeOutBack),
     );
 
-    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
+    // Logo e slogan entram com fade depois da freada.
+    _brandFade = Tween<double>(begin: 0.0, end: 1.0).animate(
       CurvedAnimation(
         parent: _controller,
-        curve: const Interval(0.0, 0.5, curve: Curves.easeIn),
+        curve: const Interval(0.65, 1.0, curve: Curves.easeIn),
       ),
     );
 
-    _scaleAnimation = Tween<double>(begin: 0.3, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: const Interval(0.0, 0.7, curve: Curves.elasticOut),
-      ),
-    );
-
-    _bounceAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: const Interval(0.6, 1.0, curve: Curves.easeInOut),
-      ),
-    );
+    _controller.addStatusListener((status) {
+      if (status == AnimationStatus.completed && mounted) {
+        setState(() => _animationDone = true);
+        _maybeNavigate();
+      }
+    });
 
     _controller.forward();
-
-    _pulseController = AnimationController(
-      duration: const Duration(milliseconds: 1200),
-      vsync: this,
-    )..repeat(reverse: true);
-
-    _pulseAnimation = Tween<double>(begin: 0.6, end: 1.0).animate(
-      CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
-    );
-
-    // Item 18 (Parkinson): NÃO há mais delay fixo aqui — o achado
-    // U6 falava em 3,5s e existia mesmo: um Timer de 3500ms segurava
-    // a navegação mesmo com a sessão já resolvida. A splash agora
-    // aparece só enquanto a checagem de sessão carrega: navega no
-    // primeiro frame, assim que `_navigateToNextScreen` resolver
-    // (sessão local + expiração de turno). A animação de 2500ms
-    // continua, mas não bloqueia mais a entrada no app.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _navigateToNextScreen();
-    });
+    _resolveSession();
   }
 
-  Future<void> _navigateToNextScreen() async {
+  /// Resolve o destino em paralelo com a animação, sem navegar:
+  /// a navegação espera os dois (ver [_maybeNavigate]).
+  Future<void> _resolveSession() async {
     final user = Supabase.instance.client.auth.currentUser;
     if (!mounted) return;
-    if (user != null) {
-      // Sessão por turno: porteiro com o turno vencido volta para
-      // o login (com o motivo), em vez de entrar no app.
-      if (await SessionService().isShiftExpired()) {
-        await SessionFlow.handleShiftExpired(context);
-        return;
-      }
-      Navigator.of(context).pushReplacementNamed('/home');
+    if (user == null) {
+      _nextStep = _NextStep.auth;
+    } else if (await SessionService().isShiftExpired()) {
+      if (!mounted) return;
+      _nextStep = _NextStep.shiftExpired;
     } else {
-      Navigator.of(context).pushReplacementNamed('/auth');
+      _nextStep = _NextStep.home;
     }
+    _sessionResolved = true;
+    if (mounted) setState(() {});
+    _maybeNavigate();
+  }
+
+  Future<void> _maybeNavigate() async {
+    if (_navigated || !_animationDone || !_sessionResolved) return;
+    final step = _nextStep;
+    if (step == null || !mounted) return;
+    _navigated = true;
+    switch (step) {
+      case _NextStep.home:
+        Navigator.of(context).pushReplacementNamed('/home');
+      case _NextStep.auth:
+        Navigator.of(context).pushReplacementNamed('/auth');
+      case _NextStep.shiftExpired:
+        // Sessão por turno: porteiro com o turno vencido volta para
+        // o login (com o motivo), em vez de entrar no app.
+        await SessionFlow.handleShiftExpired(context);
+    }
+  }
+
+  /// Toque pula a animação: vai direto para o fim e navega assim
+  /// que a sessão resolver. A guarda [_navigated] impede a
+  /// navegação dupla (pulo + fim da animação).
+  void _skip() {
+    if (_animationDone || _navigated) return;
+    _animationDone = true;
+    _controller.stop();
+    _controller.value = 1.0;
+    if (mounted) setState(() {});
+    _maybeNavigate();
   }
 
   @override
   void dispose() {
-    _pulseController.dispose();
     _controller.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    // Fundo papelão claro com a logo colorida: o P é azul em todo
-    // lugar (a mono clara sobre marrom deixava o P branco/rosa).
+    final size = MediaQuery.sizeOf(context);
+    // A moto vai escalada para ~55% da largura da tela: as duas
+    // camadas foram geradas com perspectiva/escala diferentes e a
+    // moto em tamanho real engoliria a portaria. A camada da moto é
+    // um PNG 1152x2048 com fundo papelão igual ao do fundo, então o
+    // retângulo dela some sobre a cena.
+    final motoWidth = size.width * 0.55;
     return Scaffold(
       backgroundColor: AppColors.papelao,
-      body: Center(
-        child: AnimatedBuilder(
-          animation: _controller,
-          builder: (context, child) {
-            return Transform.scale(
-              scale: _scaleAnimation.value,
-              child: Opacity(
-                opacity: _fadeAnimation.value,
+      body: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _skip,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.asset(
+              'assets/images/splash_fundo_portaria.png',
+              fit: BoxFit.cover,
+            ),
+            Positioned(
+              right: 0,
+              // As rodas da moto param na altura da frente da
+              // portaria (o pin azul do fundo).
+              bottom: size.height * 0.24,
+              width: motoWidth,
+              child: SlideTransition(
+                position: _motoSlide,
+                child: Image.asset(
+                  'assets/images/splash_moto.png',
+                  fit: BoxFit.fitWidth,
+                ),
+              ),
+            ),
+            // Logo e slogan no espaço vazio do topo da cena.
+            Positioned(
+              top: size.height * 0.07,
+              left: 0,
+              right: 0,
+              child: FadeTransition(
+                opacity: _brandFade,
                 child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    // Logo mono clara com bounce e pulso suave.
-                    Transform.translate(
-                      offset: Offset(0, -30 * (1 - _bounceAnimation.value)),
-                      child: AnimatedBuilder(
-                        animation: _pulseAnimation,
-                        builder: (context, child) {
-                          return Opacity(
-                            opacity: 0.7 + 0.3 * _pulseAnimation.value,
-                            child: SvgPicture.asset(
-                              'assets/images/logo.svg',
-                              width: 220,
-                              placeholderBuilder: (_) => const SizedBox(
-                                width: 220,
-                                height: 78,
-                              ),
-                            ),
-                          );
-                        },
+                    SvgPicture.asset(
+                      'assets/images/logo.svg',
+                      width: 180,
+                      placeholderBuilder: (_) => const SizedBox(
+                        width: 180,
+                        height: 64,
                       ),
                     ),
-                    const SizedBox(height: 24),
-                    FadeTransition(
-                      opacity: _fadeAnimation,
-                      child: Text(
-                        'Gerenciamento de encomendas',
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodyMedium
-                            ?.copyWith(
-                              color: AppColors.marrom70,
-                            ),
-                      ),
-                    ),
-                    const SizedBox(height: 60),
-                    // Loading indicator
-                    AnimatedBuilder(
-                      animation: _pulseController,
-                      builder: (context, child) {
-                        return Transform.rotate(
-                          angle: _pulseController.value * 2 * 3.14159265359,
-                          child: const SizedBox(
-                            width: 28,
-                            height: 28,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.5,
-                              valueColor: AlwaysStoppedAnimation<Color>(
-                                AppColors.azul,
-                              ),
-                            ),
-                          ),
-                        );
-                      },
+                    const SizedBox(height: 12),
+                    Text(
+                      'Gerenciamento de encomendas',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodyMedium
+                          ?.copyWith(color: AppColors.marrom70),
                     ),
                   ],
                 ),
               ),
-            );
-          },
+            ),
+            // Sessão lenta (offline): a animação já terminou e a
+            // tela não pode ficar parada sem feedback — o spinner
+            // atual aparece até resolver.
+            if (_animationDone && !_sessionResolved)
+              Positioned(
+                bottom: size.height * 0.08,
+                left: 0,
+                right: 0,
+                child: const Center(
+                  child: SizedBox(
+                    width: 28,
+                    height: 28,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.5,
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        AppColors.azul,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
     );
