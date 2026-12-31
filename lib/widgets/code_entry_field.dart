@@ -96,7 +96,13 @@ class _CodeEntryFieldState extends State<CodeEntryField> {
         keyboardType: TextInputType.text,
         textCapitalization: TextCapitalization.characters,
         inputFormatters: [
-          LengthLimitingTextInputFormatter(4),
+          // Códigos novos têm 4 dígitos (Task 13, 1.0.36+37),
+          // mas encomendas registradas antes disso têm códigos
+          // de 6 dígitos que continuam validando (a RPC
+          // check_pickup_code compara por igualdade, sem impor
+          // tamanho) — o campo precisa aceitar os 6, senão a
+          // encomenda antiga não entrega.
+          LengthLimitingTextInputFormatter(6),
         ],
         onChanged: (_) {
           // Item 9: digitou de novo — limpa o
