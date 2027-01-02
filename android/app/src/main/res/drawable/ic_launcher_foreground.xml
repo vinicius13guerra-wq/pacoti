@@ -1,7 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Ícone adaptativo com a logo v3 (fita-P), convertido de assets/images/simbolo.svg
-     (viewBox 40 14 134 172). Escala 108/172 pela altura, centralizado na largura:
-     x' = 0.6279*x + 11.93, y' = 0.6279*y - 8.79. -->
+     (viewBox 40 14 134 172). Enquadrado na zona segura (lote 1.0.39+40):
+     os limites REAIS da tinta incluem o bojo do arco externo, que vai até
+     x 116,82 (não 81, como contam só os pontos M/L) — bbox real
+     x 40,81–116,82, y 3,77–104,23, centro (78,81; 54,00), ponto mais
+     distante do centro: ponta da perna (44,58; 104,23), a 60,79dp.
+     Transformação: escala 0,53466 + translação, centrando a tinta em
+     (54, 54): x' = 54 + (x - 78,81) * 0,53466, y' = 54 + (y - 54) * 0,53466.
+     Resultado: P de 40,64 x 53,71dp, raio máximo 32,50dp — dentro do
+     círculo seguro de 66dp (raio 33), sem encostar na borda do viewport.
+     Fundo opaco #ECE5D8 em ic_launcher_background.xml (não transparente). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
@@ -9,11 +17,11 @@
     android:viewportHeight="108">
     <path
         android:fillColor="#2879E4"
-        android:pathData="M50.86,3.77 L81,3.77 A 36.42 36.42 0 0 1 81 76.6 L67.19,76.6 L67.19,54 L81,54 A 13.81 13.81 0 0 0 81 26.37 L50.86,26.37 L40.81,26.37 L50.86,3.77 Z" />
+        android:pathData="M39.05,27.14 L55.17,27.14 A 19.47 19.47 0 0 1 55.17,66.08 L47.79,66.08 L47.79,54.00 L55.17,54.00 A 7.38 7.38 0 0 0 55.17,39.23 L39.05,39.23 L33.68,39.23 L39.05,27.14 Z" />
     <path
         android:fillColor="#4A3122"
-        android:pathData="M40.81,26.37 L64.67,26.37 L67.19,43.95 L52.12,54 Z" />
+        android:pathData="M33.68,39.23 L46.44,39.23 L47.79,48.63 L39.73,54.00 Z" />
     <path
         android:fillColor="#2879E4"
-        android:pathData="M44.58,56.51 L67.19,43.95 L67.19,96.7 L44.58,104.23 Z" />
+        android:pathData="M35.70,55.34 L47.79,48.63 L47.79,76.83 L35.70,80.86 Z" />
 </vector>
