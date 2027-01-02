@@ -83,11 +83,13 @@ void main() {
   // renderiza os 3 cards (Pendentes/Entregues/Moradores) e nenhum
   // outro `package`/`badgeCheck`/`usersRound` — o filtro abaixo pega
   // só os stat cards.
-  // Falha antes da task (size 22) e passa depois (size 18).
   // Task 4 (1.0.38+39): o card Moradores usa `usersRound`
   // (escolha do painel), não `users` — o filtro inclui usersRound
   // e o teste afirma o conjunto exato dos 3 ícones.
-  testWidgets('stat card icons are size 18', (tester) async {
+  // Task 4 (1.0.39+40): sem o quadrado colorido atrás, o ícone
+  // respira e sobe de 18 para 20.
+  // Falha antes da task (size 18) e passa depois (size 20).
+  testWidgets('stat card icons are size 20', (tester) async {
     await tester.pumpWidget(MaterialApp(home: HomeScreen()));
     // Espera o branch carregado: o botão do hero só existe nele
     // (antes disso é skeleton, depois LoadErrorState).
@@ -115,9 +117,37 @@ void main() {
       },
     );
     for (final icon in statIcons) {
-      expect(icon.size, 18);
+      expect(icon.size, 20);
     }
     // Dispose tree cleanly (a tela dispara _loadData no initState).
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  // Task 4 (1.0.39+40): os cards da home não têm quadrado
+  // colorido atrás do ícone — o Container 42×42 com fundo
+  // `color.withValues(alpha: 0.12)` foi removido do _StatCard.
+  // Falha antes da task (3 Containers 42×42, um por card) e passa
+  // depois (nenhum). O 42×42 só existia no _StatCard.
+  testWidgets('stat card icons have no colored square behind them',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(home: HomeScreen()));
+    // Espera o branch carregado: o botão do hero só existe nele.
+    for (var i = 0;
+        i < 10 && find.text('Registrar Encomenda').evaluate().isEmpty;
+        i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Registrar Encomenda'), findsOneWidget);
+
+    final squares = tester.widgetList<Container>(
+      find.byWidgetPredicate(
+        (w) =>
+            w is Container &&
+            w.constraints?.maxWidth == 42 &&
+            w.constraints?.maxHeight == 42,
+      ),
+    );
+    expect(squares, isEmpty);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

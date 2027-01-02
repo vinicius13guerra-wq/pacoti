@@ -311,16 +311,13 @@ class _HomeScreenState extends State<HomeScreen> {
                                   child: _StatCard(
                                     icon: VadivamIcon(
                                       VadivamIcons.package,
-                                      size: 18,
+                                      size: 20,
                                       color: isDark
                                           ? AppColors.darkPending
                                           : AppColors.pending,
                                     ),
                                     label: 'Pendentes',
                                     value: _pendingCount,
-                                    color: isDark
-                                        ? AppColors.darkPending
-                                        : AppColors.pending,
                                     onTap: () =>
                                         _openTrackingWithFilter('recebido'),
                                   ),
@@ -336,12 +333,11 @@ class _HomeScreenState extends State<HomeScreen> {
                                   child: _StatCard(
                                     icon: VadivamIcon(
                                       VadivamIcons.badgeCheck,
-                                      size: 18,
+                                      size: 20,
                                       color: colorScheme.onSurfaceVariant,
                                     ),
                                     label: 'Entregues',
                                     value: _deliveredCount,
-                                    color: colorScheme.onSurfaceVariant,
                                     onTap: () =>
                                         _openTrackingWithFilter('entregue'),
                                   ),
@@ -357,12 +353,11 @@ class _HomeScreenState extends State<HomeScreen> {
                                   child: _StatCard(
                                     icon: VadivamIcon(
                                       VadivamIcons.usersRound,
-                                      size: 18,
+                                      size: 20,
                                       color: linkColor,
                                     ),
                                     label: 'Moradores',
                                     value: _residentsCount,
-                                    color: linkColor,
                                     onTap: () => widget.onNavigateToTab?.call(3),
                                   ),
                                 ),
@@ -671,14 +666,12 @@ class _StatCard extends StatelessWidget {
   final Widget icon;
   final String label;
   final int value;
-  final Color color;
   final VoidCallback? onTap;
 
   const _StatCard({
     required this.icon,
     required this.label,
     required this.value,
-    required this.color,
     this.onTap,
   });
 
@@ -705,15 +698,10 @@ class _StatCard extends StatelessWidget {
           ),
           child: Column(
             children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: icon,
-              ),
+              // Task 4 (1.0.39+40): sem o quadrado colorido atrás do
+              // ícone — o Container 42×42 com fundo colorido foi
+              // removido; o ícone fica direto na coluna do card.
+              icon,
               const SizedBox(height: 10),
               TweenAnimationBuilder<int>(
                 tween: IntTween(begin: 0, end: value),
