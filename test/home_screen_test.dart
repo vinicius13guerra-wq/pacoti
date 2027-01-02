@@ -7,6 +7,7 @@ import 'package:icons_d2/vadivam.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:pacoti/config/app_theme.dart';
 import 'package:pacoti/screens/home_screen.dart';
 
 /// HTTP stub: toda leitura do Supabase devolve lista vazia, para a
@@ -49,11 +50,32 @@ void main() {
     expect(find.text('Registrar Encomenda'), findsOneWidget);
   });
 
-  testWidgets('hero inverts in dark mode', (tester) async {
-    await tester.pumpWidget(
-      MaterialApp(theme: ThemeData.dark, home: HomeScreen()),
-    );
-    expect(find.byType(HomeScreen), findsOneWidget);
+  // Task 6 (1.0.38+39): a inversão do hero no escuro (Task 4 do
+  // lote 1.0.36+37) foi revertida — o hero é marrom com texto
+  // papelão nos dois temas, contínuo com a AppBar marrom. O teste
+  // procura o Container do hero pelo fundo marrom: antes da task
+  // o escuro tinha marrom10 e o teste falhava (nenhum marrom).
+  testWidgets('hero stays marrom in dark mode', (tester) async {
+    for (final theme in [ThemeData.light(), ThemeData.dark()]) {
+      await tester.pumpWidget(MaterialApp(theme: theme, home: HomeScreen()));
+      for (var i = 0;
+          i < 10 && find.text('Registrar Encomenda').evaluate().isEmpty;
+          i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.text('Registrar Encomenda'), findsOneWidget);
+
+      final heroContainers = tester.widgetList<Container>(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Container &&
+              w.decoration is BoxDecoration &&
+              (w.decoration as BoxDecoration).color == AppColors.marrom,
+        ),
+      );
+      expect(heroContainers, hasLength(1));
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
   });
 
   // Task 1 (1.0.38+39): os cards de estatística da home têm ícone

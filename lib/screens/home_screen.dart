@@ -523,13 +523,15 @@ class _HeroBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    // Task 4 (1.0.36+37): no tema escuro o hero inverte — fundo
-    // marrom claro (marrom10) com textos e selo em marrom escuro.
-    // O botão azul é mantido. No claro, igual a antes.
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final heroBackground = isDark ? AppColors.marrom10 : AppColors.marrom;
-    final heroForeground = isDark ? AppColors.marrom : AppColors.papelao;
-    final greetingColor = isDark ? AppColors.marrom : AppColors.cardLight;
+    // Task 4 (1.0.36+37) inverteu o hero no escuro — fundo marrom
+    // claro (marrom10) com textos e selo em marrom escuro. Com a
+    // AppBar marrom escura em cima e o corpo escuro embaixo,
+    // viraram três faixas. Revertida em 1.0.38+39 (Task 6): hero
+    // marrom com texto papelão nos dois temas — o topo fica
+    // contínuo da AppBar até o fim do hero. O botão azul é mantido.
+    const heroBackground = AppColors.marrom;
+    const heroForeground = AppColors.papelao;
+    const greetingColor = AppColors.cardLight;
 
     // Full bleed: sem raio — o bloco vai de borda a borda.
     return Container(
