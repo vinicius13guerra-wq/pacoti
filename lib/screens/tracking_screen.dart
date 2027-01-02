@@ -71,6 +71,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
   /// 'antigos' (não é um status: o servidor filtra 'recebido' e o
   /// corte por data é [OldPending.isOld]). Qualquer chip de status
   /// o limpa; o de aviso e o de contestadas não.
+  bool _oldPendingOnly = false;
 
   /// R5: a lista falhou ao carregar (sem rede, por ex.) — mostra
   /// erro com retry em vez de lista vazia.
