@@ -173,7 +173,11 @@ class _AuthScreenState extends State<AuthScreen> {
                 // estática, até o topo da tela, por trás da status bar.
                 // A arte é clara nos dois temas; logo e slogan vão por
                 // cima, com um véu em degradê para garantir a leitura
-                // sobre o toldo azul da portaria.
+                // sobre o toldo azul da portaria. fitWidth + topCenter
+                // (1.0.38+39): mostra o TOPO da cena (toldo + portaria).
+                // Antes era BoxFit.cover centralizado, que cortava a
+                // imagem numa faixa de 180px e mostrava um pedaço
+                // aleatório do meio.
                 Stack(
                   children: [
                     Image.asset(
@@ -181,7 +185,8 @@ class _AuthScreenState extends State<AuthScreen> {
                       key: const Key('login_hero'),
                       width: double.infinity,
                       height: 180,
-                      fit: BoxFit.cover,
+                      fit: BoxFit.fitWidth,
+                      alignment: Alignment.topCenter,
                     ),
                     Container(
                       width: double.infinity,

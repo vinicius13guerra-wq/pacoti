@@ -123,12 +123,6 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
-    // A moto vai escalada para ~55% da largura da tela: as duas
-    // camadas foram geradas com perspectiva/escala diferentes e a
-    // moto em tamanho real engoliria a portaria. A camada da moto é
-    // um PNG 1152x2048 com fundo papelão igual ao do fundo, então o
-    // retângulo dela some sobre a cena.
-    final motoWidth = size.width * 0.55;
     return Scaffold(
       backgroundColor: AppColors.papelao,
       body: GestureDetector(
@@ -137,49 +131,93 @@ class _SplashScreenState extends State<SplashScreen>
         child: Stack(
           fit: StackFit.expand,
           children: [
-            Image.asset(
-              'assets/images/splash_fundo_portaria.png',
-              fit: BoxFit.cover,
-            ),
-            Positioned(
-              right: 0,
-              // As rodas da moto param na altura da frente da
-              // portaria (o pin azul do fundo).
-              bottom: size.height * 0.24,
-              width: motoWidth,
-              child: SlideTransition(
-                position: _motoSlide,
-                child: Image.asset(
-                  'assets/images/splash_moto.png',
-                  fit: BoxFit.fitWidth,
-                ),
-              ),
-            ),
-            // Logo e slogan no espaço vazio do topo da cena.
-            Positioned(
-              top: size.height * 0.07,
-              left: 0,
-              right: 0,
-              child: FadeTransition(
-                opacity: _brandFade,
-                child: Column(
-                  children: [
-                    SvgPicture.asset(
-                      'assets/images/logo.svg',
-                      width: 180,
-                      placeholderBuilder: (_) => const SizedBox(
-                        width: 180,
-                        height: 64,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Gerenciamento de encomendas',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodyMedium
-                          ?.copyWith(color: AppColors.marrom70),
-                    ),
-                  ],
+            // Cena inteira sem corte (1.0.38+39): fundo + moto dentro
+            // de UM MESMO AspectRatio 9/16 — a proporção exata da arte
+            // (1152x2048) — centralizado sobre o papelão do Scaffold.
+            // Em celular mais alto sobram barras de papelão em cima e
+            // embaixo; em celular mais largo, nas laterais. Antes o
+            // fundo usava BoxFit.cover na tela e cortava em cima e
+            // embaixo, e a moto era posicionada em relação à tela.
+            Positioned.fill(
+              child: Center(
+                child: AspectRatio(
+                  aspectRatio: 9 / 16,
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final boxWidth = constraints.maxWidth;
+                      final boxHeight = constraints.maxHeight;
+                      return Stack(
+                        // A moto entra da direita, de fora da tela:
+                        // sem clip ela desliza por cima do papelão
+                        // até parar dentro da caixa (como antes).
+                        clipBehavior: Clip.none,
+                        children: [
+                          Positioned.fill(
+                            child: Image.asset(
+                              'assets/images/splash_fundo_portaria.png',
+                              // A arte tem exatamente 9/16, então fill
+                              // preenche a caixa sem distorcer nem cortar.
+                              fit: BoxFit.fill,
+                            ),
+                          ),
+                          Positioned(
+                            right: 0,
+                            // As rodas da moto param na altura da frente
+                            // da portaria (o pin azul do fundo). Agora
+                            // relativo à caixa da imagem, não à tela.
+                            // A moto vai escalada para ~55% da largura
+                            // da caixa: as duas camadas foram geradas com
+                            // perspectiva/escala diferentes e a moto em
+                            // tamanho real engoliria a portaria. A camada
+                            // da moto é um PNG 1152x2048 com fundo
+                            // papelão igual ao do fundo, então o
+                            // retângulo dela some sobre a cena.
+                            bottom: boxHeight * 0.24,
+                            width: boxWidth * 0.55,
+                            child: SlideTransition(
+                              position: _motoSlide,
+                              child: Image.asset(
+                                'assets/images/splash_moto.png',
+                                fit: BoxFit.fitWidth,
+                              ),
+                            ),
+                          ),
+                          // Logo e slogan no espaço vazio do topo da cena.
+                          Positioned(
+                            top: boxHeight * 0.07,
+                            left: 0,
+                            right: 0,
+                            child: FadeTransition(
+                              opacity: _brandFade,
+                              child: Column(
+                                children: [
+                                  SvgPicture.asset(
+                                    'assets/images/logo.svg',
+                                    width: 180,
+                                    placeholderBuilder: (_) => const SizedBox(
+                                      width: 180,
+                                      height: 64,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    'Gerenciamento de encomendas',
+                                    textAlign: TextAlign.center,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
+                                        ?.copyWith(
+                                          color: AppColors.marrom70,
+                                        ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
                 ),
               ),
             ),

@@ -10,6 +10,9 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
+  // Task 3 (1.0.38+39): o hero mostra o TOPO da cena (toldo + portaria),
+  // não um pedaço do meio: fitWidth com Alignment.topCenter. Antes era
+  // BoxFit.cover centralizado, que cortava a imagem numa faixa de 180px.
   testWidgets('login hero is edge to edge', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(home: AuthScreen()),
@@ -17,7 +20,8 @@ void main() {
     await tester.pump();
 
     final hero = tester.widget<Image>(find.byKey(const Key('login_hero')));
-    expect(hero.fit, BoxFit.cover);
+    expect(hero.fit, BoxFit.fitWidth);
+    expect(hero.alignment, Alignment.topCenter);
     expect(tester.takeException(), isNull);
   });
 
