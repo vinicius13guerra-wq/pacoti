@@ -149,10 +149,6 @@ class _MainScreenState extends State<MainScreen>
   /// seguidos não podem empilhar signOut + navegação).
   bool _checkingShift = false;
 
-  /// Nome do condomínio logado (exibido no drawer). Null enquanto
-  /// carrega ou sem condomínio.
-  String? _condoName;
-
   /// Papel do usuário logado (carregado no _checkCondominium): o
   /// drawer mostra "Área do master" só para o admin_master e
   /// "Meu condomínio" só para o admin do condomínio.
@@ -248,9 +244,6 @@ class _MainScreenState extends State<MainScreen>
       final condo = await SupabaseService().getCurrentCondominium();
       if (!mounted) return;
       final name = (condo?['nome'] as String?)?.trim();
-      if (name != null && name.isNotEmpty) {
-        setState(() => _condoName = name);
-      }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -471,24 +464,10 @@ class _MainScreenState extends State<MainScreen>
                       ],
                     ),
                   ),
-                  // Condomínio logado (persistente, visível sempre
-                  // que o drawer abre).
-                  if (_condoName != null && _condoName!.isNotEmpty)
-                    ListTile(
-                      leading: VadivamIcon(VadivamIcons.building,
-                        color:
-                            Theme.of(context).colorScheme.onSurfaceVariant,
-size: 20
-                      ),
-                      title: Text(
-                        _condoName!,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      subtitle: const Text('Condomínio logado'),
-                      dense: true,
-                    ),
+                  // Task 3 (1.0.39+40): o tile "Condomínio logado"
+                  // saiu daqui — o condomínio aparece dentro de
+                  // "Meu condomínio" (admin) e na linha "Logado
+                  // como" da home (porteiro).
                   // Área do master: só o admin_master vê.
                   if (_isMaster)
                     ListTile(

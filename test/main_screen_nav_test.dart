@@ -76,4 +76,24 @@ void main() {
     // _loadData no initState).
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  // Task 3 (1.0.39+40): o drawer não tem mais o tile "Condomínio
+  // logado" — o condomínio aparece dentro de "Meu condomínio"
+  // (admin) e na linha "Logado como" da home (porteiro). A árvore
+  // do drawer é lida no primeiro frame, antes da navegação
+  // assíncrona do _checkCondominium (mesmo padrão do teste da nav).
+  // Limite honesto do harness: sem usuário autenticado o
+  // _condoName nunca carrega, então este teste prende a ausência
+  // do tile na árvore — a remoção em si é verificada por revisão
+  // do diff + checklist no telefone.
+  testWidgets('drawer has no Condomínio logado tile', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: MainScreen()));
+    expect(find.text('Condomínio logado'), findsNothing);
+    // Guarda contra apagar demais: os itens fixos continuam lá.
+    expect(find.text('Ajustes'), findsOneWidget);
+    expect(find.text('Perfil'), findsOneWidget);
+    // Dispose tree cleanly (a tela dispara _checkCondominium e
+    // _loadData no initState).
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }

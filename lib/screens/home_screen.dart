@@ -17,6 +17,16 @@ import '../widgets/skeleton_box.dart';
 import '../widgets/stagger_in.dart';
 import '../config/app_theme.dart';
 
+/// Task 3 (1.0.39+40): texto da linha "Logado como" — o porteiro
+/// não abre a tela de admin, então o condomínio aparece aqui:
+/// "Logado como Eduardo · Ideale Premium". Sem condomínio (ou
+/// nome em branco), só o nome do operador.
+String loggedInAsLine(String firstName, String? condoName) {
+  final condo = condoName?.trim();
+  if (condo == null || condo.isEmpty) return 'Logado como $firstName';
+  return 'Logado como $firstName · $condo';
+}
+
 class HomeScreen extends StatefulWidget {
   final ValueChanged<int>? onNavigateToTab;
   final ValueListenable<int>? refreshNotifier;
@@ -46,6 +56,11 @@ class _HomeScreenState extends State<HomeScreen> {
   int _residentsCount = 0;
   bool _isLoading = true;
   String? _firstName;
+
+  /// Task 3 (1.0.39+40): nome do condomínio logado, para a linha
+  /// "Logado como" (o porteiro não abre a tela de admin). Null
+  /// enquanto carrega ou sem condomínio.
+  String? _condoName;
 
   /// Zeigarnik (item 16): pendências que pedem atenção sem abrir
   /// outra tela — encomendas aguardando retirada há 7+ dias e
@@ -136,6 +151,16 @@ class _HomeScreenState extends State<HomeScreen> {
         _countPasswordRequests(),
       ]);
 
+      // Task 3 (1.0.39+40): nome do condomínio para a linha
+      // "Logado como". Falha aqui não derruba a Home: sem nome,
+      // a linha mostra só o operador.
+      String? condoName;
+      try {
+        final condo = await supabase.getCurrentCondominium();
+        final name = (condo?['nome'] as String?)?.trim();
+        condoName = (name == null || name.isEmpty) ? null : name;
+      } catch (_) {}
+
       if (!mounted) return;
       setState(() {
         _pendingCount = counts.pendentes;
@@ -143,6 +168,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _residentsCount = counts.moradores;
         _recentPackages = recent;
         _firstName = greetingName;
+        _condoName = condoName;
         _oldPendingCount = pendingCounts[0];
         _passwordRequestCount = pendingCounts[1];
         _isLoading = false;
@@ -381,6 +407,10 @@ class _HomeScreenState extends State<HomeScreen> {
                           // um "turno até" seria errado para eles.
                           // Sem nome carregado, a linha some (não há o
                           // que informar) em vez de mostrar texto vazio.
+                          // Task 3 (1.0.39+40): com o condomínio, a
+                          // linha vira "Logado como Eduardo · Ideale
+                          // Premium" — o porteiro não abre a tela de
+                          // admin, então o condomínio aparece aqui.
                           if (_firstName != null) ...[
                             Row(
                               children: [
@@ -392,7 +422,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 const SizedBox(width: 6),
                                 Expanded(
                                   child: Text(
-                                    'Logado como $_firstName',
+                                    loggedInAsLine(_firstName!, _condoName),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: textTheme.bodySmall?.copyWith(

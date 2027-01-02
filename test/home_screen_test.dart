@@ -120,4 +120,17 @@ void main() {
     // Dispose tree cleanly (a tela dispara _loadData no initState).
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  // Task 3 (1.0.39+40): a linha "Logado como" inclui o condomínio
+  // para o porteiro, que não abre a tela de admin: "Logado como
+  // Eduardo · Ideale Premium". Sem condomínio, só o nome.
+  // Falha antes da task (o helper não existe) e passa depois.
+  test('loggedInAsLine includes condo name when present', () {
+    expect(
+      loggedInAsLine('Eduardo', 'Ideale Premium'),
+      'Logado como Eduardo · Ideale Premium',
+    );
+    expect(loggedInAsLine('Eduardo', null), 'Logado como Eduardo');
+    expect(loggedInAsLine('Eduardo', '   '), 'Logado como Eduardo');
+  });
 }
