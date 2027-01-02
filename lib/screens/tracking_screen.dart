@@ -839,10 +839,15 @@ size: 20
           : null,
       body: Column(
         children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
+          // Task 9 (1.0.38+39): as duas linhas de chips eram
+          // SingleChildScrollView horizontal — o último chip visível
+          // ficava cortado no meio da rolagem e parecia bug. Viraram
+          // Wrap: todos os chips visíveis sem rolar.
+          Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-            child: Row(
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
               children: [
                 _StatusFilterChip(
                   label: 'Todas (${_statusCount(null)})',
@@ -853,7 +858,6 @@ size: 20
                     _oldPendingOnly = false;
                   }),
                 ),
-                const SizedBox(width: 8),
                 _StatusFilterChip(
                   label: 'Pendentes (${_statusCount(PackageStatus.recebido)})',
                   icon: VadivamIcons.clock,
@@ -869,16 +873,13 @@ size: 20
                 // pendentes. Mesmo ícone do chip Pendentes: é um
                 // refinamento dele, não outro filtro. Filtro só no
                 // cliente: sem recarregar.
-                if (_oldPendingOnly) ...[
-                  const SizedBox(width: 8),
+                if (_oldPendingOnly)
                   _StatusFilterChip(
                     label: '7+ dias ($_oldPendingCount)',
                     icon: VadivamIcons.clock,
                     selected: true,
                     onSelected: () => setState(() => _oldPendingOnly = false),
                   ),
-                ],
-                const SizedBox(width: 8),
                 _StatusFilterChip(
                   label: 'Entregues (${_statusCount(PackageStatus.entregue)})',
                   icon: VadivamIcons.circleCheck,
@@ -888,7 +889,6 @@ size: 20
                     _oldPendingOnly = false;
                   }),
                 ),
-                const SizedBox(width: 8),
                 // Item 3 (1.0.35+36): chip "Contestadas" — filtro só
                 // no cliente (contestadaEm != null), sem recarregar.
                 _StatusFilterChip(
@@ -920,10 +920,11 @@ size: 20
             shape: const Border(),
             collapsedShape: const Border(),
             children: [
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
+              Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                child: Row(
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
                   children: [
                     _StatusFilterChip(
                       label: 'Todos (${_notifyCount('todos')})',
@@ -932,7 +933,6 @@ size: 20
                       onSelected: () =>
                           _applyChipFilter(() => _notifyFilter = 'todos'),
                     ),
-                    const SizedBox(width: 8),
                     _StatusFilterChip(
                       label: 'Não avisadas (${_notifyCount('nao_avisadas')})',
                       icon: VadivamIcons.bellCheck,
@@ -941,7 +941,6 @@ size: 20
                         () => _notifyFilter = 'nao_avisadas',
                       ),
                     ),
-                    const SizedBox(width: 8),
                     _StatusFilterChip(
                       label: 'Avisadas (${_notifyCount('avisadas')})',
                       icon: VadivamIcons.bellCheck,
