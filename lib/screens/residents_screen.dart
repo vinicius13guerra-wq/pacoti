@@ -35,7 +35,10 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
   /// para porteiro + admins do próprio condomínio).
   /// Task 13 (1.0.36+37): PIN do morador e autorizados não
   /// existem mais — o porteiro só cadastra e edita.
-  bool get _isAdmin => RoleService().isAdmin;
+  /// Task 8 (1.0.38+39): normalizado para
+  /// [RoleService.canDeleteResidents] — o porteiro passou a excluir
+  /// PACOTES, mas excluir morador continua só admin.
+  bool get _canDeleteResidents => RoleService().canDeleteResidents;
 
   /// Encomendas aguardando retirada por morador (morador_id -> qtd).
   Map<String, int> _pendingByResident = {};
@@ -141,7 +144,7 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
   Future<void> _deleteResident(Resident resident) async {
     // S2: só o admin exclui moradores (o botão já não aparece para
     // o porteiro, mas a trava vale também aqui).
-    if (!_isAdmin) {
+    if (!_canDeleteResidents) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Só o síndico ou o master pode excluir moradores.'),
@@ -338,7 +341,7 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
                               // todos os papéis; só excluir é admin
                               // (o item Excluir some para o porteiro).
                               onEdit: () => _editResident(resident),
-                              onDelete: _isAdmin
+                              onDelete: _canDeleteResidents
                                   ? () => _deleteResident(resident)
                                   : null,
                             ),

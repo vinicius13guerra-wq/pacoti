@@ -27,11 +27,15 @@ class RoleService {
   bool get isCondoAdmin => _role == UserRole.adminCondominio;
   bool get isAdmin => isMaster || isCondoAdmin;
 
-  /// Item 7 (1.0.31+32): só admin_master e admin_condominio excluem
-  /// encomendas e moradores — o porteiro não vê a ação. É o mesmo
-  /// papel que [isAdmin], nomeado para o gate de exclusão, para as
-  /// telas não re-derivarem a regra cada uma à sua maneira.
-  bool get canDelete => isAdmin;
+  /// Task 8 (1.0.38+39): o porteiro exclui PACOTES (com confirmação
+  /// na tela) — admin_master e admin_condominio também. O canDelete
+  /// único da 1.0.31+32 foi dividido: ele significava as duas coisas
+  /// e só o Rastreio o usava, para pacotes.
+  bool get canDeletePackages => isAdmin || _role == UserRole.porteiro;
+
+  /// Task 8 (1.0.38+39): excluir MORADOR continua só admin_master
+  /// e admin_condominio — o porteiro nunca vê a ação.
+  bool get canDeleteResidents => isAdmin;
   bool get canCreateCondominium => _role.canCreateCondominium;
 
   /// Carrega papel + condomínio do perfil (profiles). Perfil sem
@@ -50,5 +54,12 @@ class RoleService {
     _condominioId = null;
     _codigo = null;
     _loaded = false;
+  }
+
+  /// Só para testes: fixa o papel sem passar pelo Supabase (load()).
+  /// O app real nunca chama — o papel vem de profiles.papel no login.
+  void setRoleForTest(UserRole role) {
+    _role = role;
+    _loaded = true;
   }
 }

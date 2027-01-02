@@ -345,7 +345,9 @@ class PackageRepository {
   /// S2: exclusão de protocolo pela RPC delete_protocolo (007,
   /// 010) — apaga notificações + confirmações e registra na
   /// auditoria. O DELETE direto em protocolos virou admin-only na
-  /// 010; o porteiro continua excluindo no Rastreio por aqui.
+  /// 010; a RPC virou admin-only na 015. Task 8 (1.0.38+39): a UI
+  /// libera o porteiro no Rastreio por aqui, mas a RPC só libera
+  /// depois da SQL 029 — até lá ela barra com 'sem permissao'.
   Future<void> deletePackage(String id) async {
     await Supabase.instance.client.rpc(
       'delete_protocolo',

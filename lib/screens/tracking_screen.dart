@@ -93,12 +93,14 @@ class _TrackingScreenState extends State<TrackingScreen> {
   bool _selectionMode = false;
   final Set<String> _selectedIds = {};
 
-  /// Item 7 (1.0.31+32): só admin_master e admin_condominio excluem
-  /// encomendas — o porteiro não vê a ação nem entra no modo de
-  /// seleção. Mesmo padrão de residents_screen.dart (_isAdmin).
-  /// RoleService sem load() cai em porteiro: sem papel carregado, a
-  /// exclusão fica escondida (falha fechada).
-  bool get _canDelete => RoleService().canDelete;
+  /// Task 8 (1.0.38+39): admin_master, admin_condominio E porteiro
+  /// excluem encomendas — o porteiro entra no modo de seleção e tem
+  /// o deslizar-para-excluir, sempre com confirmação. Mesmo padrão
+  /// de residents_screen.dart (_canDeleteResidents).
+  /// RoleService sem load() cai em porteiro (o padrão de
+  /// UserRole.fromString) — a tela só abre depois do login, que
+  /// carrega o papel de verdade.
+  bool get _canDeletePackages => RoleService().canDeletePackages;
 
   @override
   void initState() {
@@ -360,9 +362,9 @@ class _TrackingScreenState extends State<TrackingScreen> {
       showSelection: _selectionMode,
       selected: _selectedIds.contains(pkg.id),
       onSelectionChanged: (_) => _toggleSelection(pkg),
-      // Item 7 (1.0.31+32): o porteiro não entra no modo de seleção
-      // (nem por long-press) — só admin exclui.
-      onLongPress: _selectionMode || !_canDelete
+      // Task 8 (1.0.38+39): o porteiro também entra no modo de
+      // seleção por long-press — só o morador não exclui pacotes.
+      onLongPress: _selectionMode || !_canDeletePackages
           ? null
           : () => _enterSelectionMode(pkg),
       // No modo de seleção o toque no card alterna a seleção
@@ -378,11 +380,10 @@ class _TrackingScreenState extends State<TrackingScreen> {
     );
     // Deslizar-para-excluir (item 3 Jakob): só na lista normal —
     // no modo de seleção o toque seleciona e o swipe não faz nada.
-    // Item 7 (1.0.31+32): o porteiro também não tem swipe — só
-    // admin exclui. O swipe abre o MESMO diálogo de confirmação e
-    // a MESMA exclusão otimista com rollback do modo de seleção
-    // (não há caminho novo de exclusão).
-    if (_selectionMode || !_canDelete) return card;
+    // Task 8 (1.0.38+39): o porteiro também tem swipe. O swipe abre
+    // o MESMO diálogo de confirmação e a MESMA exclusão otimista com
+    // rollback do modo de seleção (não há caminho novo de exclusão).
+    if (_selectionMode || !_canDeletePackages) return card;
     return Dismissible(
       key: ValueKey('dismiss-${pkg.id}'),
       direction: DismissDirection.horizontal,
@@ -409,10 +410,10 @@ class _TrackingScreenState extends State<TrackingScreen> {
   }
 
   void _enterSelectionMode(Package pkg) {
-    // Item 7 (1.0.31+32): defesa em profundidade — a entrada já é
-    // escondida do porteiro (AppBar e long-press), mas o método
-    // também recusa.
-    if (!_canDelete) return;
+    // Task 8 (1.0.38+39): defesa em profundidade — a entrada já é
+    // escondida de quem não pode excluir (AppBar e long-press), mas
+    // o método também recusa.
+    if (!_canDeletePackages) return;
     setState(() {
       _selectionMode = true;
       _selectedIds.add(pkg.id);
@@ -465,10 +466,11 @@ class _TrackingScreenState extends State<TrackingScreen> {
   /// Exclui protocolos pela RPC delete_protocolo (007, 010): ela
   /// apaga notificações + confirmações e registra na auditoria. O
   /// DELETE direto em protocolos virou admin-only na 010 — o
-  /// morador é barrado na própria RPC. Item 7 (1.0.31+32): a UI
-  /// esconde a exclusão do porteiro (só admin vê); a trava real
-  /// vem na migration 015, que restringe a RPC a admin — até lá a
-  /// UI é defesa em profundidade, não a trava.
+  /// morador é barrado na própria RPC. Task 8 (1.0.38+39): a UI
+  /// libera a exclusão para o porteiro, mas a trava real é a
+  /// migration 015, que restringe a RPC a admin — até a SQL 029 ser
+  /// aplicada a RPC devolve 'sem permissao' e o item volta pelo
+  /// rollback abaixo.
   ///
   /// Otimista COM rollback: os itens somem da lista na hora
   /// (guardando a posição original de cada um); se a RPC de algum
@@ -783,9 +785,9 @@ class _TrackingScreenState extends State<TrackingScreen> {
               tooltip: 'Cancelar seleção',
             )
           else ...[
-            // Item 7 (1.0.31+32): a ação de excluir só existe para
-            // admin_master e admin_condominio — o porteiro não vê.
-            if (_canDelete)
+            // Task 8 (1.0.38+39): a ação de excluir existe para
+            // admin_master, admin_condominio e porteiro.
+            if (_canDeletePackages)
               IconButton(
                 onPressed: () {
                   setState(() => _selectionMode = true);
