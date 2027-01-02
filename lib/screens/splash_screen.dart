@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -10,7 +12,12 @@ import '../widgets/pacoti_wordmark.dart';
 /// direita e freando (~1,2 s). Toque em qualquer lugar pula.
 /// A sessão é resolvida em paralelo; a navegação só acontece quando
 /// animação-ou-pulo E sessão estiverem resolvidas. Se a sessão
-/// demorar, aparece o spinner até resolver. Sem delay fixo (item 18).
+/// demorar, aparece o spinner até resolver.
+/// Tempo mínimo de exibição ~3 s (1.0.39+40, item 2b): a animação de
+/// 1,2 s + ~1,8 s segurando a cena final antes de navegar. A decisão
+/// antiga ("Sem delay fixo", item 18 do lote 1.0.36+37) foi revertida
+/// a pedido do usuário em 02/01 — ele achou a splash rápida demais.
+/// O toque continua pulando direto (cancela o hold).
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
@@ -24,13 +31,19 @@ class _SplashScreenState extends State<SplashScreen>
     with SingleTickerProviderStateMixin {
   static const _rideDuration = Duration(milliseconds: 1200);
 
+  /// Cena final segurada após a animação, para o total de ~3 s.
+  static const _holdDuration = Duration(milliseconds: 1800);
+
   late final AnimationController _controller;
   late final Animation<Offset> _motoSlide;
   late final Animation<double> _brandFade;
 
+  Timer? _holdTimer;
+
   _NextStep? _nextStep;
   bool _sessionResolved = false;
   bool _animationDone = false;
+  bool _holdDone = false;
   bool _navigated = false;
 
   @override
@@ -58,7 +71,17 @@ class _SplashScreenState extends State<SplashScreen>
 
     _controller.addStatusListener((status) {
       if (status == AnimationStatus.completed && mounted) {
+        // Se o usuário já pulou (_skip), o hold já foi cancelado e
+        // a navegação já foi tentada: não recriar o timer.
+        if (_holdDone) return;
         setState(() => _animationDone = true);
+        // Animação pronta: segurar a cena final por _holdDuration
+        // antes de navegar (tempo mínimo de ~3 s no total).
+        _holdTimer = Timer(_holdDuration, () {
+          if (!mounted) return;
+          _holdDone = true;
+          _maybeNavigate();
+        });
         _maybeNavigate();
       }
     });
@@ -86,7 +109,12 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   Future<void> _maybeNavigate() async {
-    if (_navigated || !_animationDone || !_sessionResolved) return;
+    if (_navigated ||
+        !_animationDone ||
+        !_holdDone ||
+        !_sessionResolved) {
+      return;
+    }
     final step = _nextStep;
     if (step == null || !mounted) return;
     _navigated = true;
@@ -102,12 +130,15 @@ class _SplashScreenState extends State<SplashScreen>
     }
   }
 
-  /// Toque pula a animação: vai direto para o fim e navega assim
-  /// que a sessão resolver. A guarda [_navigated] impede a
-  /// navegação dupla (pulo + fim da animação).
+  /// Toque pula a animação E o hold: vai direto para o fim e navega
+  /// assim que a sessão resolver. A guarda [_navigated] impede a
+  /// navegação dupla (pulo + fim da animação). O toque durante o hold
+  /// também pula (o hold é cancelado).
   void _skip() {
-    if (_animationDone || _navigated) return;
+    if (_navigated) return;
+    _holdTimer?.cancel();
     _animationDone = true;
+    _holdDone = true;
     _controller.stop();
     _controller.value = 1.0;
     if (mounted) setState(() {});
@@ -116,6 +147,7 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   void dispose() {
+    _holdTimer?.cancel();
     _controller.dispose();
     super.dispose();
   }
@@ -123,6 +155,15 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
+    // Cena inteira sem corte (1.0.39+40, item 2c): a caixa da cena é
+    // dimensionada pela dimensão limitante — largura = min(largura da
+    // tela, altura da tela × 9/16) — e centralizada. O AspectRatio
+    // (9/16) anterior deveria fazer isso, mas no aparelho do Lucas a
+    // cena ainda cortava.
+    final sceneWidth = size.width < size.height * 9 / 16
+        ? size.width
+        : size.height * 9 / 16;
+    final sceneHeight = sceneWidth * 16 / 9;
     return Scaffold(
       backgroundColor: AppColors.papelao,
       body: GestureDetector(
@@ -132,16 +173,18 @@ class _SplashScreenState extends State<SplashScreen>
           fit: StackFit.expand,
           children: [
             // Cena inteira sem corte (1.0.38+39): fundo + moto dentro
-            // de UM MESMO AspectRatio 9/16 — a proporção exata da arte
-            // (1152x2048) — centralizado sobre o papelão do Scaffold.
+            // de UMA MESMA caixa 9/16 — a proporção exata da arte
+            // (1152x2048) — centralizada sobre o papelão do Scaffold.
             // Em celular mais alto sobram barras de papelão em cima e
             // embaixo; em celular mais largo, nas laterais. Antes o
             // fundo usava BoxFit.cover na tela e cortava em cima e
             // embaixo, e a moto era posicionada em relação à tela.
             Positioned.fill(
               child: Center(
-                child: AspectRatio(
-                  aspectRatio: 9 / 16,
+                child: SizedBox(
+                  key: const Key('splash_scene_box'),
+                  width: sceneWidth,
+                  height: sceneHeight,
                   child: LayoutBuilder(
                     builder: (context, constraints) {
                       final boxWidth = constraints.maxWidth;
@@ -170,8 +213,10 @@ class _SplashScreenState extends State<SplashScreen>
                             // perspectiva/escala diferentes e a moto em
                             // tamanho real engoliria a portaria. A camada
                             // da moto é um PNG 1152x2048 com fundo
-                            // papelão igual ao do fundo, então o
-                            // retângulo dela some sobre a cena.
+                            // TRANSPARENTE (1.0.39+40, item 2a: o fundo
+                            // bege foi removido em código com flood-fill
+                            // + feather; a sombra do chão também), então
+                            // ela se funde com o fundo sem retângulo.
                             bottom: boxHeight * 0.24,
                             width: boxWidth * 0.55,
                             child: SlideTransition(
