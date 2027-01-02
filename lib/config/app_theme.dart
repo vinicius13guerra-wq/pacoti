@@ -171,13 +171,16 @@ class AppText {
 /// só fundo/borda/label variam com o tema, como devem. Nenhum
 /// estilo visual novo, nenhuma mudança de aparência.
 class AppChips {
+  // Paleta Marinho & lima (1.0.40+41): o label do chip selecionado
+  // fica sobre fundo lima, então a cor é marinho — branco sobre lima
+  // é 1,56:1 (FALHA). Continua static const: os hexes novos são const.
   static const TextStyle selectedLabelStyle = TextStyle(
     fontFamily: 'Roboto',
     fontSize: 12,
     height: 16 / 12,
     fontWeight: FontWeight.w500,
     letterSpacing: 0.5,
-    color: Colors.white,
+    color: AppColors.marinho,
   );
 }
 
@@ -476,13 +479,15 @@ ThemeData _buildTheme({required bool dark}) {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(13),
         ),
+        // Texto do botão sobre lima: marinho (10,72:1); branco
+        // sobre lima é 1,56:1. Continua const (marinho é const).
         textStyle: const TextStyle(
           fontFamily: 'Roboto',
           fontSize: 14,
           height: 20 / 14,
           fontWeight: FontWeight.w700,
           letterSpacing: 0.1,
-          color: Colors.white,
+          color: AppColors.marinho,
         ),
       ),
     ),
@@ -496,13 +501,15 @@ ThemeData _buildTheme({required bool dark}) {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(13),
         ),
+        // Texto do botão sobre lima: marinho (10,72:1); branco
+        // sobre lima é 1,56:1. Continua const (marinho é const).
         textStyle: const TextStyle(
           fontFamily: 'Roboto',
           fontSize: 14,
           height: 20 / 14,
           fontWeight: FontWeight.w700,
           letterSpacing: 0.1,
-          color: Colors.white,
+          color: AppColors.marinho,
         ),
       ),
     ),
@@ -589,7 +596,7 @@ ThemeData _buildTheme({required bool dark}) {
       disabledColor: t.secondaryContainer,
       selectedColor: AppColors.primary,
       secondarySelectedColor: AppColors.primary,
-      checkmarkColor: Colors.white,
+      checkmarkColor: AppColors.marinho,
       shape: StadiumBorder(
         side: BorderSide(color: t.border),
       ),
@@ -677,7 +684,14 @@ ThemeData _buildTheme({required bool dark}) {
         }
         return t.border;
       }),
-      thumbColor: const WidgetStatePropertyAll(Colors.white),
+      // Thumb marinho quando selecionado (branco sobre a trilha lima
+      // falha); branco quando desligado (sobre a borda, sem problema).
+      thumbColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) {
+          return AppColors.marinho;
+        }
+        return Colors.white;
+      }),
     ),
     checkboxTheme: CheckboxThemeData(
       fillColor: WidgetStateProperty.resolveWith((states) {
@@ -686,7 +700,7 @@ ThemeData _buildTheme({required bool dark}) {
         }
         return null;
       }),
-      checkColor: const WidgetStatePropertyAll(Colors.white),
+      checkColor: const WidgetStatePropertyAll(AppColors.marinho),
       side: BorderSide(color: t.border),
     ),
     radioTheme: RadioThemeData(
@@ -707,7 +721,7 @@ ThemeData _buildTheme({required bool dark}) {
         }),
         foregroundColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
-            return Colors.white;
+            return AppColors.marinho;
           }
           return t.text;
         }),
@@ -723,7 +737,7 @@ ThemeData _buildTheme({required bool dark}) {
     ),
     floatingActionButtonTheme: const FloatingActionButtonThemeData(
       backgroundColor: AppColors.primary,
-      foregroundColor: Colors.white,
+      foregroundColor: AppColors.marinho,
     ),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: t.snackBarBackground,
