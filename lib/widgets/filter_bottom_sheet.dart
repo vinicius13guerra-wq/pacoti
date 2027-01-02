@@ -146,7 +146,14 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
           decoration: InputDecoration(
             labelText: label,
             prefixIcon: VadivamIcon(VadivamIcons.calendar,
-                color: colorScheme.onSurfaceVariant, size: 20),
+                color: colorScheme.onSurfaceVariant, size: 16),
+            // Task 6 (1.0.39+40): no aparelho os ícones do filtro
+            // seguiam gigantes mesmo com size 20 — 16 + slot fixo
+            // de 36×36 (o padrão do Flutter é 48×48).
+            prefixIconConstraints: const BoxConstraints(
+              minWidth: 36,
+              minHeight: 36,
+            ),
             // O × é um IconButton dentro do campo: o toque nele
             // vence o InkWell externo e só limpa esta data, sem
             // abrir o seletor de data.
@@ -300,7 +307,11 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
             decoration: InputDecoration(
               labelText: 'Nome do Morador',
               prefixIcon: VadivamIcon(VadivamIcons.userSearch,
-                  color: colorScheme.onSurfaceVariant, size: 20),
+                  color: colorScheme.onSurfaceVariant, size: 16),
+              prefixIconConstraints: const BoxConstraints(
+                minWidth: 36,
+                minHeight: 36,
+              ),
             ),
           ),
           const SizedBox(height: 12),
@@ -315,7 +326,11 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
                   decoration: InputDecoration(
                     labelText: 'Bloco',
                     prefixIcon: VadivamIcon(VadivamIcons.building,
-                        color: colorScheme.onSurfaceVariant, size: 20),
+                        color: colorScheme.onSurfaceVariant, size: 16),
+                    prefixIconConstraints: const BoxConstraints(
+                      minWidth: 36,
+                      minHeight: 36,
+                    ),
                   ),
                 ),
               ),
@@ -326,7 +341,11 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
                   decoration: InputDecoration(
                     labelText: 'Apto',
                     prefixIcon: VadivamIcon(VadivamIcons.doorOpen,
-                        color: colorScheme.onSurfaceVariant, size: 20),
+                        color: colorScheme.onSurfaceVariant, size: 16),
+                    prefixIconConstraints: const BoxConstraints(
+                      minWidth: 36,
+                      minHeight: 36,
+                    ),
                   ),
                 ),
               ),
@@ -338,7 +357,11 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
             decoration: InputDecoration(
               labelText: 'Tipo de Entrega',
               prefixIcon: VadivamIcon(VadivamIcons.truck,
-                  color: colorScheme.onSurfaceVariant, size: 20),
+                  color: colorScheme.onSurfaceVariant, size: 16),
+              prefixIconConstraints: const BoxConstraints(
+                minWidth: 36,
+                minHeight: 36,
+              ),
             ),
           ),
           const SizedBox(height: 12),
