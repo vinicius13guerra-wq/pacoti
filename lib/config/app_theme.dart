@@ -55,45 +55,71 @@ class AppTheme extends ChangeNotifier {
 }
 
 class AppColors {
-  // Identidade Pacoti 60/30/10 (manual v1.0, 24/12/2026)
-  static const Color papelao = Color(0xFFECE5D8);
-  static const Color marrom = Color(0xFF4A3122);
-  static const Color marrom70 = Color(0xFF6E5B4B);
-  static const Color marrom20 = Color(0xFFD8CFC2);
-  static const Color marrom10 = Color(0xFFEDE6DB);
-  static const Color azul = Color(0xFF2879E4);
-  static const Color azulContainer = Color(0xFFDFEBFB);
-  static const Color azulOnDark = Color(0xFF6FA8F0);
+  // Paleta Pacoti Marinho & lima 60/30/10 (lote 1.0.40+41, 02/01/2027):
+  // 60% marinho #0F1E33 (fundo no escuro / estrutura e texto no claro),
+  // 30% marfim #F1EBDD (texto e estrutura no escuro, fundo no claro),
+  // 10% lima #A8E10C (destaque: superfícies preenchidas + texto/ícone
+  // sobre fundo escuro). Os tokens novos são o lugar onde a próxima
+  // troca de paleta acontece — nenhuma tela fixa cor fora daqui.
+  // Regras de uso (contraste WCAG 2.1, ver test/palette_contrast_test.dart):
+  // (1) sobre lima vai texto/ícone MARINHO, nunca branco (branco sobre
+  // lima é 1,56:1); (2) sobre erro vai BRANCO (7,26:1 sobre #A32829);
+  // (3) lima puro só como texto/ícone SOBRE FUNDO ESCURO; no claro,
+  // texto/link de destaque é limaTexto; (4) marfim nunca como texto
+  // sobre card branco (1,19:1).
+  static const Color marinho = Color(0xFF0F1E33);
+  static const Color marfim = Color(0xFFF1EBDD);
+  static const Color lima = Color(0xFFA8E10C);
+  // Lima escurecido: texto/link de destaque sobre fundo claro
+  // (5,40:1 sobre marfim; 6,42:1 sobre branco). Token SÓ do tema
+  // claro — sobre card escuro é 2,08:1 (FALHA).
+  static const Color limaTexto = Color(0xFF4A6800);
+  // Card no escuro: marinho + 8% branco (marfim sobre ele 11,24:1).
+  static const Color marinhoCard = Color(0xFF223043);
+  // Borda no escuro: marinho + 20% branco.
+  static const Color marinhoBorda = Color(0xFF3F4B5C);
+  // Borda no claro: marfim + 10% marinho.
+  static const Color marfimBorda = Color(0xFFDAD7CC);
+  // primaryContainer no claro: lima 15% sobre marfim (texto marinho 13,46:1).
+  static const Color limaContainerClaro = Color(0xFFE6EABE);
+  // primaryContainer no escuro: lima 12% sobre marinho (texto marfim
+  // 10,95:1; texto lima 8,33:1).
+  static const Color limaContainerEscuro = Color(0xFF21352E);
+  // Texto secundário, sólidos pré-compostos (a razão vale em qualquer
+  // superfície, não só sobre o fundo do tema): marinho 65% sobre
+  // marfim (4,91:1) e marfim 70% sobre marinho (7,51:1).
+  static const Color marinhoSecundario = Color(0xFF5E666E);
+  static const Color marfimSecundario = Color(0xFFADAEAA);
   // Aliases M3 — mesmos nomes de antes, valores novos
-  static const Color primary = azul;
-  static const Color primaryContainer = azulContainer;
-  static const Color onPrimary = Colors.white;
-  static const Color onPrimaryContainer = marrom;
-  static const Color secondary = marrom;
-  static const Color secondaryContainer = marrom10;
-  static const Color background = papelao;
-  static const Color surface = papelao;
-  static const Color surfaceVariant = marrom10;
+  static const Color primary = lima;
+  static const Color primaryContainer = limaContainerClaro;
+  static const Color onPrimary = marinho;
+  static const Color onPrimaryContainer = marinho;
+  static const Color secondary = marinho;
+  static const Color secondaryContainer = marfim;
+  static const Color background = marfim;
+  static const Color surface = marfim;
+  static const Color surfaceVariant = marfim;
   static const Color surfaceContainer = Colors.white;
-  static const Color onSurface = marrom;
-  static const Color onSurfaceVariant = marrom70;
-  static const Color outline = marrom20;
-  static const Color outlineVariant = marrom10;
-  // Funcionais (do manual)
+  static const Color onSurface = marinho;
+  static const Color onSurfaceVariant = marinhoSecundario;
+  static const Color outline = marfimBorda;
+  static const Color outlineVariant = marfim;
+  // Funcionais (do manual) — semântica fora do 60-30-10, valores mantidos
   static const Color error = Color(0xFFA32829);
   static const Color errorContainer = Color(0xFFFCE8E6);
   static const Color onError = Colors.white;
   static const Color onErrorContainer = error;
   static const Color pending = Color(0xFF86500E);
   static const Color pendingContainer = Color(0xFFFFF0D7);
-  // Dark — neutros azul-marinho escuros, não marrons: o tema escuro
-  // é o inverso do claro, mas o fundo marrom (#211710) deixava todas
-  // as telas com banho de marrom. O marrom fica só como acento
-  // (botões/snackbars pontuais); o azul #2879E4 segue o destaque.
+  // Dark legado: os neutros escuros antigos não são mais usados pelos
+  // tokens (a tabela abaixo lê marinho/marfim), mas as telas ainda
+  // podem lê-los até a varredura (Task 6) terminar — remover é
+  // trabalho daquela task, não desta.
   static const Color cardLight = Colors.white;
   static const Color cardDark = Color(0xFF1A2130);
   static const Color scaffoldDark = Color(0xFF10151D);
-  static const Color darkText = papelao;
+  static const Color darkText = marfim;
   static const Color darkTextSecondary = Color(0xFF9AA7B8);
   static const Color darkBorder = Color(0xFF2C3648);
   static const Color darkSurface = Color(0xFF1A2130);
@@ -102,12 +128,13 @@ class AppColors {
   static const Color darkPending = Color(0xFFFFCC80);
   static const Color darkPendingContainer = Color(0xFF3D2A08);
 
-  /// Theme-aware blue for link/accent text: azul (#2879E4) in light,
-  /// azulOnDark (#6FA8F0) in dark.
+  /// Theme-aware accent for link/accent text: limaTexto (#4A6800) in
+  /// light, lima (#A8E10C) in dark. Lima puro nunca sobre fundo claro
+  /// (1,31:1 sobre marfim).
   static Color linkText(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark ? azulOnDark : azul;
+      Theme.of(context).brightness == Brightness.dark ? lima : limaTexto;
 
-  /// Same theme-aware blue as [linkText], for accent uses.
+  /// Same theme-aware accent as [linkText], for accent uses.
   static Color accent(BuildContext context) => linkText(context);
 }
 
@@ -220,8 +247,8 @@ class AppRadii {
 }
 
 /// Escala tipográfica M3 do manual (Roboto). [textColor] é a cor do texto
-/// principal e [secondaryColor] a do texto secundário — marrom/marrom70 no
-/// light, #ECE5D8/#B9A98F no dark.
+/// principal e [secondaryColor] a do texto secundário — marinho/marinho
+/// 65% no light, marfim/marfim 70% no dark.
 TextTheme _buildTextTheme(Color textColor, Color secondaryColor) {
   TextStyle style({
     required double size,
@@ -285,9 +312,9 @@ TextTheme _buildTextTheme(Color textColor, Color secondaryColor) {
 
 /// Token table for the single theme build (F7). The six values that vary
 /// between light and dark — background, card, text, secondary text,
-/// border, blue text — plus the colour-scheme values that also differ.
-/// Light tokens are the old `LightTheme` values, dark tokens the old
-/// `DarkTheme` values; no colour, radius, padding or text style changed.
+/// border, accent text — plus the colour-scheme values that also differ.
+/// Light tokens are the Marinho & lima values (1.0.40+41), dark tokens
+/// their inverse; no radius, padding or text style changed.
 class _ThemeTokens {
   const _ThemeTokens({
     required this.background,
@@ -295,7 +322,7 @@ class _ThemeTokens {
     required this.text,
     required this.secondaryText,
     required this.border,
-    required this.blueText,
+    required this.accentText,
     required this.primaryContainer,
     required this.onPrimaryContainer,
     required this.secondary,
@@ -316,7 +343,7 @@ class _ThemeTokens {
   final Color text;
   final Color secondaryText;
   final Color border;
-  final Color blueText;
+  final Color accentText;
   final Color primaryContainer;
   final Color onPrimaryContainer;
   final Color secondary;
@@ -338,7 +365,7 @@ const _lightTokens = _ThemeTokens(
   text: AppColors.onSurface,
   secondaryText: AppColors.onSurfaceVariant,
   border: AppColors.outline,
-  blueText: AppColors.azul,
+  accentText: AppColors.limaTexto,
   primaryContainer: AppColors.primaryContainer,
   onPrimaryContainer: AppColors.onPrimaryContainer,
   secondary: AppColors.secondary,
@@ -355,23 +382,23 @@ const _lightTokens = _ThemeTokens(
 );
 
 const _darkTokens = _ThemeTokens(
-  background: AppColors.scaffoldDark,
-  card: AppColors.cardDark,
-  text: AppColors.darkText,
-  secondaryText: AppColors.darkTextSecondary,
-  border: AppColors.darkBorder,
-  blueText: AppColors.azulOnDark,
-  primaryContainer: Color(0xFF1E3A5C),
-  onPrimaryContainer: AppColors.primaryContainer,
-  secondary: AppColors.darkTextSecondary,
-  secondaryContainer: AppColors.darkSurface,
-  surfaceContainerHighest: AppColors.darkSurface,
+  background: AppColors.marinho,
+  card: AppColors.marinhoCard,
+  text: AppColors.marfim,
+  secondaryText: AppColors.marfimSecundario,
+  border: AppColors.marinhoBorda,
+  accentText: AppColors.lima,
+  primaryContainer: AppColors.limaContainerEscuro,
+  onPrimaryContainer: AppColors.marfim,
+  secondary: AppColors.marfimSecundario,
+  secondaryContainer: AppColors.marinhoCard,
+  surfaceContainerHighest: AppColors.marinhoCard,
   error: AppColors.darkError,
   errorContainer: AppColors.darkErrorContainer,
-  onError: AppColors.scaffoldDark,
-  outlineVariant: AppColors.darkSurface,
-  snackBarBackground: AppColors.cardDark,
-  outlinedButtonSide: AppColors.darkBorder,
+  onError: AppColors.marinho,
+  outlineVariant: AppColors.marinhoCard,
+  snackBarBackground: AppColors.marinhoCard,
+  outlinedButtonSide: AppColors.marinhoBorda,
   navIndicatorAlpha: 0.20,
   overlayStyle: SystemUiOverlayStyle.light,
 );
@@ -502,14 +529,14 @@ ThemeData _buildTheme({required bool dark}) {
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
-        foregroundColor: t.blueText,
+        foregroundColor: t.accentText,
         textStyle: TextStyle(
           fontFamily: 'Roboto',
           fontSize: 14,
           height: 20 / 14,
           fontWeight: FontWeight.w700,
           letterSpacing: 0.1,
-          color: t.blueText,
+          color: t.accentText,
         ),
       ),
     ),
@@ -552,7 +579,7 @@ ThemeData _buildTheme({required bool dark}) {
       ),
       floatingLabelStyle: TextStyle(
         fontFamily: 'Roboto',
-        color: t.blueText,
+        color: t.accentText,
         fontSize: 14,
         fontWeight: FontWeight.w400,
       ),
@@ -587,7 +614,7 @@ ThemeData _buildTheme({required bool dark}) {
             fontFamily: 'Roboto',
             fontSize: 12,
             fontWeight: FontWeight.w700,
-            color: t.blueText,
+            color: t.accentText,
           );
         }
         return TextStyle(
@@ -599,7 +626,7 @@ ThemeData _buildTheme({required bool dark}) {
       }),
       iconTheme: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.selected)) {
-          return IconThemeData(color: t.blueText, size: 24);
+          return IconThemeData(color: t.accentText, size: 24);
         }
         return IconThemeData(color: t.secondaryText, size: 22);
       }),
@@ -607,7 +634,7 @@ ThemeData _buildTheme({required bool dark}) {
     bottomNavigationBarTheme: BottomNavigationBarThemeData(
       backgroundColor: t.card,
       elevation: 0,
-      selectedItemColor: t.blueText,
+      selectedItemColor: t.accentText,
       unselectedItemColor: t.secondaryText,
       selectedLabelStyle: const TextStyle(
         fontFamily: 'Roboto',
@@ -704,7 +731,7 @@ ThemeData _buildTheme({required bool dark}) {
         fontFamily: 'Roboto',
         color: AppColors.background,
       ),
-      actionTextColor: AppColors.azulOnDark,
+      actionTextColor: AppColors.lima,
     ),
     progressIndicatorTheme:
         const ProgressIndicatorThemeData(color: AppColors.primary),
