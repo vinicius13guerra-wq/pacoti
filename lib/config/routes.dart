@@ -359,6 +359,9 @@ class _MainScreenState extends State<MainScreen>
           ),
           ProtocolScreen(
             onPackageCreated: () => _navigateToTab(2),
+            // Item 2 (1.0.40+41): quando o envio automático termina,
+            // recarrega o Rastreio (o mesmo refresh da navegação).
+            onAutoNotifyFinished: () => _tabRefreshNotifier.value++,
             onOpenDrawer: () => _scaffoldKey.currentState?.openDrawer(),
           ),
           TrackingScreen(

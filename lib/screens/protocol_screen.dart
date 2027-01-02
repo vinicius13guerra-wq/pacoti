@@ -20,7 +20,19 @@ class ProtocolScreen extends StatefulWidget {
   final VoidCallback? onPackageCreated;
   final VoidCallback? onOpenDrawer;
 
-  const ProtocolScreen({super.key, this.onPackageCreated, this.onOpenDrawer});
+  /// Item 2 (1.0.40+41): chamado quando o envio automático do
+  /// WhatsApp termina (sucesso ou falha) — o Rastreio recarrega
+  /// sozinho e o cartão deixa de mostrar "não avisada". O
+  /// notifyResidentAuto nunca lança (a falha vira NotifyResult),
+  /// então o `.then()` dispara nos dois casos.
+  final VoidCallback? onAutoNotifyFinished;
+
+  const ProtocolScreen({
+    super.key,
+    this.onPackageCreated,
+    this.onOpenDrawer,
+    this.onAutoNotifyFinished,
+  });
 
   @override
   State<ProtocolScreen> createState() => _ProtocolScreenState();
@@ -446,19 +458,24 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
     // nada acontece aqui — o aviso manual continua no Rastreio.
     final condoId = await supabase.ensureCurrentCondominiumId();
     if (condoId != null) {
+      // Item 2 (1.0.40+41): fire-and-forget mantido (nada de await
+      // antes de navegar) — só encadeia o callback de conclusão:
+      // quando o envio terminar, o Rastreio recarrega via
+      // onAutoNotifyFinished. Dispara no sucesso e na falha: o
+      // notifyResidentAuto nunca lança, a falha vira NotifyResult.
       unawaited(EvolutionNotifier.notifyResidentAuto(
         resident: resident,
         packages: created,
         condominioId: condoId,
-      ));
+      ).then((_) => widget.onAutoNotifyFinished?.call()));
     }
-    if (!mounted) return; // _resetForNextPackage chama setState.
-    // Sem pop-up (item 6): fica no Protocolo, formulário pronto
-    // para a próxima encomenda do MESMO morador (passo 0 — o passo
-    // 0 já tem o botão "Escanear código", então "bipar outra" é um
-    // toque, sem precisar do diálogo). O SnackBar é o feedback de
-    // sucesso no lugar do diálogo.
-    _resetForNextPackage();
+    if (!mounted) return; // _resetForm chama setState.
+    // Sem pop-up (item 6): fica no Protocolo, formulário em branco
+    // (item 5, 1.0.40+41 — reverte a 1.0.35+36: nada de manter o
+    // morador para a próxima encomenda). O SnackBar é o feedback de
+    // sucesso no lugar do diálogo — usa `resident` capturado antes
+    // do reset, então a mensagem não perde o nome.
+    _resetForm();
     widget.onPackageCreated?.call();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -486,22 +503,9 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
         .name;
   }
 
-  /// Prepara o formulário para a próxima encomenda do mesmo morador:
-  /// limpa os códigos e os tipos, mantém morador e destinatário.
-  void _resetForNextPackage() {
-    for (final row in _rows) {
-      row.dispose();
-    }
-    _rows.clear();
-    _rows.add(_PackageRow());
-    setState(() {
-      _isLoading = false;
-      _errorMessage = null;
-      _step = 0;
-      _showAdvanced = false;
-    });
-  }
-
+  /// Item 5 (1.0.40+41): formulário em branco após o cadastro —
+  /// limpa o destinatário, zera o morador, limpa as linhas e volta
+  /// ao passo 0.
   void _resetForm() {
     for (final row in _rows) {
       row.dispose();
