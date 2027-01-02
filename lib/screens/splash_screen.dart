@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/app_theme.dart';
 import '../services/session_flow.dart';
 import '../services/session_service.dart';
+import '../widgets/pacoti_wordmark.dart';
 
 /// Splash animada (1.0.36+37): portaria parada + moto entrando da
 /// direita e freando (~1,2 s). Toque em qualquer lugar pula.
@@ -191,13 +191,12 @@ class _SplashScreenState extends State<SplashScreen>
                               opacity: _brandFade,
                               child: Column(
                                 children: [
-                                  SvgPicture.asset(
-                                    'assets/images/logo.svg',
-                                    width: 180,
-                                    placeholderBuilder: (_) => const SizedBox(
-                                      width: 180,
-                                      height: 64,
-                                    ),
+                                  // Wordmark como texto (1.0.38+39,
+                                  // Task 5): símbolo + "pacoti" em Roboto,
+                                  // não o logo.svg com wordmark desenhado.
+                                  const PacotiWordmark(
+                                    height: 56,
+                                    color: AppColors.marrom,
                                   ),
                                   const SizedBox(height: 12),
                                   Text(

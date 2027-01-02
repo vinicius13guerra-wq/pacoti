@@ -55,9 +55,10 @@ flutter:
   uses-material-design: true
   generate: true
   assets:
-    - assets/images/logo.svg
-    - assets/images/logo_mono_claro.svg
-    - assets/images/logo_mono_escuro.svg
+    # logo.svg, logo_mono_claro.svg e logo_mono_escuro.svg ficam no
+    # repo mas FORA daqui desde a 1.0.38+39: nada mais usa esses
+    # arquivos — o wordmark virou texto (Roboto, PacotiWordmark) e as
+    # versões mono nunca foram usadas em lib/. Não apagar os arquivos.
     - assets/images/simbolo.svg
     - assets/images/splash_fundo_portaria.png
     - assets/images/splash_moto.png

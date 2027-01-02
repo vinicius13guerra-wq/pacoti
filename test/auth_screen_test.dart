@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icons_d2/vadivam.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -60,6 +61,20 @@ void main() {
     for (final icon in keys) {
       expect(icon.size, 20);
     }
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  // Task 5 (1.0.38+39): o hero do login mostra o wordmark "pacoti" como
+  // texto (Roboto), não o logo.svg com wordmark desenhado. Falha antes
+  // da task (não há Text('pacoti'); há um SvgPicture com logo.svg).
+  testWidgets('login hero shows pacoti wordmark as text', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: AuthScreen()),
+    );
+    await tester.pump();
+
+    expect(find.text('pacoti'), findsOneWidget);
+    expect(find.byType(SvgPicture), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

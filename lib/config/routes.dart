@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:icons_d2/vadivam.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../constants/app_version.dart';
@@ -26,6 +25,7 @@ import '../screens/reports_screen.dart';
 import '../services/role_service.dart';
 import '../services/session_flow.dart';
 import '../services/session_service.dart';
+import '../widgets/pacoti_wordmark.dart';
 
 class AppRoutes {
   static const String splash = '/';
@@ -441,15 +441,17 @@ class _MainScreenState extends State<MainScreen>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        // Logo colorida sobre fundo claro (manual, p. 3).
-                        // No escuro só o símbolo azul: o P é azul em
-                        // todo lugar e o wordmark azul-marinho da logo
-                        // colorida sumiria sobre o fundo escuro.
-                        SvgPicture.asset(
-                          isDark
-                              ? 'assets/images/simbolo.svg'
-                              : 'assets/images/logo.svg',
-                          height: 44,
+                        // Wordmark como texto (1.0.38+39, Task 5):
+                        // símbolo + "pacoti" em Roboto, não o logo.svg
+                        // com wordmark desenhado. Marrom no claro,
+                        // papelão no escuro (antes, no escuro, era só
+                        // o símbolo: o wordmark azul-marinho da logo
+                        // colorida sumia sobre o fundo escuro).
+                        PacotiWordmark(
+                          height: 40,
+                          color: isDark
+                              ? AppColors.papelao
+                              : AppColors.marrom,
                         ),
                         const SizedBox(height: 12),
                         Text(

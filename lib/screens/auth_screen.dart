@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:icons_d2/vadivam.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -8,6 +7,7 @@ import '../config/app_theme.dart';
 import '../config/routes.dart';
 import '../services/auth_service.dart';
 import '../services/supabase_service.dart';
+import '../widgets/pacoti_wordmark.dart';
 
 /// Tela de login por códigos (a partir da 1.0.15+16): código do
 /// condomínio + código pessoal + senha. Sem e-mail no cadastro: por
@@ -206,13 +206,13 @@ class _AuthScreenState extends State<AuthScreen> {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
-                          SvgPicture.asset(
-                            'assets/images/logo.svg',
-                            width: 150,
-                            placeholderBuilder: (_) => const SizedBox(
-                              width: 150,
-                              height: 53,
-                            ),
+                          // Wordmark como texto (1.0.38+39, Task 5):
+                          // símbolo + "pacoti" em Roboto, não o logo.svg
+                          // com wordmark desenhado. Marrom nos dois
+                          // temas: a arte do hero é clara nos dois.
+                          const PacotiWordmark(
+                            height: 46,
+                            color: AppColors.marrom,
                           ),
                           const SizedBox(height: 10),
                           Text(
