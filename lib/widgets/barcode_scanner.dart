@@ -45,7 +45,7 @@ class BarcodeScannerWidget extends StatelessWidget {
           borderRadius: BorderRadius.circular(13),
         ),
       ),
-      icon: const VadivamIcon(VadivamIcons.scanQrCode),
+      icon: const VadivamIcon(VadivamIcons.scanQrCode, size: 20),
       label: const Text('Escanear Código'),
     );
   }
@@ -145,7 +145,7 @@ class _BarcodePickerSheetState extends State<_BarcodePickerSheet> {
                   child: VadivamIcon(VadivamIcons.scanQrCode,
                       color: Theme.of(context).brightness == Brightness.dark
                           ? AppColors.azulOnDark
-                          : AppColors.azul),
+                          : AppColors.azul, size: 20),
                 ),
                 title: const Text('Escanear com Câmera'),
                 subtitle:
@@ -162,7 +162,7 @@ class _BarcodePickerSheetState extends State<_BarcodePickerSheet> {
                   child: VadivamIcon(VadivamIcons.images,
                       color: Theme.of(context).brightness == Brightness.dark
                           ? AppColors.azulOnDark
-                          : AppColors.azul),
+                          : AppColors.azul, size: 20),
                 ),
                 title: const Text('Escolher da Galeria'),
                 subtitle: const Text('Selecionar imagem com código'),

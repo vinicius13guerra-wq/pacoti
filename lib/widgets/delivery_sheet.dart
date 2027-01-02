@@ -459,7 +459,7 @@ class _DeliverySheetState extends State<DeliverySheet> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               VadivamIcon(VadivamIcons.shieldQuestionMark,
-                                  size: 16,
+                                  size: 13,
                                   color: Theme.of(context)
                                       .colorScheme
                                       .onSurface),
@@ -503,7 +503,7 @@ class _DeliverySheetState extends State<DeliverySheet> {
                                   color: Theme.of(context)
                                       .colorScheme
                                       .error,
-                                  size: 20),
+                                  size: 17),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
@@ -538,7 +538,7 @@ class _DeliverySheetState extends State<DeliverySheet> {
                                 child: CircularProgressIndicator(
                                     strokeWidth: 2, color: Colors.white),
                               )
-                            : const VadivamIcon(VadivamIcons.circleCheck),
+                            : const VadivamIcon(VadivamIcons.circleCheck, size: 20),
                         label: Text(_isLoading
                             ? 'Registrando...'
                             : 'Confirmar entrega'),
@@ -625,7 +625,7 @@ class _DeliverySheetState extends State<DeliverySheet> {
                     children: [
                       VadivamIcon(
                         VadivamIcons.octagonExclamationPoint,
-                        size: 20,
+                        size: 17,
                         color: Theme.of(context).brightness == Brightness.dark
                             ? AppColors.darkPending
                             : AppColors.pending,
@@ -644,7 +644,7 @@ class _DeliverySheetState extends State<DeliverySheet> {
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
                   onPressed: _retryProofUpload,
-                  icon: const VadivamIcon(VadivamIcons.refreshCw, size: 18),
+                  icon: const VadivamIcon(VadivamIcons.refreshCw, size: 15),
                   label: const Text('Tentar enviar novamente'),
                   style: OutlinedButton.styleFrom(
                     foregroundColor:

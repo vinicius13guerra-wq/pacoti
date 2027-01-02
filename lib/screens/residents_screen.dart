@@ -246,7 +246,7 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
-          icon: const VadivamIcon(VadivamIcons.menu),
+          icon: const VadivamIcon(VadivamIcons.menu, size: 20),
           onPressed: widget.onOpenDrawer,
           tooltip: "Menu",
         ),
@@ -259,14 +259,14 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
             child: TextField(
               decoration: InputDecoration(
                 hintText: 'Buscar morador...',
-                prefixIcon: const VadivamIcon(VadivamIcons.search),
+                prefixIcon: const VadivamIcon(VadivamIcons.search, size: 20),
                 suffixIcon: _searchQuery.isNotEmpty
                     ? IconButton(
                         onPressed: () {
                           setState(() => _searchQuery = '');
                           _loadResidents();
                         },
-                        icon: const VadivamIcon(VadivamIcons.x),
+                        icon: const VadivamIcon(VadivamIcons.x, size: 20),
                       )
                     : null,
               ),
@@ -314,7 +314,7 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
                                 const SizedBox(height: 12),
                                 FilledButton.icon(
                                   onPressed: _showRegisterResident,
-                                  icon: const VadivamIcon(VadivamIcons.plus),
+                                  icon: const VadivamIcon(VadivamIcons.plus, size: 20),
                                   label:
                                       const Text('Cadastrar Primeiro Morador'),
                                 ),
@@ -350,7 +350,7 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: _showRegisterResident,
-        child: const VadivamIcon(VadivamIcons.plus),
+        child: const VadivamIcon(VadivamIcons.plus, size: 20),
       ),
     );
   }

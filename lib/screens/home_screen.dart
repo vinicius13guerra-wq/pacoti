@@ -217,7 +217,7 @@ class _HomeScreenState extends State<HomeScreen> {
         foregroundColor: AppColors.papelao,
         systemOverlayStyle: SystemUiOverlayStyle.light,
         leading: IconButton(
-          icon: const VadivamIcon(VadivamIcons.menu),
+          icon: const VadivamIcon(VadivamIcons.menu, size: 20),
           onPressed: widget.onOpenDrawer,
           tooltip: 'Menu',
         ),
@@ -285,7 +285,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   child: _StatCard(
                                     icon: VadivamIcon(
                                       VadivamIcons.package,
-                                      size: 22,
+                                      size: 18,
                                       color: isDark
                                           ? AppColors.darkPending
                                           : AppColors.pending,
@@ -310,7 +310,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   child: _StatCard(
                                     icon: VadivamIcon(
                                       VadivamIcons.badgeCheck,
-                                      size: 22,
+                                      size: 18,
                                       color: colorScheme.onSurfaceVariant,
                                     ),
                                     label: 'Entregues',
@@ -331,7 +331,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   child: _StatCard(
                                     icon: VadivamIcon(
                                       VadivamIcons.users,
-                                      size: 22,
+                                      size: 18,
                                       color: linkColor,
                                     ),
                                     label: 'Moradores',
@@ -386,7 +386,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               children: [
                                 VadivamIcon(
                                   VadivamIcons.user,
-                                  size: 16,
+                                  size: 13,
                                   color: colorScheme.onSurfaceVariant,
                                 ),
                                 const SizedBox(width: 6),
@@ -425,7 +425,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   minimumSize: const Size(0, 48),
                                 ),
                                 icon:
-                                    const VadivamIcon(VadivamIcons.arrowRight, size: 16),
+                                    const VadivamIcon(VadivamIcons.arrowRight, size: 13),
                                 label: const Text('Ver todas'),
                               ),
                             ],
@@ -581,7 +581,7 @@ class _HeroBanner extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           VadivamIcon(VadivamIcons.bolt,
-                              color: heroForeground, size: 15),
+                              color: heroForeground, size: 12),
                           const SizedBox(width: 4),
                           Text(
                             pendingCount == 0
@@ -613,7 +613,7 @@ class _HeroBanner extends StatelessWidget {
                 const SizedBox(height: 16),
                 FilledButton.icon(
                   onPressed: onQuickRegister,
-                  icon: const VadivamIcon(VadivamIcons.packagePlus, size: 18),
+                  icon: const VadivamIcon(VadivamIcons.packagePlus, size: 15),
                   label: const Text('Registrar Encomenda'),
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.azul,
@@ -747,7 +747,7 @@ class _PendingAttentionCard extends StatelessWidget {
               children: [
                 VadivamIcon(
                   VadivamIcons.octagonExclamationPoint,
-                  size: 20,
+                  size: 17,
                   color: colorScheme.error,
                 ),
                 const SizedBox(width: 8),
@@ -761,7 +761,7 @@ class _PendingAttentionCard extends StatelessWidget {
           if (oldPendingCount > 0)
             _PendingRow(
               icon: VadivamIcon(VadivamIcons.package,
-                  size: 20, color: colorScheme.onSurfaceVariant),
+                  size: 17, color: colorScheme.onSurfaceVariant),
               label: oldPendingCount == 1
                   ? '1 encomenda aguardando retirada há 7+ dias'
                   : '$oldPendingCount encomendas aguardando retirada há 7+ dias',
@@ -770,7 +770,7 @@ class _PendingAttentionCard extends StatelessWidget {
           if (passwordRequestCount > 0)
             _PendingRow(
               icon: VadivamIcon(VadivamIcons.keyRound,
-                  size: 20, color: colorScheme.onSurfaceVariant),
+                  size: 17, color: colorScheme.onSurfaceVariant),
               label: passwordRequestCount == 1
                   ? '1 solicitação de senha aguardando aprovação'
                   : '$passwordRequestCount solicitações de senha aguardando aprovação',
@@ -816,7 +816,7 @@ class _PendingRow extends StatelessWidget {
               ),
               VadivamIcon(
                 VadivamIcons.chevronRight,
-                size: 20,
+                size: 17,
                 color: colorScheme.onSurfaceVariant,
               ),
             ],

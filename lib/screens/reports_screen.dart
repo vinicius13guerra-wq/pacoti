@@ -393,13 +393,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
         leading: _selected == null
             ? null
             : IconButton(
-                icon: const VadivamIcon(VadivamIcons.arrowLeft),
+                icon: const VadivamIcon(VadivamIcons.arrowLeft, size: 20),
                 tooltip: 'Voltar aos relatórios',
                 onPressed: () => setState(() => _selected = null),
               ),
         actions: [
           IconButton(
-            icon: const VadivamIcon(VadivamIcons.refreshCw),
+            icon: const VadivamIcon(VadivamIcons.refreshCw, size: 20),
             tooltip: 'Atualizar',
             onPressed: _loading ? null : _load,
           ),
@@ -762,7 +762,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
             color: scheme.brightness == Brightness.dark
                 ? AppColors.azulOnDark
                 : AppColors.azul,
-            size: 20,
+            size: 17,
           ),
           const SizedBox(width: 8),
           Text(
@@ -844,6 +844,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 color: scheme.brightness == Brightness.dark
                     ? AppColors.darkPending
                     : AppColors.pending,
+size: 20
               ),
               title: Text(_actionLabel((_audit[i]['acao'] as String?) ?? '')),
               subtitle: Text(
@@ -874,7 +875,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            VadivamIcon(VadivamIcons.info, color: scheme.onSurfaceVariant),
+            VadivamIcon(VadivamIcons.info, color: scheme.onSurfaceVariant, size: 20),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -941,12 +942,12 @@ class _ReportButton extends StatelessWidget {
                     color: scheme.brightness == Brightness.dark
                         ? AppColors.azulOnDark
                         : AppColors.azul,
-                    size: 22,
+                    size: 18,
                   ),
                   const Spacer(),
                   VadivamIcon(VadivamIcons.chevronRight,
                     color: scheme.onSurfaceVariant,
-                    size: 20,
+                    size: 17,
                   ),
                 ],
               ),
@@ -1004,7 +1005,7 @@ class _CountCard extends StatelessWidget {
                 color: scheme.brightness == Brightness.dark
                     ? AppColors.azulOnDark
                     : AppColors.azul,
-                size: 22,
+                size: 18,
               ),
               const SizedBox(height: 8),
               Text(

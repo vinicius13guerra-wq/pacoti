@@ -151,12 +151,12 @@ class _CondoSetupScreenState extends State<CondoSetupScreen> {
                     segments: const [
                       ButtonSegment<bool>(
                         value: true,
-                        icon: VadivamIcon(VadivamIcons.buildingComplexPlus, size: 18),
+                        icon: VadivamIcon(VadivamIcons.buildingComplexPlus, size: 15),
                         label: Text('Criar condomínio'),
                       ),
                       ButtonSegment<bool>(
                         value: false,
-                        icon: VadivamIcon(VadivamIcons.keyRound, size: 18),
+                        icon: VadivamIcon(VadivamIcons.keyRound, size: 15),
                         label: Text('Entrar com código'),
                       ),
                     ],
@@ -186,7 +186,7 @@ class _CondoSetupScreenState extends State<CondoSetupScreen> {
                     decoration: const InputDecoration(
                       labelText: 'Nome do condomínio',
                       hintText: 'Ex: Residencial das Flores',
-                      prefixIcon: VadivamIcon(VadivamIcons.building),
+                      prefixIcon: VadivamIcon(VadivamIcons.building, size: 20),
                     ),
                     onSubmitted: (_) => _submit(),
                   ),
@@ -209,7 +209,7 @@ class _CondoSetupScreenState extends State<CondoSetupScreen> {
                     decoration: const InputDecoration(
                       labelText: 'Código de convite',
                       hintText: 'Ex: K7M2PQ',
-                      prefixIcon: VadivamIcon(VadivamIcons.keyRound),
+                      prefixIcon: VadivamIcon(VadivamIcons.keyRound, size: 20),
                     ),
                     onSubmitted: (_) => _submit(),
                   ),
@@ -234,7 +234,7 @@ class _CondoSetupScreenState extends State<CondoSetupScreen> {
                     child: Row(
                       children: [
                         VadivamIcon(VadivamIcons.circleExclamationPoint,
-                            color: colorScheme.error, size: 20),
+                            color: colorScheme.error, size: 17),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
@@ -270,7 +270,7 @@ class _CondoSetupScreenState extends State<CondoSetupScreen> {
                 const SizedBox(height: 16),
                 TextButton.icon(
                   onPressed: _isLoading ? null : _logout,
-                  icon: const VadivamIcon(VadivamIcons.logOut, size: 18),
+                  icon: const VadivamIcon(VadivamIcons.logOut, size: 15),
                   label: const Text('Sair da conta'),
                 ),
               ],

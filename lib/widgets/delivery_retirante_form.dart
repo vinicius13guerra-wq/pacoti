@@ -65,7 +65,7 @@ class DeliveryRetiranteForm extends StatelessWidget {
             controller: nomeCtrl,
             decoration: const InputDecoration(
               labelText: 'Nome de quem está retirando *',
-              prefixIcon: VadivamIcon(VadivamIcons.user),
+              prefixIcon: VadivamIcon(VadivamIcons.user, size: 20),
             ),
           ),
           const SizedBox(height: 12),
@@ -76,7 +76,7 @@ class DeliveryRetiranteForm extends StatelessWidget {
             controller: docCtrl,
             decoration: const InputDecoration(
               labelText: 'Documento (CPF/RG) de quem retira',
-              prefixIcon: VadivamIcon(VadivamIcons.badge),
+              prefixIcon: VadivamIcon(VadivamIcons.badge, size: 20),
             ),
           ),
           const SizedBox(height: 12),
@@ -87,7 +87,7 @@ class DeliveryRetiranteForm extends StatelessWidget {
             decoration: InputDecoration(
               labelText: 'Nome de quem retira',
               hintText: residentName ?? 'Morador',
-              prefixIcon: const VadivamIcon(VadivamIcons.user),
+              prefixIcon: const VadivamIcon(VadivamIcons.user, size: 20),
             ),
           ),
         if (retiranteTipo == 'outro') ...[
@@ -96,7 +96,7 @@ class DeliveryRetiranteForm extends StatelessWidget {
             controller: autorizadoPorCtrl,
             decoration: const InputDecoration(
               labelText: 'Autorizado por (nome do morador)',
-              prefixIcon: VadivamIcon(VadivamIcons.phoneCall),
+              prefixIcon: VadivamIcon(VadivamIcons.phoneCall, size: 20),
             ),
           ),
         ],
@@ -124,7 +124,7 @@ class _ChoiceChip extends StatelessWidget {
     return ChoiceChip(
       avatar: VadivamIcon(
         icon,
-        size: 16,
+        size: 13,
         color: selected
             ? Colors.white
             : (Theme.of(context).brightness == Brightness.dark

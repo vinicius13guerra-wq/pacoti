@@ -46,7 +46,7 @@ class PackageProgressSteps extends StatelessWidget {
         ),
         child: Center(
           child: done
-              ? const VadivamIcon(VadivamIcons.check, size: 16, color: Colors.white)
+              ? const VadivamIcon(VadivamIcons.check, size: 13, color: Colors.white)
               : Text(
                   '${i + 1}',
                   style: textTheme.labelMedium?.copyWith(

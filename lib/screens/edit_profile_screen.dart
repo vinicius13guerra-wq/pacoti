@@ -93,7 +93,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               textCapitalization: TextCapitalization.words,
               decoration: const InputDecoration(
                 labelText: 'Nome',
-                prefixIcon: VadivamIcon(VadivamIcons.user),
+                prefixIcon: VadivamIcon(VadivamIcons.user, size: 20),
               ),
               validator: (v) => (v == null || v.isEmpty) ? 'Obrigatório' : null,
               textInputAction: TextInputAction.next,
@@ -104,7 +104,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               textCapitalization: TextCapitalization.words,
               decoration: const InputDecoration(
                 labelText: 'Sobrenome',
-                prefixIcon: VadivamIcon(VadivamIcons.user),
+                prefixIcon: VadivamIcon(VadivamIcons.user, size: 20),
               ),
               validator: (v) => (v == null || v.isEmpty) ? 'Obrigatório' : null,
               textInputAction: TextInputAction.next,

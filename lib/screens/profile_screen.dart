@@ -126,7 +126,7 @@ class ProfileScreen extends StatelessWidget {
                   onPressed: () {
                     Navigator.of(context).pushNamed(AppRoutes.editProfile);
                   },
-                  icon: const VadivamIcon(VadivamIcons.pencil),
+                  icon: const VadivamIcon(VadivamIcons.pencil, size: 20),
                   label: const Text('Editar Perfil'),
                   style: FilledButton.styleFrom(
                     minimumSize: const Size(double.infinity, 48),
@@ -140,7 +140,7 @@ class ProfileScreen extends StatelessWidget {
                       builder: (_) => const _ChangePasswordDialog(),
                     );
                   },
-                  icon: const VadivamIcon(VadivamIcons.keyRound),
+                  icon: const VadivamIcon(VadivamIcons.keyRound, size: 20),
                   label: const Text('Alterar senha'),
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size(double.infinity, 48),
@@ -185,7 +185,7 @@ class _ProfileDetailTile extends StatelessWidget {
       ),
       child: Row(
         children: [
-          VadivamIcon(icon, size: 20, color: linkColor),
+          VadivamIcon(icon, size: 17, color: linkColor),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -294,12 +294,13 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
               textInputAction: TextInputAction.next,
               decoration: InputDecoration(
                 labelText: 'Senha atual *',
-                prefixIcon: const VadivamIcon(VadivamIcons.keyRound),
+                prefixIcon: const VadivamIcon(VadivamIcons.keyRound, size: 20),
                 suffixIcon: IconButton(
                   icon: VadivamIcon(
                     _currentVisible
                         ? VadivamIcons.eyeOff
                         : VadivamIcons.eye,
+                    size: 20
                   ),
                   onPressed: () =>
                       setState(() => _currentVisible = !_currentVisible),
@@ -320,12 +321,13 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
               decoration: InputDecoration(
                 labelText: 'Nova senha *',
                 hintText: 'Mínimo 6 caracteres',
-                prefixIcon: const VadivamIcon(VadivamIcons.keyRound),
+                prefixIcon: const VadivamIcon(VadivamIcons.keyRound, size: 20),
                 suffixIcon: IconButton(
                   icon: VadivamIcon(
                     _newVisible
                         ? VadivamIcons.eyeOff
                         : VadivamIcons.eye,
+                    size: 20
                   ),
                   onPressed: () => setState(() => _newVisible = !_newVisible),
                 ),
@@ -348,7 +350,7 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
               onFieldSubmitted: (_) => _submit(),
               decoration: const InputDecoration(
                 labelText: 'Confirmar nova senha *',
-                prefixIcon: VadivamIcon(VadivamIcons.keyRound),
+                prefixIcon: VadivamIcon(VadivamIcons.keyRound, size: 20),
               ),
               validator: (value) {
                 if (value == null || value.isEmpty) {

@@ -184,7 +184,7 @@ class _LiveBarcodeScannerScreenState extends State<LiveBarcodeScannerScreen>
                             backgroundColor: AppColors.azul,
                             foregroundColor: Colors.white,
                           ),
-                          icon: const VadivamIcon(VadivamIcons.arrowLeft),
+                          icon: const VadivamIcon(VadivamIcons.arrowLeft, size: 20),
                           label: const Text('Voltar'),
                         ),
                       ],
@@ -257,6 +257,7 @@ class _LiveBarcodeScannerScreenState extends State<LiveBarcodeScannerScreen>
                         icon: const VadivamIcon(
                           VadivamIcons.x,
                           color: Colors.white,
+                          size: 20
                         ),
                         tooltip: 'Fechar',
                       ),
@@ -277,10 +278,12 @@ class _LiveBarcodeScannerScreenState extends State<LiveBarcodeScannerScreen>
                               ? const VadivamIcon(
                                   VadivamIcons.flashlight,
                                   color: Colors.white,
+                                  size: 20
                                 )
                               : const VadivamIcon(
                                   VadivamIcons.flashlightOff,
                                   color: Colors.white,
+                                  size: 20
                                 ),
                         tooltip: 'Lanterna',
                       ),

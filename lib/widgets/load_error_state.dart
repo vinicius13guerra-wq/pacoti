@@ -45,7 +45,7 @@ class LoadErrorState extends StatelessWidget {
             const SizedBox(height: 16),
             FilledButton.icon(
               onPressed: onRetry,
-              icon: const VadivamIcon(VadivamIcons.refreshCw, size: 20),
+              icon: const VadivamIcon(VadivamIcons.refreshCw, size: 17),
               label: const Text('Tentar novamente'),
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.azul,

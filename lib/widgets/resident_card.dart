@@ -70,7 +70,7 @@ class ResidentCard extends StatelessWidget {
                     Row(
                       children: [
                         VadivamIcon(VadivamIcons.building,
-                            size: 14,
+                            size: 12,
                             color: Theme.of(context)
                                 .colorScheme
                                 .onSurfaceVariant),
@@ -93,7 +93,7 @@ class ResidentCard extends StatelessWidget {
                     Row(
                       children: [
                         VadivamIcon(VadivamIcons.messageCircle,
-                            size: 14,
+                            size: 12,
                             color: Theme.of(context)
                                 .colorScheme
                                 .onSurfaceVariant),
@@ -137,7 +137,7 @@ class ResidentCard extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             VadivamIcon(VadivamIcons.package,
-                                size: 14,
+                                size: 12,
                                 color: isDark
                                     ? AppColors.darkPending
                                     : AppColors.pending),
@@ -186,7 +186,7 @@ class ResidentCard extends StatelessWidget {
                         value: 'edit',
                         child: Row(
                           children: [
-                            VadivamIcon(VadivamIcons.pencil, size: 20),
+                            VadivamIcon(VadivamIcons.pencil, size: 17),
                             SizedBox(width: 12),
                             Text('Editar'),
                           ],
@@ -198,7 +198,7 @@ class ResidentCard extends StatelessWidget {
                         child: Row(
                           children: [
                             VadivamIcon(VadivamIcons.trash,
-                                size: 20,
+                                size: 17,
                                 color:
                                     Theme.of(context).colorScheme.error),
                             const SizedBox(width: 12),
@@ -222,6 +222,7 @@ class ResidentCard extends StatelessWidget {
                 VadivamIcon(
                   VadivamIcons.chevronRight,
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  size: 20
                 ),
             ],
           ),

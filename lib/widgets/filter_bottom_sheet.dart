@@ -146,14 +146,14 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
           decoration: InputDecoration(
             labelText: label,
             prefixIcon: VadivamIcon(VadivamIcons.calendar,
-                color: colorScheme.onSurfaceVariant),
+                color: colorScheme.onSurfaceVariant, size: 20),
             // O × é um IconButton dentro do campo: o toque nele
             // vence o InkWell externo e só limpa esta data, sem
             // abrir o seletor de data.
             suffixIcon: value != null
                 ? IconButton(
                     onPressed: onClear,
-                    icon: const VadivamIcon(VadivamIcons.x, size: 18),
+                    icon: const VadivamIcon(VadivamIcons.x, size: 15),
                     tooltip: 'Limpar data',
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(
@@ -289,7 +289,7 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
                 style: TextButton.styleFrom(
                   foregroundColor: azulText,
                 ),
-                icon: const VadivamIcon(VadivamIcons.listX, size: 18),
+                icon: const VadivamIcon(VadivamIcons.listX, size: 15),
                 label: const Text('Limpar'),
               ),
             ],
@@ -300,7 +300,7 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
             decoration: InputDecoration(
               labelText: 'Nome do Morador',
               prefixIcon: VadivamIcon(VadivamIcons.userSearch,
-                  color: colorScheme.onSurfaceVariant),
+                  color: colorScheme.onSurfaceVariant, size: 20),
             ),
           ),
           const SizedBox(height: 12),
@@ -315,7 +315,7 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
                   decoration: InputDecoration(
                     labelText: 'Bloco',
                     prefixIcon: VadivamIcon(VadivamIcons.building,
-                        color: colorScheme.onSurfaceVariant),
+                        color: colorScheme.onSurfaceVariant, size: 20),
                   ),
                 ),
               ),
@@ -326,7 +326,7 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
                   decoration: InputDecoration(
                     labelText: 'Apto',
                     prefixIcon: VadivamIcon(VadivamIcons.doorOpen,
-                        color: colorScheme.onSurfaceVariant),
+                        color: colorScheme.onSurfaceVariant, size: 20),
                   ),
                 ),
               ),
@@ -338,7 +338,7 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
             decoration: InputDecoration(
               labelText: 'Tipo de Entrega',
               prefixIcon: VadivamIcon(VadivamIcons.truck,
-                  color: colorScheme.onSurfaceVariant),
+                  color: colorScheme.onSurfaceVariant, size: 20),
             ),
           ),
           const SizedBox(height: 12),

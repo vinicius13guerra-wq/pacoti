@@ -88,7 +88,7 @@ class DeliveryProofCapture extends StatelessWidget {
                 children: [
                   VadivamIcon(
                     VadivamIcons.keyRound,
-                    size: 18,
+                    size: 15,
                     color: Theme.of(context)
                         .colorScheme
                         .onSurfaceVariant,
@@ -168,7 +168,7 @@ class DeliveryProofCapture extends StatelessWidget {
                 // Alvo de toque 48dp (item 1).
                 minimumSize: const Size(0, 48),
               ),
-              icon: const VadivamIcon(VadivamIcons.refreshCw, size: 18),
+              icon: const VadivamIcon(VadivamIcons.refreshCw, size: 15),
               label: const Text('Limpar'),
             ),
           ),
@@ -190,7 +190,7 @@ class DeliveryProofCapture extends StatelessWidget {
                   minimumSize:
                       const Size(double.infinity, 48),
                 ),
-                icon: const VadivamIcon(VadivamIcons.camera),
+                icon: const VadivamIcon(VadivamIcons.camera, size: 20),
                 label: Text(fotoBytes == null
                     ? 'Foto do pacote/pessoa (opcional)'
                     : 'Foto capturada'),
@@ -199,7 +199,7 @@ class DeliveryProofCapture extends StatelessWidget {
             if (fotoBytes != null)
               IconButton(
                 onPressed: onClearPhoto,
-                icon: const VadivamIcon(VadivamIcons.x),
+                icon: const VadivamIcon(VadivamIcons.x, size: 20),
               ),
           ],
         ),
@@ -222,7 +222,7 @@ class DeliveryProofCapture extends StatelessWidget {
               labelText: 'Justificativa *',
               hintText:
                   'Ex.: interfone/morador não atendeu; código expirou...',
-              prefixIcon: VadivamIcon(VadivamIcons.notebookText),
+              prefixIcon: VadivamIcon(VadivamIcons.notebookText, size: 20),
             ),
           ),
       ],
@@ -255,7 +255,7 @@ class _CheckTile extends StatelessWidget {
       contentPadding: EdgeInsets.zero,
       controlAffinity: ListTileControlAffinity.leading,
       secondary: VadivamIcon(icon,
-          color: Theme.of(context).colorScheme.onSurface),
+          color: Theme.of(context).colorScheme.onSurface, size: 20),
       title: Text(title, style: Theme.of(context).textTheme.bodyMedium),
       subtitle: Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
     );

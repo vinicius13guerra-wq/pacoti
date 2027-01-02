@@ -397,23 +397,23 @@ class _MainScreenState extends State<MainScreen>
           height: 68,
           destinations: const [
             NavigationDestination(
-              icon: VadivamIcon(VadivamIcons.house),
-              selectedIcon: VadivamIcon(VadivamIcons.house),
+              icon: VadivamIcon(VadivamIcons.house, size: 20),
+              selectedIcon: VadivamIcon(VadivamIcons.house, size: 20),
               label: 'Início',
             ),
             NavigationDestination(
-              icon: VadivamIcon(VadivamIcons.packageOpen),
-              selectedIcon: VadivamIcon(VadivamIcons.packageOpen),
+              icon: VadivamIcon(VadivamIcons.packageOpen, size: 20),
+              selectedIcon: VadivamIcon(VadivamIcons.packageOpen, size: 20),
               label: 'Protocolo',
             ),
             NavigationDestination(
-              icon: VadivamIcon(VadivamIcons.packageOpen),
-              selectedIcon: VadivamIcon(VadivamIcons.packageOpen),
+              icon: VadivamIcon(VadivamIcons.packageOpen, size: 20),
+              selectedIcon: VadivamIcon(VadivamIcons.packageOpen, size: 20),
               label: 'Encomendas',
             ),
             NavigationDestination(
-              icon: VadivamIcon(VadivamIcons.usersRound),
-              selectedIcon: VadivamIcon(VadivamIcons.usersRound),
+              icon: VadivamIcon(VadivamIcons.usersRound, size: 20),
+              selectedIcon: VadivamIcon(VadivamIcons.usersRound, size: 20),
               label: 'Moradores',
             ),
           ],
@@ -473,6 +473,7 @@ class _MainScreenState extends State<MainScreen>
                       leading: VadivamIcon(VadivamIcons.building,
                         color:
                             Theme.of(context).colorScheme.onSurfaceVariant,
+size: 20
                       ),
                       title: Text(
                         _condoName!,
@@ -489,6 +490,7 @@ class _MainScreenState extends State<MainScreen>
                       leading: VadivamIcon(VadivamIcons.shieldCog,
                         color:
                             Theme.of(context).colorScheme.onSurfaceVariant,
+size: 20
                       ),
                       title: const Text('Área do master'),
                       onTap: () {
@@ -502,6 +504,7 @@ class _MainScreenState extends State<MainScreen>
                       leading: VadivamIcon(VadivamIcons.building,
                         color:
                             Theme.of(context).colorScheme.onSurfaceVariant,
+size: 20
                       ),
                       title: const Text('Meu condomínio'),
                       onTap: () {
@@ -516,6 +519,7 @@ class _MainScreenState extends State<MainScreen>
                       leading: VadivamIcon(VadivamIcons.chartColumn,
                         color:
                             Theme.of(context).colorScheme.onSurfaceVariant,
+size: 20
                       ),
                       title: const Text('Relatórios'),
                       onTap: () {
@@ -537,6 +541,7 @@ class _MainScreenState extends State<MainScreen>
                       color: _currentIndex == 4
                           ? (isDark ? AppColors.azulOnDark : AppColors.azul)
                           : Theme.of(context).colorScheme.onSurfaceVariant,
+size: 20
                     ),
                     title: const Text('Ajustes'),
                     onTap: () {
@@ -547,6 +552,7 @@ class _MainScreenState extends State<MainScreen>
                   ListTile(
                     leading: VadivamIcon(VadivamIcons.user,
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
+size: 20
                     ),
                     title: const Text('Perfil'),
                     onTap: () {
@@ -570,6 +576,7 @@ class _MainScreenState extends State<MainScreen>
                   ListTile(
                     leading: VadivamIcon(VadivamIcons.logOut,
                       color: Theme.of(context).colorScheme.error,
+size: 20
                     ),
                     title: Text(
                       'Sair da conta',

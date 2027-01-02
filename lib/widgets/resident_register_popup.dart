@@ -112,7 +112,7 @@ class _ResidentRegisterPopupState extends State<ResidentRegisterPopup> {
                     VadivamIcon(
                       VadivamIcons.userPlus,
                       color: Theme.of(context).colorScheme.onSurface,
-                      size: 28,
+                      size: 23,
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -126,6 +126,7 @@ class _ResidentRegisterPopupState extends State<ResidentRegisterPopup> {
                       icon: VadivamIcon(
                         VadivamIcons.x,
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        size: 20
                       ),
                     ),
                   ],
@@ -215,6 +216,7 @@ class _ResidentRegisterPopupState extends State<ResidentRegisterPopup> {
                     prefixIcon: VadivamIcon(
                       VadivamIcons.phone,
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      size: 20
                     ),
                   ),
                   validator: (v) => TextNormalize.validateWhatsapp(v),

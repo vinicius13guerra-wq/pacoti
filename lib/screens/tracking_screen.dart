@@ -732,7 +732,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
-          icon: const VadivamIcon(VadivamIcons.menu),
+          icon: const VadivamIcon(VadivamIcons.menu, size: 20),
           onPressed: widget.onOpenDrawer,
           tooltip: "Menu",
         ),
@@ -750,7 +750,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
           if (_selectionMode)
             IconButton(
               onPressed: _exitSelectionMode,
-              icon: const VadivamIcon(VadivamIcons.x),
+              icon: const VadivamIcon(VadivamIcons.x, size: 20),
               tooltip: 'Cancelar seleção',
             )
           else ...[
@@ -761,7 +761,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
                 onPressed: () {
                   setState(() => _selectionMode = true);
                 },
-                icon: const VadivamIcon(VadivamIcons.trash),
+                icon: const VadivamIcon(VadivamIcons.trash, size: 20),
                 tooltip: 'Excluir encomendas',
               ),
             IconButton(
@@ -776,6 +776,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
                 // aviso são chips e já mostram o próprio estado).
                 child: VadivamIcon(VadivamIcons.listFilter,
                   color: _hasActiveFilters ? AppColors.azul : null,
+size: 20
                 ),
               ),
               tooltip:
@@ -791,7 +792,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
                 child: FilledButton.icon(
                   onPressed:
                       _selectedIds.isEmpty ? null : _deleteSelected,
-                  icon: const VadivamIcon(VadivamIcons.trash, size: 20),
+                  icon: const VadivamIcon(VadivamIcons.trash, size: 17),
                   label: Text(
                     _selectedIds.isEmpty
                         ? 'Excluir'
@@ -1224,6 +1225,7 @@ class _ResidentGroupCard extends StatelessWidget {
               ),
               VadivamIcon(VadivamIcons.chevronRight,
                 color: colorScheme.onSurfaceVariant,
+size: 20
               ),
             ],
           ),
@@ -1252,7 +1254,7 @@ class _StatusFilterChip extends StatelessWidget {
     return ChoiceChip(
       avatar: VadivamIcon(
         icon,
-        size: 16,
+        size: 13,
         color: selected ? Colors.white : colorScheme.onSurface,
       ),
       label: Text(label),
@@ -1344,7 +1346,7 @@ class _DismissBackground extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: const VadivamIcon(VadivamIcons.trash,
         color: Colors.white,
-        size: 28,
+        size: 23,
       ),
     );
   }

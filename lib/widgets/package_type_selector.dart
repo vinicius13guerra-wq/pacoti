@@ -49,6 +49,7 @@ class PackageTypeSelector extends StatelessWidget {
             prefixIcon: VadivamIcon(
               VadivamIcons.truck,
               color: Theme.of(context).colorScheme.onSurfaceVariant,
+              size: 20
             ),
           ),
           items: DeliveryType.defaults.map((type) {
@@ -71,7 +72,7 @@ class PackageTypeSelector extends StatelessWidget {
                       color: Theme.of(context).brightness == Brightness.dark
                           ? AppColors.azulOnDark
                           : AppColors.azul,
-                      size: 20,
+                      size: 17,
                     ),
                 ],
               ),

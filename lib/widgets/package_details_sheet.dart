@@ -197,7 +197,7 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                     ),
                     IconButton(
                       onPressed: () => Navigator.of(context).pop(),
-                      icon: const VadivamIcon(VadivamIcons.x),
+                      icon: const VadivamIcon(VadivamIcons.x, size: 20),
                     ),
                   ],
                 ),
@@ -214,7 +214,7 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                     _SectionTitle(
                         icon: VadivamIcon(
                           VadivamIcons.user,
-                          size: 18,
+                          size: 15,
                           color: Theme.of(context).colorScheme.onSurface,
                         ),
                         title: 'Morador responsável'),
@@ -238,7 +238,7 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                       _HighlightBox(
                         icon: VadivamIcon(
                           VadivamIcons.truck,
-                          size: 16,
+                          size: 13,
                           color: Theme.of(context).brightness ==
                                   Brightness.dark
                               ? AppColors.azulOnDark
@@ -270,7 +270,7 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                             children: [
                               VadivamIcon(
                                 VadivamIcons.keyRound,
-                                size: 18,
+                                size: 15,
                                 color: Theme.of(context)
                                     .colorScheme
                                     .onSurfaceVariant,
@@ -329,7 +329,7 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                               ),
                               IconButton(
                                 onPressed: _copiarCodigoRetirada,
-                                icon: const VadivamIcon(VadivamIcons.copy),
+                                icon: const VadivamIcon(VadivamIcons.copy, size: 20),
                                 tooltip: 'Copiar código',
                               ),
                             ],
@@ -359,7 +359,7 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                       _HighlightBox(
                         icon: VadivamIcon(
                           VadivamIcons.octagonExclamationPoint,
-                          size: 16,
+                          size: 13,
                           color: Theme.of(context).colorScheme.error,
                         ),
                         color: Theme.of(context).colorScheme.error,
@@ -374,7 +374,7 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                       title: 'Detalhes da encomenda',
                       icon: VadivamIcon(
                         VadivamIcons.package,
-                        size: 18,
+                        size: 15,
                         color: Theme.of(context).colorScheme.onSurface,
                       ),
                       children: [
@@ -425,7 +425,7 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                         title: 'Dados da entrega',
                         icon: VadivamIcon(
                           VadivamIcons.circleCheck,
-                          size: 18,
+                          size: 15,
                           color: Theme.of(context).colorScheme.onSurface,
                         ),
                         children: [
@@ -501,7 +501,7 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                                       label: 'Assinatura',
                                       icon: VadivamIcon(
                                         VadivamIcons.penLine,
-                                        size: 28,
+                                        size: 23,
                                         color: Theme.of(context)
                                             .colorScheme
                                             .onSurface,
@@ -518,7 +518,7 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                                       label: 'Foto',
                                       icon: VadivamIcon(
                                         VadivamIcons.camera,
-                                        size: 28,
+                                        size: 23,
                                         color: Theme.of(context)
                                             .colorScheme
                                             .onSurface,
@@ -536,7 +536,7 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                       _HighlightBox(
                         icon: VadivamIcon(
                           VadivamIcons.info,
-                          size: 16,
+                          size: 13,
                           color: Theme.of(context).brightness ==
                                   Brightness.dark
                               ? AppColors.darkPending
@@ -558,7 +558,7 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                     _SectionTitle(
                         icon: VadivamIcon(
                           VadivamIcons.rotateCcw,
-                          size: 18,
+                          size: 15,
                           color: Theme.of(context).colorScheme.onSurface,
                         ),
                         title: 'Histórico'),
@@ -602,7 +602,7 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                                     .onSurface),
                             minimumSize: const Size(double.infinity, 48),
                           ),
-                          icon: const VadivamIcon(VadivamIcons.fileText),
+                          icon: const VadivamIcon(VadivamIcons.fileText, size: 20),
                           label: const Text('Compartilhar recibo em PDF'),
                         ),
                       ),
@@ -630,7 +630,7 @@ class _PackageDetailsSheetState extends State<PackageDetailsSheet> {
                           widget.onChanged?.call();
                         }
                       },
-                      icon: const VadivamIcon(VadivamIcons.check, size: 18),
+                      icon: const VadivamIcon(VadivamIcons.check, size: 15),
                       label: const Text('Entregar'),
                       style: FilledButton.styleFrom(
                         backgroundColor: AppColors.azul,
@@ -886,7 +886,7 @@ class _LgpdBox extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           VadivamIcon(VadivamIcons.shieldQuestionMark,
-              size: 16,
+              size: 13,
               color: Theme.of(context).colorScheme.onSurface),
           const SizedBox(width: 8),
           Expanded(

@@ -181,7 +181,7 @@ class _ResidentPackagesSheetState extends State<ResidentPackagesSheet> {
                   ),
                   IconButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    icon: const VadivamIcon(VadivamIcons.x),
+                    icon: const VadivamIcon(VadivamIcons.x, size: 20),
                   ),
                 ],
               ),
@@ -331,7 +331,7 @@ class _ResidentPackagesSheetState extends State<ResidentPackagesSheet> {
                               ),
                             )
                           : const VadivamIcon(VadivamIcons.bellCheck,
-                              size: 18),
+                              size: 15),
                       label: Text(_notifying
                           ? 'Avisando...'
                           : _cooldownRemaining != null &&
@@ -373,7 +373,7 @@ class _ResidentPackagesSheetState extends State<ResidentPackagesSheet> {
                           Navigator.of(context).pop(true);
                         }
                       },
-                      icon: const VadivamIcon(VadivamIcons.check, size: 18),
+                      icon: const VadivamIcon(VadivamIcons.check, size: 15),
                       label: Text(
                           'Confirmar retirada (${_selected.length})'),
                       style: FilledButton.styleFrom(

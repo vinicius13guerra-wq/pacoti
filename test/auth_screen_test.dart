@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icons_d2/vadivam.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:pacoti/screens/auth_screen.dart';
@@ -35,5 +36,26 @@ void main() {
     final viewport = tester.getSize(find.byType(SingleChildScrollView));
     final content = tester.getSize(find.byKey(const Key('login_content')));
     expect(content.height, lessThanOrEqualTo(viewport.height));
+  });
+
+  // Task 1 (1.0.38+39): a chave do login é prefixIcon — 20, não o
+  // padrão 24 do Vadivam (que lê ~20% maior que o Material).
+  // Falha antes da task (size null) e passa depois (size 20).
+  testWidgets('login key icons are size 20', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: AuthScreen()),
+    );
+    await tester.pump();
+
+    final keys = tester
+        .widgetList<VadivamIcon>(find.byType(VadivamIcon))
+        .where((w) => w.icon == VadivamIcons.keyRound)
+        .toList();
+    // Código do condomínio + senha.
+    expect(keys, hasLength(2));
+    for (final icon in keys) {
+      expect(icon.size, 20);
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 }

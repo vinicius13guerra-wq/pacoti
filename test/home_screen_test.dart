@@ -1,12 +1,46 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:icons_d2/vadivam.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:pacoti/screens/home_screen.dart';
+
+/// HTTP stub: toda leitura do Supabase devolve lista vazia, para a
+/// Home carregar o branch com dados (stats zerados) sem backend.
+/// Sem ele, `_loadData` cai no LoadErrorState e os stat cards nunca
+/// renderizam. A Task 1 só precisa dos cards na árvore para medir
+/// o ícone — nenhum comportamento de rede é testado aqui.
+class _EmptySupabaseHttpClient extends http.BaseClient {
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    return http.StreamedResponse(
+      Stream.value(utf8.encode('[]')),
+      200,
+      headers: {'content-type': 'application/json'},
+    );
+  }
+}
 
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+  });
+
+  // Supabase precisa estar inicializado antes da Home bombear:
+  // `Supabase.instance.client` sem init joga StateError e a tela
+  // cai no erro. O mock de SharedPreferences vem antes do init,
+  // porque o storage do auth usa SharedPreferences.
+  setUpAll(() async {
+    SharedPreferences.setMockInitialValues({});
+    await Supabase.initialize(
+      url: 'https://test.supabase.co',
+      publishableKey: 'test-publishable-key',
+      httpClient: _EmptySupabaseHttpClient(),
+    );
   });
 
   testWidgets('register button has no plus in label', (tester) async {
@@ -20,5 +54,37 @@ void main() {
       MaterialApp(theme: ThemeData.dark, home: HomeScreen()),
     );
     expect(find.byType(HomeScreen), findsOneWidget);
+  });
+
+  // Task 1 (1.0.38+39): os cards de estatística da home têm ícone
+  // 18 (22 × 0,83), não 22. Com dados vazios o branch carregado
+  // renderiza os 3 cards (Pendentes/Entregues/Moradores) e nenhum
+  // outro `package`/`badgeCheck`/`users` — o filtro abaixo pega
+  // só os stat cards.
+  // Falha antes da task (size 22) e passa depois (size 18).
+  testWidgets('stat card icons are size 18', (tester) async {
+    await tester.pumpWidget(MaterialApp(home: HomeScreen()));
+    // Espera o branch carregado: o botão do hero só existe nele
+    // (antes disso é skeleton, depois LoadErrorState).
+    for (var i = 0;
+        i < 10 && find.text('Registrar Encomenda').evaluate().isEmpty;
+        i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Registrar Encomenda'), findsOneWidget);
+
+    final statIcons = tester
+        .widgetList<VadivamIcon>(find.byType(VadivamIcon))
+        .where((w) =>
+            w.icon == VadivamIcons.package ||
+            w.icon == VadivamIcons.badgeCheck ||
+            w.icon == VadivamIcons.users)
+        .toList();
+    expect(statIcons, hasLength(3));
+    for (final icon in statIcons) {
+      expect(icon.size, 18);
+    }
+    // Dispose tree cleanly (a tela dispara _loadData no initState).
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 }

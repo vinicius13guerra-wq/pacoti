@@ -72,7 +72,7 @@ class NotNotifiedBadge extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           VadivamIcon(VadivamIcons.bellCheck,
-              size: 14, color: pendingFg),
+              size: 12, color: pendingFg),
           const SizedBox(width: 4),
           Text(
             'Não avisada',
@@ -106,7 +106,7 @@ class ContestedBadge extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           VadivamIcon(VadivamIcons.octagonExclamationPoint,
-              size: 14, color: colorScheme.onErrorContainer),
+              size: 12, color: colorScheme.onErrorContainer),
           const SizedBox(width: 4),
           Text(
             'Contestada',

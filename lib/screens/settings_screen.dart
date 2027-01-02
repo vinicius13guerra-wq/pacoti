@@ -79,6 +79,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ThemeMode.light => VadivamIcons.sun,
                 ThemeMode.system => VadivamIcons.sunMoon,
               },
+              size: 20
             ),
             title: const Text('Tema'),
             subtitle: const Text('Aparência do aplicativo'),
@@ -104,18 +105,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           ListTile(
-            leading: const VadivamIcon(VadivamIcons.user),
+            leading: const VadivamIcon(VadivamIcons.user, size: 20),
             title: const Text('Meu Perfil'),
             subtitle: const Text('Visualizar e editar perfil'),
-            trailing: const VadivamIcon(VadivamIcons.chevronRight),
+            trailing: const VadivamIcon(VadivamIcons.chevronRight, size: 20),
             onTap: () {
               Navigator.of(context).pushNamed(AppRoutes.profile);
             },
           ),
           ListTile(
-            leading: const VadivamIcon(VadivamIcons.pencil),
+            leading: const VadivamIcon(VadivamIcons.pencil, size: 20),
             title: const Text('Editar Perfil'),
-            trailing: const VadivamIcon(VadivamIcons.chevronRight),
+            trailing: const VadivamIcon(VadivamIcons.chevronRight, size: 20),
             onTap: () {
               Navigator.of(context).pushNamed(AppRoutes.editProfile);
             },
@@ -129,7 +130,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               final condo = snapshot.data;
               final code = condo?['codigo_convite']?.toString() ?? '';
               return ListTile(
-                leading: const VadivamIcon(VadivamIcons.building),
+                leading: const VadivamIcon(VadivamIcons.building, size: 20),
                 title: const Text('Condomínio'),
                 subtitle: Text(
                   condo == null
@@ -138,7 +139,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 trailing: condo == null
                     ? null
-                    : const VadivamIcon(VadivamIcons.copy, size: 20),
+                    : const VadivamIcon(VadivamIcons.copy, size: 17),
                 onTap: condo == null || code.isEmpty
                     ? null
                     : () async {
@@ -178,10 +179,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             if (RoleService().isMaster) ...[
               ListTile(
-                leading: const VadivamIcon(VadivamIcons.building),
+                leading: const VadivamIcon(VadivamIcons.building, size: 20),
                 title: const Text('Condomínios'),
                 subtitle: const Text('Criar e ver todos os condomínios'),
-                trailing: const VadivamIcon(VadivamIcons.chevronRight),
+                trailing: const VadivamIcon(VadivamIcons.chevronRight, size: 20),
                 onTap: () {
                   Navigator.of(context).pushNamed(
                     AppRoutes.admin,
@@ -190,10 +191,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 },
               ),
               ListTile(
-                leading: const VadivamIcon(VadivamIcons.shield),
+                leading: const VadivamIcon(VadivamIcons.shield, size: 20),
                 title: const Text('Porteiros'),
                 subtitle: const Text('Ver e cadastrar porteiros'),
-                trailing: const VadivamIcon(VadivamIcons.chevronRight),
+                trailing: const VadivamIcon(VadivamIcons.chevronRight, size: 20),
                 onTap: () {
                   Navigator.of(context).pushNamed(
                     AppRoutes.admin,
@@ -202,10 +203,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 },
               ),
               ListTile(
-                leading: const VadivamIcon(VadivamIcons.shieldCog),
+                leading: const VadivamIcon(VadivamIcons.shieldCog, size: 20),
                 title: const Text('Síndicos'),
                 subtitle: const Text('Ver administradores de condomínio'),
-                trailing: const VadivamIcon(VadivamIcons.chevronRight),
+                trailing: const VadivamIcon(VadivamIcons.chevronRight, size: 20),
                 onTap: () {
                   Navigator.of(context).pushNamed(
                     AppRoutes.admin,
@@ -216,10 +217,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ],
             if (RoleService().isCondoAdmin) ...[
               ListTile(
-                leading: const VadivamIcon(VadivamIcons.shield),
+                leading: const VadivamIcon(VadivamIcons.shield, size: 20),
                 title: const Text('Porteiros'),
                 subtitle: const Text('Ver e cadastrar porteiros'),
-                trailing: const VadivamIcon(VadivamIcons.chevronRight),
+                trailing: const VadivamIcon(VadivamIcons.chevronRight, size: 20),
                 onTap: () {
                   Navigator.of(context).pushNamed(
                     AppRoutes.admin,
@@ -228,10 +229,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 },
               ),
               ListTile(
-                leading: const VadivamIcon(VadivamIcons.users),
+                leading: const VadivamIcon(VadivamIcons.users, size: 20),
                 title: const Text('Moradores'),
                 subtitle: const Text('Ver moradores do condomínio'),
-                trailing: const VadivamIcon(VadivamIcons.chevronRight),
+                trailing: const VadivamIcon(VadivamIcons.chevronRight, size: 20),
                 onTap: () {
                   Navigator.of(context).pushNamed(AppRoutes.residents);
                 },
@@ -240,10 +241,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             // Item 6 (1.0.30+31): PIN fixo e duração do turno, por
             // condomínio — só síndico e master.
             ListTile(
-              leading: const VadivamIcon(VadivamIcons.settings),
+              leading: const VadivamIcon(VadivamIcons.settings, size: 20),
               title: const Text('Configurações do condomínio'),
               subtitle: const Text('PIN de retirada e duração do turno'),
-              trailing: const VadivamIcon(VadivamIcons.chevronRight),
+              trailing: const VadivamIcon(VadivamIcons.chevronRight, size: 20),
               onTap: () {
                 Navigator.of(context).pushNamed(AppRoutes.condoSettings);
               },
@@ -253,10 +254,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             // o salvar falhava por RLS sem explicar. Só admin/síndico
             // veem esta seção.
             ListTile(
-              leading: const VadivamIcon(VadivamIcons.headset),
+              leading: const VadivamIcon(VadivamIcons.headset, size: 20),
               title: const Text('WhatsApp da Portaria'),
               subtitle: const Text('Configurar número e mensagem'),
-              trailing: const VadivamIcon(VadivamIcons.chevronRight),
+              trailing: const VadivamIcon(VadivamIcons.chevronRight, size: 20),
               onTap: () {
                 Navigator.of(context).pushNamed(AppRoutes.whatsappSettings);
               },
@@ -274,24 +275,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           ListTile(
-            leading: const VadivamIcon(VadivamIcons.shieldQuestionMark),
+            leading: const VadivamIcon(VadivamIcons.shieldQuestionMark, size: 20),
             title: const Text('Política de Privacidade'),
-            trailing: const VadivamIcon(VadivamIcons.chevronRight),
+            trailing: const VadivamIcon(VadivamIcons.chevronRight, size: 20),
             onTap: () {
               Navigator.of(context).pushNamed(AppRoutes.privacyPolicy);
             },
           ),
           // Item 18 (1.0.30+31): Termos de Uso — sem trava de aceite.
           ListTile(
-            leading: const VadivamIcon(VadivamIcons.fileText),
+            leading: const VadivamIcon(VadivamIcons.fileText, size: 20),
             title: const Text('Termos de Uso'),
-            trailing: const VadivamIcon(VadivamIcons.chevronRight),
+            trailing: const VadivamIcon(VadivamIcons.chevronRight, size: 20),
             onTap: () {
               Navigator.of(context).pushNamed(AppRoutes.termsOfUse);
             },
           ),
           ListTile(
-            leading: const VadivamIcon(VadivamIcons.info),
+            leading: const VadivamIcon(VadivamIcons.info, size: 20),
             title: const Text('Sobre'),
             subtitle: FutureBuilder<String>(
               future: _versionFuture,
@@ -306,7 +307,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             padding: const EdgeInsets.all(16),
             child: FilledButton.icon(
               onPressed: () => _logout(context),
-              icon: const VadivamIcon(VadivamIcons.logOut),
+              icon: const VadivamIcon(VadivamIcons.logOut, size: 20),
               label: const Text('Sair da Conta'),
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.error,
@@ -423,7 +424,7 @@ class _ThemeSwitchState extends State<_ThemeSwitch> {
                             children: [
                               VadivamIcon(
                                 _icons[i],
-                                size: 16,
+                                size: 13,
                                 color: i == _index
                                     ? Colors.white
                                     : colorScheme.onSurface,

@@ -197,7 +197,7 @@ class _BatchDeliverySheetState extends State<BatchDeliverySheet> {
                           const SizedBox(width: 8),
                           VadivamIcon(
                             VadivamIcons.circleCheck,
-                            size: 20,
+                            size: 17,
                             color: Theme.of(context)
                                 .colorScheme
                                 .onSurfaceVariant,
@@ -235,7 +235,7 @@ class _BatchDeliverySheetState extends State<BatchDeliverySheet> {
                         const VadivamIcon(
                           VadivamIcons.circleCheck,
                           color: AppColors.azul,
-                          size: 28,
+                          size: 23,
                         ),
                         const SizedBox(width: 8),
                         Expanded(
@@ -283,8 +283,8 @@ class _BatchDeliverySheetState extends State<BatchDeliverySheet> {
                             strokeWidth: 2, color: Colors.white),
                       )
                     : (done
-                        ? const VadivamIcon(VadivamIcons.check)
-                        : const VadivamIcon(VadivamIcons.circleCheck)),
+                        ? const VadivamIcon(VadivamIcons.check, size: 20)
+                        : const VadivamIcon(VadivamIcons.circleCheck, size: 20)),
                 label: Text(_isLoading
                     ? 'Confirmando...'
                     : done

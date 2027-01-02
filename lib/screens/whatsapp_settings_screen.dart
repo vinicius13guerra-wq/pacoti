@@ -129,7 +129,7 @@ class _WhatsAppSettingsScreenState extends State<WhatsAppSettingsScreen> {
                   decoration: const InputDecoration(
                     labelText: 'Número da Portaria (WhatsApp)',
                     hintText: 'Ex: 5511999999999',
-                    prefixIcon: VadivamIcon(VadivamIcons.phone),
+                    prefixIcon: VadivamIcon(VadivamIcons.phone, size: 20),
                   ),
                   keyboardType: TextInputType.phone,
                 ),
@@ -141,7 +141,7 @@ class _WhatsAppSettingsScreenState extends State<WhatsAppSettingsScreen> {
                   decoration: const InputDecoration(
                     labelText: 'Mensagem de Notificação',
                     hintText: 'Use {nome} e {link}',
-                    prefixIcon: VadivamIcon(VadivamIcons.messageSquare),
+                    prefixIcon: VadivamIcon(VadivamIcons.messageSquare, size: 20),
                   ),
                   maxLines: 3,
                 ),
@@ -170,7 +170,7 @@ class _WhatsAppSettingsScreenState extends State<WhatsAppSettingsScreen> {
                       Row(
                         children: [
                           VadivamIcon(VadivamIcons.eye,
-                            size: 18,
+                            size: 15,
                             color: Theme.of(context).colorScheme.onSurface,
                           ),
                           const SizedBox(width: 8),
@@ -201,7 +201,7 @@ class _WhatsAppSettingsScreenState extends State<WhatsAppSettingsScreen> {
                             color: Colors.white,
                           ),
                         )
-                      : const VadivamIcon(VadivamIcons.save),
+                      : const VadivamIcon(VadivamIcons.save, size: 20),
                   label: Text(_isSaving ? 'Salvando...' : 'Salvar'),
                   style: FilledButton.styleFrom(
                     minimumSize: const Size(double.infinity, 48),

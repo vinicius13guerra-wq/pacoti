@@ -278,7 +278,7 @@ class _AuthScreenState extends State<AuthScreen> {
                                 VadivamIcon(
                                   VadivamIcons.clock,
                                   color: colorScheme.onPrimaryContainer,
-                                  size: 20,
+                                  size: 17,
                                 ),
                                 const SizedBox(width: 8),
                                 Expanded(
@@ -312,7 +312,7 @@ class _AuthScreenState extends State<AuthScreen> {
                                 VadivamIcon(
                                   VadivamIcons.circleExclamationPoint,
                                   color: colorScheme.error,
-                                  size: 20,
+                                  size: 17,
                                 ),
                                 const SizedBox(width: 8),
                                 Expanded(
@@ -416,7 +416,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       // Alvo de toque 48dp (item 1).
                       minimumSize: const Size(48, 48),
                     ),
-                    icon: const VadivamIcon(VadivamIcons.shieldQuestionMark, size: 18),
+                    icon: const VadivamIcon(VadivamIcons.shieldQuestionMark, size: 15),
                     label: const Text('Política de Privacidade'),
                   ),
                 ),
@@ -433,7 +433,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       // Alvo de toque 48dp (item 1).
                       minimumSize: const Size(48, 48),
                     ),
-                    icon: const VadivamIcon(VadivamIcons.fileText, size: 18),
+                    icon: const VadivamIcon(VadivamIcons.fileText, size: 15),
                     label: const Text('Termos de Uso'),
                   ),
                 ),
@@ -467,7 +467,7 @@ class _AuthScreenState extends State<AuthScreen> {
           hintText: 'Ex: K7M2PQ',
           // Item 3 (Jakob): o que é o código e onde conseguir.
           helperText: 'Código de 6 letras do condomínio. Peça ao síndico.',
-          prefixIcon: const VadivamIcon(VadivamIcons.keyRound),
+          prefixIcon: const VadivamIcon(VadivamIcons.keyRound, size: 20),
         ),
       ),
       const SizedBox(height: 12),
@@ -481,7 +481,7 @@ class _AuthScreenState extends State<AuthScreen> {
           hintText: 'Ex: 12',
           // Item 3 (Jakob): o que é o código pessoal.
           helperText: 'Número que você recebeu ao criar a conta.',
-          prefixIcon: const VadivamIcon(VadivamIcons.badge),
+          prefixIcon: const VadivamIcon(VadivamIcons.badge, size: 20),
         ),
       ),
       const SizedBox(height: 12),
@@ -492,12 +492,13 @@ class _AuthScreenState extends State<AuthScreen> {
         onSubmitted: (_) => _signInWithCode(),
         decoration: InputDecoration(
           labelText: 'Senha',
-          prefixIcon: const VadivamIcon(VadivamIcons.keyRound),
+          prefixIcon: const VadivamIcon(VadivamIcons.keyRound, size: 20),
           suffixIcon: IconButton(
             icon: VadivamIcon(
               _passwordVisible
                   ? VadivamIcons.eyeOff
                   : VadivamIcons.eye,
+              size: 20
             ),
             onPressed: () =>
                 setState(() => _passwordVisible = !_passwordVisible),
@@ -692,7 +693,7 @@ class _SignUpDialogState extends State<_SignUpDialog> {
               ).showSnackBar(const SnackBar(content: Text('Código copiado!')));
             }
           },
-          icon: const VadivamIcon(VadivamIcons.copy, size: 18),
+          icon: const VadivamIcon(VadivamIcons.copy, size: 15),
           label: const Text('Copiar código'),
         ),
       ],
@@ -734,7 +735,7 @@ class _SignUpDialogState extends State<_SignUpDialog> {
             decoration: const InputDecoration(
               labelText: 'Nome completo *',
               hintText: 'Ex: João Silva Santos',
-              prefixIcon: const VadivamIcon(VadivamIcons.user),
+              prefixIcon: const VadivamIcon(VadivamIcons.user, size: 20),
             ),
             validator: (value) {
               if (value == null || value.trim().isEmpty) {
@@ -753,12 +754,13 @@ class _SignUpDialogState extends State<_SignUpDialog> {
             decoration: InputDecoration(
               labelText: 'Senha *',
               hintText: 'Mínimo 6 caracteres',
-              prefixIcon: const VadivamIcon(VadivamIcons.keyRound),
+              prefixIcon: const VadivamIcon(VadivamIcons.keyRound, size: 20),
               suffixIcon: IconButton(
                 icon: VadivamIcon(
                   _passwordVisible
                       ? VadivamIcons.eyeOff
                       : VadivamIcons.eye,
+                  size: 20
                 ),
                 onPressed: () =>
                     setState(() => _passwordVisible = !_passwordVisible),
@@ -784,12 +786,13 @@ class _SignUpDialogState extends State<_SignUpDialog> {
             onFieldSubmitted: (_) => _submit(),
             decoration: InputDecoration(
               labelText: 'Confirmar senha *',
-              prefixIcon: const VadivamIcon(VadivamIcons.keyRound),
+              prefixIcon: const VadivamIcon(VadivamIcons.keyRound, size: 20),
               suffixIcon: IconButton(
                 icon: VadivamIcon(
                   _confirmPasswordVisible
                       ? VadivamIcons.eyeOff
                       : VadivamIcons.eye,
+                  size: 20
                 ),
                 onPressed: () => setState(
                   () => _confirmPasswordVisible = !_confirmPasswordVisible,
@@ -820,7 +823,7 @@ class _SignUpDialogState extends State<_SignUpDialog> {
               Expanded(
                 child: ChoiceChip(
                   label: const Text('Porteiro'),
-                  avatar: const VadivamIcon(VadivamIcons.shield, size: 18),
+                  avatar: const VadivamIcon(VadivamIcons.shield, size: 15),
                   selected: _papel == 'porteiro',
                   selectedColor: colorScheme.primaryContainer,
                   // Alvo de toque 48dp (item 1): o chip visual continua
@@ -836,7 +839,7 @@ class _SignUpDialogState extends State<_SignUpDialog> {
               Expanded(
                 child: ChoiceChip(
                   label: const Text('Morador'),
-                  avatar: const VadivamIcon(VadivamIcons.house, size: 18),
+                  avatar: const VadivamIcon(VadivamIcons.house, size: 15),
                   selected: _papel == 'morador',
                   selectedColor: colorScheme.primaryContainer,
                   // Alvo de toque 48dp (item 1): o chip visual continua
@@ -875,7 +878,7 @@ class _SignUpDialogState extends State<_SignUpDialog> {
             decoration: const InputDecoration(
               labelText: 'Código do condomínio *',
               hintText: 'Ex: K7M2PQ',
-              prefixIcon: const VadivamIcon(VadivamIcons.keyRound),
+              prefixIcon: const VadivamIcon(VadivamIcons.keyRound, size: 20),
             ),
             validator: (value) {
               final code = value?.trim() ?? '';
@@ -1076,7 +1079,7 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
             ],
             decoration: const InputDecoration(
               labelText: 'Código do condomínio *',
-              prefixIcon: const VadivamIcon(VadivamIcons.keyRound),
+              prefixIcon: const VadivamIcon(VadivamIcons.keyRound, size: 20),
             ),
             validator: (value) {
               if (value == null || value.trim().isEmpty) {
@@ -1095,7 +1098,7 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
             decoration: const InputDecoration(
               labelText: 'Seu código *',
               hintText: 'Ex: 12',
-              prefixIcon: const VadivamIcon(VadivamIcons.badge),
+              prefixIcon: const VadivamIcon(VadivamIcons.badge, size: 20),
             ),
             validator: (value) {
               if (value == null || value.trim().isEmpty) {

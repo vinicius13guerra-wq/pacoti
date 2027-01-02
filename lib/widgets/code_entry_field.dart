@@ -120,7 +120,7 @@ class _CodeEntryFieldState extends State<CodeEntryField> {
         decoration: InputDecoration(
           labelText: widget.labelText,
           hintText: widget.hintText,
-          prefixIcon: const VadivamIcon(VadivamIcons.keyRound),
+          prefixIcon: const VadivamIcon(VadivamIcons.keyRound, size: 20),
           // Item 9: erro aqui = borda vermelha.
           errorText: widget.fieldController.errorText,
         ),

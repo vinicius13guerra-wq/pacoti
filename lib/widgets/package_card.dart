@@ -115,15 +115,18 @@ class PackageCard extends StatelessWidget {
                         ? VadivamIcon(
                             VadivamIcons.circleCheck,
                             color: statusFg,
+                            size: 20
                           )
                         : package.status.isCancelled
                             ? VadivamIcon(
                                 VadivamIcons.x,
                                 color: statusFg,
+                                size: 20
                               )
                             : VadivamIcon(
                                 VadivamIcons.package,
                                 color: statusFg,
+                                size: 20
                               ),
                   ),
                   const SizedBox(width: 12),
@@ -155,6 +158,7 @@ class PackageCard extends StatelessWidget {
                     VadivamIcon(
                       VadivamIcons.chevronRight,
                       color: colorScheme.onSurfaceVariant,
+                      size: 20
                     ),
                   ],
                 ],
@@ -166,7 +170,7 @@ class PackageCard extends StatelessWidget {
                 Row(
                   children: [
                     VadivamIcon(VadivamIcons.user,
-                        size: 18, color: colorScheme.onSurfaceVariant),
+                        size: 15, color: colorScheme.onSurfaceVariant),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -189,7 +193,7 @@ class PackageCard extends StatelessWidget {
               Row(
                 children: [
                   VadivamIcon(VadivamIcons.clock,
-                      size: 14, color: colorScheme.onSurfaceVariant),
+                      size: 12, color: colorScheme.onSurfaceVariant),
                   const SizedBox(width: 4),
                   Text(
                     // data_recebimento é TIMESTAMPTZ: o parse vem em
@@ -208,7 +212,7 @@ class PackageCard extends StatelessWidget {
                 Row(
                   children: [
                     VadivamIcon(VadivamIcons.messageCircle,
-                        size: 14, color: azulText),
+                        size: 12, color: azulText),
                     const SizedBox(width: 4),
                     Text(
                       'Notificado em ${AppDateTime.formatDate(package.lastNotifiedAt!)} às ${AppDateTime.formatTime(package.lastNotifiedAt!)}',
@@ -243,7 +247,7 @@ class PackageCard extends StatelessWidget {
                 Row(
                   children: [
                     VadivamIcon(VadivamIcons.circleCheck,
-                        size: 14, color: colorScheme.onSurfaceVariant),
+                        size: 12, color: colorScheme.onSurfaceVariant),
                     const SizedBox(width: 4),
                     Text(
                       'Entregue em ${AppDateTime.formatDate(package.deliveredAt!)} às ${AppDateTime.formatTime(package.deliveredAt!)}',
@@ -267,7 +271,7 @@ class PackageCard extends StatelessWidget {
                 Row(
                   children: [
                     VadivamIcon(VadivamIcons.pencil,
-                        size: 14, color: colorScheme.onSurfaceVariant),
+                        size: 12, color: colorScheme.onSurfaceVariant),
                     const SizedBox(width: 4),
                     Text(
                       'Transportadora: ${package.customDeliveryType}',
@@ -316,7 +320,7 @@ class PackageCard extends StatelessWidget {
                       Expanded(
                         child: FilledButton.icon(
                           onPressed: onMarkDelivered,
-                          icon: const VadivamIcon(VadivamIcons.check, size: 18),
+                          icon: const VadivamIcon(VadivamIcons.check, size: 15),
                           label: const Text('Entregar'),
                           style: FilledButton.styleFrom(
                             backgroundColor: AppColors.azul,
@@ -359,7 +363,7 @@ class NotifyFailedBadge extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           VadivamIcon(VadivamIcons.octagonExclamationPoint,
-              size: 14, color: colorScheme.onErrorContainer),
+              size: 12, color: colorScheme.onErrorContainer),
           const SizedBox(width: 4),
           Text(
             'Falha no aviso — tentar novamente',
@@ -457,7 +461,7 @@ class _NotifyButtonState extends State<_NotifyButton> {
             )
           : const VadivamIcon(
               VadivamIcons.bellCheck,
-              size: 18,
+              size: 15,
             ),
       label: Text(widget.isNotifying
           ? 'Avisando...'

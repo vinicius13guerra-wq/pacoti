@@ -259,7 +259,7 @@ class _AdminScreenState extends State<AdminScreen> {
             children: [
               Row(
                 children: [
-                  VadivamIcon(VadivamIcons.keyRound, color: _azulTexto(context)),
+                  VadivamIcon(VadivamIcons.keyRound, color: _azulTexto(context), size: 20),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -649,18 +649,18 @@ class _AdminScreenState extends State<AdminScreen> {
                       segments: const [
                         ButtonSegment<AdminSection>(
                           value: AdminSection.condominios,
-                          icon: VadivamIcon(VadivamIcons.building, size: 18),
+                          icon: VadivamIcon(VadivamIcons.building, size: 15),
                           label: Text('Condomínios'),
                         ),
                         ButtonSegment<AdminSection>(
                           value: AdminSection.porteiros,
-                          icon: VadivamIcon(VadivamIcons.shield, size: 18),
+                          icon: VadivamIcon(VadivamIcons.shield, size: 15),
                           label: Text('Porteiros'),
                         ),
                         ButtonSegment<AdminSection>(
                           value: AdminSection.sindicos,
                           icon: VadivamIcon(VadivamIcons.shieldCog,
-                            size: 18,
+                            size: 15,
                           ),
                           label: Text('Síndicos'),
                         ),
@@ -723,7 +723,7 @@ class _AdminScreenState extends State<AdminScreen> {
                 decoration: const InputDecoration(
                   labelText: 'Nome do novo condomínio',
                   hintText: 'Ex: Residencial das Flores',
-                  prefixIcon: VadivamIcon(VadivamIcons.building),
+                  prefixIcon: VadivamIcon(VadivamIcons.building, size: 20),
                 ),
                 onSubmitted: (_) => _createCondominium(),
               ),
@@ -733,7 +733,7 @@ class _AdminScreenState extends State<AdminScreen> {
                 style: FilledButton.styleFrom(
                   minimumSize: const Size(double.infinity, 48),
                 ),
-                icon: const VadivamIcon(VadivamIcons.buildingComplexPlus, size: 20),
+                icon: const VadivamIcon(VadivamIcons.buildingComplexPlus, size: 17),
                 label: const Text('+ Criar condomínio'),
               ),
             ],
@@ -753,6 +753,7 @@ class _AdminScreenState extends State<AdminScreen> {
           child: ListTile(
             leading: VadivamIcon(VadivamIcons.building,
               color: _azulTexto(context),
+size: 20
             ),
             title: Text((condo['nome'] as String?) ?? 'Sem nome'),
             subtitle: Text(
@@ -762,7 +763,7 @@ class _AdminScreenState extends State<AdminScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 IconButton(
-                  icon: const VadivamIcon(VadivamIcons.copy, size: 20),
+                  icon: const VadivamIcon(VadivamIcons.copy, size: 17),
                   tooltip: 'Copiar código de convite',
                   onPressed: () async {
                     final code =
@@ -780,7 +781,7 @@ class _AdminScreenState extends State<AdminScreen> {
                 ),
                 IconButton(
                   icon: VadivamIcon(VadivamIcons.trash,
-                    size: 20,
+                    size: 17,
                     color: Theme.of(context).colorScheme.error,
                   ),
                   tooltip: 'Excluir condomínio',
@@ -790,6 +791,7 @@ class _AdminScreenState extends State<AdminScreen> {
                   _selectedCondoId == condo['id']
                       ? VadivamIcons.chevronUp
                       : VadivamIcons.chevronDown,
+                  size: 20
                 ),
               ],
             ),
@@ -814,7 +816,7 @@ class _AdminScreenState extends State<AdminScreen> {
           OutlinedButton.icon(
             onPressed: () =>
                 _showRegisterUserDialog(fixedCondoId: condo['id'] as String),
-            icon: const VadivamIcon(VadivamIcons.userPlus, size: 20),
+            icon: const VadivamIcon(VadivamIcons.userPlus, size: 17),
             label: const Text('Cadastrar usuário neste condomínio'),
           ),
         ],
@@ -843,7 +845,7 @@ class _AdminScreenState extends State<AdminScreen> {
           if (showRegister)
             FilledButton.icon(
               onPressed: () => _showRegisterUserDialog(fixedPapel: fixedPapel),
-              icon: const VadivamIcon(VadivamIcons.userPlus, size: 20),
+              icon: const VadivamIcon(VadivamIcons.userPlus, size: 17),
               label: Text(
                 fixedPapel == 'porteiro' ? 'Cadastrar porteiro' : 'Cadastrar',
               ),
@@ -881,6 +883,7 @@ class _AdminScreenState extends State<AdminScreen> {
         child: ListTile(
           leading: VadivamIcon(VadivamIcons.building,
             color: _azulTexto(context),
+size: 20
           ),
           title: Text(_ownCondoName ?? 'Seu condomínio'),
           subtitle: Text('Código de convite: ${_ownCondoCode ?? '-'}'),
@@ -903,7 +906,7 @@ class _AdminScreenState extends State<AdminScreen> {
               fixedCondoId: RoleService().condominioId,
               fixedPapel: showingPorteiros ? 'porteiro' : 'morador',
             ),
-            icon: const VadivamIcon(VadivamIcons.userPlus, size: 20),
+            icon: const VadivamIcon(VadivamIcons.userPlus, size: 17),
             label: Text(
               showingPorteiros ? 'Cadastrar porteiro' : 'Cadastrar morador',
             ),
@@ -985,7 +988,7 @@ class _AdminScreenState extends State<AdminScreen> {
           children: [
             Row(
               children: [
-                const VadivamIcon(VadivamIcons.user),
+                const VadivamIcon(VadivamIcons.user, size: 20),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -1040,7 +1043,7 @@ class _AdminScreenState extends State<AdminScreen> {
       if (_isSupabaseAccountId(userId)) {
         actions.add(
           IconButton(
-            icon: const VadivamIcon(VadivamIcons.keyRound),
+            icon: const VadivamIcon(VadivamIcons.keyRound, size: 20),
             tooltip: 'Redefinir senha',
             onPressed: () async {
               if (await _showResetPasswordDialog(user) &&
@@ -1061,7 +1064,7 @@ class _AdminScreenState extends State<AdminScreen> {
       } else {
         actions.add(
           IconButton(
-            icon: const VadivamIcon(VadivamIcons.userX),
+            icon: const VadivamIcon(VadivamIcons.userX, size: 20),
             tooltip: 'Conta antiga',
             onPressed: () => _showLegacyAccountDialog(user),
           ),
@@ -1098,7 +1101,7 @@ class _AdminScreenState extends State<AdminScreen> {
       actions.add(
         TextButton.icon(
           onPressed: () => _showDeleteUserDialog(user),
-          icon: const VadivamIcon(VadivamIcons.trash, size: 18),
+          icon: const VadivamIcon(VadivamIcons.trash, size: 15),
           label: const Text('Excluir'),
           style: TextButton.styleFrom(
             foregroundColor: Theme.of(context).colorScheme.error,
@@ -1260,7 +1263,7 @@ class _RegisterUserDialogState extends State<_RegisterUserDialog> {
               ).showSnackBar(const SnackBar(content: Text('Código copiado!')));
             }
           },
-          icon: const VadivamIcon(VadivamIcons.copy, size: 18),
+          icon: const VadivamIcon(VadivamIcons.copy, size: 15),
           label: const Text('Copiar código'),
         ),
       ],
@@ -1300,7 +1303,7 @@ class _RegisterUserDialogState extends State<_RegisterUserDialog> {
               value: _selectedCondoId,
               decoration: const InputDecoration(
                 labelText: 'Condomínio *',
-                prefixIcon: VadivamIcon(VadivamIcons.building),
+                prefixIcon: VadivamIcon(VadivamIcons.building, size: 20),
               ),
               items: [
                 for (final condo in widget.condos)
@@ -1322,7 +1325,7 @@ class _RegisterUserDialogState extends State<_RegisterUserDialog> {
             decoration: const InputDecoration(
               labelText: 'Nome completo *',
               hintText: 'Ex: João Silva Santos',
-              prefixIcon: VadivamIcon(VadivamIcons.user),
+              prefixIcon: VadivamIcon(VadivamIcons.user, size: 20),
             ),
             validator: (value) {
               if (value == null || value.trim().isEmpty) {
@@ -1339,12 +1342,13 @@ class _RegisterUserDialogState extends State<_RegisterUserDialog> {
             decoration: InputDecoration(
               labelText: 'Senha inicial *',
               hintText: 'Mínimo 6 caracteres',
-              prefixIcon: const VadivamIcon(VadivamIcons.keyRound),
+              prefixIcon: const VadivamIcon(VadivamIcons.keyRound, size: 20),
               suffixIcon: IconButton(
                 icon: VadivamIcon(
                   _passwordVisible
                       ? VadivamIcons.eyeOff
                       : VadivamIcons.eye,
+                  size: 20
                 ),
                 onPressed: () =>
                     setState(() => _passwordVisible = !_passwordVisible),
@@ -1368,7 +1372,7 @@ class _RegisterUserDialogState extends State<_RegisterUserDialog> {
             onFieldSubmitted: (_) => _submit(),
             decoration: const InputDecoration(
               labelText: 'Confirmar senha *',
-              prefixIcon: VadivamIcon(VadivamIcons.keyRound),
+              prefixIcon: VadivamIcon(VadivamIcons.keyRound, size: 20),
             ),
             validator: (value) {
               if (value == null || value.isEmpty) {
@@ -1393,7 +1397,7 @@ class _RegisterUserDialogState extends State<_RegisterUserDialog> {
                 Expanded(
                   child: ChoiceChip(
                     label: const Text('Porteiro'),
-                    avatar: const VadivamIcon(VadivamIcons.shield, size: 18),
+                    avatar: const VadivamIcon(VadivamIcons.shield, size: 15),
                     selected: _papel == 'porteiro',
                     onSelected: (_) => setState(() => _papel = 'porteiro'),
                   ),
@@ -1402,7 +1406,7 @@ class _RegisterUserDialogState extends State<_RegisterUserDialog> {
                 Expanded(
                   child: ChoiceChip(
                     label: const Text('Morador'),
-                    avatar: const VadivamIcon(VadivamIcons.house, size: 18),
+                    avatar: const VadivamIcon(VadivamIcons.house, size: 15),
                     selected: _papel == 'morador',
                     onSelected: (_) => setState(() => _papel = 'morador'),
                   ),
@@ -1512,12 +1516,13 @@ class _ResetPasswordDialogState extends State<_ResetPasswordDialog> {
               decoration: InputDecoration(
                 labelText: 'Senha temporária *',
                 hintText: 'Mínimo 6 caracteres',
-                prefixIcon: const VadivamIcon(VadivamIcons.keyRound),
+                prefixIcon: const VadivamIcon(VadivamIcons.keyRound, size: 20),
                 suffixIcon: IconButton(
                   icon: VadivamIcon(
                     _passwordVisible
                         ? VadivamIcons.eyeOff
                         : VadivamIcons.eye,
+                    size: 20
                   ),
                   onPressed: () =>
                       setState(() => _passwordVisible = !_passwordVisible),
@@ -1541,7 +1546,7 @@ class _ResetPasswordDialogState extends State<_ResetPasswordDialog> {
               onFieldSubmitted: (_) => _submit(),
               decoration: const InputDecoration(
                 labelText: 'Confirmar senha *',
-                prefixIcon: VadivamIcon(VadivamIcons.keyRound),
+                prefixIcon: VadivamIcon(VadivamIcons.keyRound, size: 20),
               ),
               validator: (value) {
                 if (value == null || value.isEmpty) {
