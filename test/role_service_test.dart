@@ -7,12 +7,14 @@ void main() {
 
   tearDown(() => roles.clear());
 
-  // Task 8 (1.0.38+39): o porteiro exclui PACOTES (com confirmação
-  // na tela), mas excluir MORADOR continua só síndico/master.
-  // Falha antes da task (getters não existem) e passa depois.
-  test('porteiro pode excluir pacotes, mas nao moradores', () {
+  // Task 3 (1.0.40+41): REVERSÃO da Task 8 (1.0.38+39) — opção A
+  // decidida pelo Vinicius em 02/01: o porteiro PERDE a exclusão de
+  // pacotes (o gate do banco já é admin-only via SQL 030); excluir
+  // MORADOR continua só síndico/master, como antes. Falha antes da
+  // task (o getter ainda inclui o porteiro) e passa depois.
+  test('porteiro nao pode excluir pacotes nem moradores', () {
     roles.setRoleForTest(UserRole.porteiro);
-    expect(roles.canDeletePackages, isTrue);
+    expect(roles.canDeletePackages, isFalse);
     expect(roles.canDeleteResidents, isFalse);
   });
 

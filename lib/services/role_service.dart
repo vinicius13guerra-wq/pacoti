@@ -27,11 +27,14 @@ class RoleService {
   bool get isCondoAdmin => _role == UserRole.adminCondominio;
   bool get isAdmin => isMaster || isCondoAdmin;
 
-  /// Task 8 (1.0.38+39): o porteiro exclui PACOTES (com confirmação
-  /// na tela) — admin_master e admin_condominio também. O canDelete
-  /// único da 1.0.31+32 foi dividido: ele significava as duas coisas
-  /// e só o Rastreio o usava, para pacotes.
-  bool get canDeletePackages => isAdmin || _role == UserRole.porteiro;
+  /// Task 3 (1.0.40+41): REVERSÃO da Task 8 (1.0.38+39) — opção A
+  /// decidida pelo Vinicius em 02/01: o porteiro PERDE a exclusão de
+  /// pacotes — só admin_master e admin_condominio excluem. O gate do
+  /// banco já voltou para admin-only via SQL 030 (rodada por ele em
+  /// 02/01); este getter é a metade de UI. A edição de morador pelo
+  /// porteiro continua liberada (canDeleteResidents não muda e a
+  /// RLS 023 não é tocada).
+  bool get canDeletePackages => isAdmin;
 
   /// Task 8 (1.0.38+39): excluir MORADOR continua só admin_master
   /// e admin_condominio — o porteiro nunca vê a ação.
