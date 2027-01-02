@@ -719,13 +719,23 @@ class _TrackingScreenState extends State<TrackingScreen> {
             .compareTo(b.lastNotifiedAt == null ? 0 : 1),
       );
     }
+    // Item 1 (1.0.40+41): os grupos de pendentes são ordenados por
+    // bloco → apartamento → nome do morador, e NÃO mais por "tem
+    // alguma não avisada" — com mais de um grupo não avisado a
+    // ordem antiga era arbitrária e o porteiro não achava o morador
+    // na lista. O filtro "Não avisadas" continua existindo para
+    // achar as não avisadas em um toque. Grupos sem morador (pacote
+    // antigo sem vínculo) vão para o fim. As entregues continuam
+    // data DESC (sort acima) — não mexer.
     final sortedGroups = groups.values.toList()
-      ..sort(
-        (a, b) =>
-            (a.any((p) => p.lastNotifiedAt == null) ? 0 : 1).compareTo(
-              b.any((p) => p.lastNotifiedAt == null) ? 0 : 1,
-            ),
-      );
+      ..sort((a, b) {
+        final ra = a.first.resident;
+        final rb = b.first.resident;
+        if (ra == null && rb == null) return 0;
+        if (ra == null) return 1;
+        if (rb == null) return -1;
+        return compareBlockAptName(ra, rb);
+      });
     final items = <Widget>[];
     for (final pkgs in sortedGroups) {
       final resident = pkgs.first.resident;
@@ -1037,6 +1047,43 @@ size: 20
       ),
     );
   }
+}
+
+/// Extrai o número inicial de um texto ("19" -> 19, "1A" -> 1,
+/// "Bloco 4" -> 4, "Torre A" -> null). Sem número, cai para
+/// comparação lexicográfica.
+/// Item 1 (1.0.40+41): pública (sem `_`) para o teste unitário em
+/// test/tracking_order_test.dart — função top-level privada não é
+/// importável.
+int? leadingNumber(String value) {
+  final m = RegExp(r'\d+').firstMatch(value);
+  return m == null ? null : int.tryParse(m.group(0)!);
+}
+
+/// Ordem dos grupos de pendentes no Rastreio: bloco → apartamento →
+/// nome do morador (item 1, 1.0.40+41). Bloco e apartamento são TEXT
+/// no banco e o formulário aceita qualquer coisa ("1", "19", "1A",
+/// "Torre A") — por isso o número inicial manda quando os dois lados
+/// têm número, e só sem número cai para lexicográfico: string pura
+/// colocaria "Bloco 19" antes de "Bloco 2".
+int compareBlockAptName(Resident a, Resident b) {
+  final blockA = leadingNumber(a.block);
+  final blockB = leadingNumber(b.block);
+  if (blockA != null && blockB != null && blockA != blockB) {
+    return blockA.compareTo(blockB);
+  }
+  final byBlock = a.block.compareTo(b.block);
+  if (byBlock != 0) return byBlock;
+
+  final aptA = leadingNumber(a.apartment);
+  final aptB = leadingNumber(b.apartment);
+  if (aptA != null && aptB != null && aptA != aptB) {
+    return aptA.compareTo(aptB);
+  }
+  final byApt = a.apartment.compareTo(b.apartment);
+  if (byApt != 0) return byApt;
+
+  return a.fullName.compareTo(b.fullName);
 }
 
 /// "2 pendentes • 1 não avisada" — quando todas foram avisadas,
