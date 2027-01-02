@@ -1,14 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Ícone adaptativo com a logo v3 (fita-P), convertido de assets/images/simbolo.svg
+     (viewBox 40 14 134 172). Escala 108/172 pela altura, centralizado na largura:
+     x' = 0.6279*x + 11.93, y' = 0.6279*y - 8.79. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path android:fillColor="#3AA3F4" android:pathData="M36.45,8.44 L39.15,8.44 L66.83,36.79 L33.75,36.79 L4.05,35.44 L14.85,21.94 L28.35,11.81 Z" />
-    <path android:fillColor="#1674DE" android:pathData="M39.15,8.44 L73.58,8.44 L83.70,11.81 L91.80,15.86 L95.85,20.59 L85.05,28.69 L74.25,34.09 L76.95,47.59 L78.98,59.74 L79.65,69.19 L68.85,73.91 L62.10,77.29 L33.75,78.64 L33.75,76.61 L44.55,76.61 L45.23,52.99 L49.95,48.26 L70.88,47.59 L74.93,42.86 L71.55,36.79 L66.83,36.79 Z" />
-    <path android:fillColor="#0A53BE" android:pathData="M95.85,20.59 L97.88,22.61 L101.93,30.04 L103.28,35.44 L103.28,52.31 L97.88,59.74 L90.45,67.84 L82.35,73.91 L75.60,77.96 L62.10,77.29 L68.85,73.91 L79.65,69.19 L78.98,59.74 L76.95,47.59 L74.25,34.09 L85.05,28.69 Z" />
-    <path android:fillColor="#0A53BE" android:pathData="M4.05,35.44 L33.75,36.79 L33.08,70.54 L3.38,46.24 Z" />
-    <path android:fillColor="#3AA3F4" android:pathData="M3.38,46.24 L33.08,70.54 L33.08,78.64 L31.05,79.31 L2.70,96.19 Z" />
-    <path android:fillColor="#9BCEED" android:pathData="M31.05,79.31 L27.00,84.71 L20.25,90.79 L13.50,96.19 L6.08,98.89 L2.70,96.19 Z" />
-    <path android:fillColor="#9BCEED" android:pathData="M33.08,12.55 L5.40,36.18 L4.05,34.69 L31.73,11.07 Z" />
+    <path
+        android:fillColor="#2879E4"
+        android:pathData="M50.86,3.77 L81,3.77 A 36.42 36.42 0 0 1 81 76.6 L67.19,76.6 L67.19,54 L81,54 A 13.81 13.81 0 0 0 81 26.37 L50.86,26.37 L40.81,26.37 L50.86,3.77 Z" />
+    <path
+        android:fillColor="#4A3122"
+        android:pathData="M40.81,26.37 L64.67,26.37 L67.19,43.95 L52.12,54 Z" />
+    <path
+        android:fillColor="#2879E4"
+        android:pathData="M44.58,56.51 L67.19,43.95 L67.19,96.7 L44.58,104.23 Z" />
 </vector>
