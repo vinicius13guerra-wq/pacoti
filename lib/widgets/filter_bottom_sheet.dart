@@ -145,11 +145,17 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
         child: InputDecorator(
           decoration: InputDecoration(
             labelText: label,
-            prefixIcon: VadivamIcon(VadivamIcons.calendar,
-                color: colorScheme.onSurfaceVariant, size: 16),
-            // Task 6 (1.0.39+40): no aparelho os ícones do filtro
-            // seguiam gigantes mesmo com size 20 — 16 + slot fixo
-            // de 36×36 (o padrão do Flutter é 48×48).
+            // Adendo (1.0.40+41): o Center é o conserto da causa raiz
+            // do tamanho — o slot prefixIcon envolve o ícone num
+            // ConstrainedBox com o mínimo do prefixIconConstraints
+            // (36×36; o padrão é 48) e prende o SizedBox de 16 PARA
+            // CIMA até o mínimo (glifo a 36dp). O Center absorve o
+            // mínimo e o glifo fica em 16. As constraints 36×36
+            // ficam: só definem a largura do slot, não o glifo.
+            prefixIcon: Center(
+              child: VadivamIcon(VadivamIcons.calendarDays,
+                  color: colorScheme.onSurfaceVariant, size: 16),
+            ),
             prefixIconConstraints: const BoxConstraints(
               minWidth: 36,
               minHeight: 36,
@@ -296,7 +302,7 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
                 style: TextButton.styleFrom(
                   foregroundColor: azulText,
                 ),
-                icon: const VadivamIcon(VadivamIcons.listX, size: 15),
+                icon: const VadivamIcon(VadivamIcons.funnelX, size: 16),
                 label: const Text('Limpar'),
               ),
             ],
@@ -306,8 +312,13 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
             controller: _residentNameController,
             decoration: InputDecoration(
               labelText: 'Nome do Morador',
-              prefixIcon: VadivamIcon(VadivamIcons.userSearch,
-                  color: colorScheme.onSurfaceVariant, size: 16),
+              // Adendo (1.0.40+41): Center no prefixIcon — ver o
+              // comentário no campo de data (_dateField): sem ele o
+              // slot prende o glifo em 36dp (mínimo das constraints).
+              prefixIcon: Center(
+                child: VadivamIcon(VadivamIcons.userSearch,
+                    color: colorScheme.onSurfaceVariant, size: 16),
+              ),
               prefixIconConstraints: const BoxConstraints(
                 minWidth: 36,
                 minHeight: 36,
@@ -325,8 +336,10 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
                   textCapitalization: TextCapitalization.characters,
                   decoration: InputDecoration(
                     labelText: 'Bloco',
-                    prefixIcon: VadivamIcon(VadivamIcons.building,
-                        color: colorScheme.onSurfaceVariant, size: 16),
+                    prefixIcon: Center(
+                      child: VadivamIcon(VadivamIcons.building,
+                          color: colorScheme.onSurfaceVariant, size: 16),
+                    ),
                     prefixIconConstraints: const BoxConstraints(
                       minWidth: 36,
                       minHeight: 36,
@@ -340,8 +353,10 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
                   controller: _apartmentController,
                   decoration: InputDecoration(
                     labelText: 'Apto',
-                    prefixIcon: VadivamIcon(VadivamIcons.doorOpen,
-                        color: colorScheme.onSurfaceVariant, size: 16),
+                    prefixIcon: Center(
+                      child: VadivamIcon(VadivamIcons.house,
+                          color: colorScheme.onSurfaceVariant, size: 16),
+                    ),
                     prefixIconConstraints: const BoxConstraints(
                       minWidth: 36,
                       minHeight: 36,
@@ -356,8 +371,10 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
             controller: _deliveryTypeController,
             decoration: InputDecoration(
               labelText: 'Tipo de Entrega',
-              prefixIcon: VadivamIcon(VadivamIcons.truck,
-                  color: colorScheme.onSurfaceVariant, size: 16),
+              prefixIcon: Center(
+                child: VadivamIcon(VadivamIcons.package,
+                    color: colorScheme.onSurfaceVariant, size: 16),
+              ),
               prefixIconConstraints: const BoxConstraints(
                 minWidth: 36,
                 minHeight: 36,

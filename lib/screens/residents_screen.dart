@@ -262,14 +262,21 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
             child: TextField(
               decoration: InputDecoration(
                 hintText: 'Buscar morador...',
-                // Task 5 (1.0.39+40): lupa em tamanho real — 16, com
-                // o slot travado em 36×36 (o padrão do Flutter é
-                // 48×48). Cinto e suspensórios: no aparelho a lupa
-                // seguia gigante com size 20 no código, e a causa
-                // não foi provada (o VadivamIcon respeita o size e
-                // o tema não impõe constraints) — a prova é o print
-                // no telefone, não este código.
-                prefixIcon: const VadivamIcon(VadivamIcons.search, size: 16),
+                // Adendo (1.0.40+41): a lupa seguia gigante no aparelho
+                // mesmo com size 16 + slot 36×36 — causa raiz provada:
+                // o slot prefixIcon envolve o ícone num ConstrainedBox
+                // com o mínimo do prefixIconConstraints (36×36; sem
+                // constraints o padrão é 48) e o RenderConstrainedBox
+                // prende o SizedBox de 16 PARA CIMA até o mínimo, então
+                // o glifo renderizava a 36dp (antes: 48dp). O Center
+                // absorve o mínimo do slot e entrega constraints soltas
+                // ao SizedBox, que fica em 16 e o glifo em 16. NÃO usar
+                // prefixIconConstraints tight(16) — o ícone grudaria na
+                // borda. As constraints 36×36 ficam: agora só definem
+                // a largura do slot (o recuo do texto), não o glifo.
+                prefixIcon: const Center(
+                  child: VadivamIcon(VadivamIcons.search, size: 16),
+                ),
                 prefixIconConstraints: const BoxConstraints(
                   minWidth: 36,
                   minHeight: 36,

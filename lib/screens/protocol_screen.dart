@@ -959,7 +959,15 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                         decoration: InputDecoration(
                           hintText:
                               'Buscar morador por nome, bloco ou apto...',
-                          prefixIcon: const VadivamIcon(VadivamIcons.search, size: 20),
+                          // Adendo (1.0.40+41): o Center é o conserto da
+                          // causa raiz do tamanho — sem ele o slot
+                          // prefixIcon (mínimo padrão 48, sem constraints
+                          // aqui) prende o SizedBox de 20 PARA CIMA e o
+                          // glifo renderiza a 48dp. O Center absorve o
+                          // mínimo e o glifo fica no size declarado (20).
+                          prefixIcon: const Center(
+                            child: VadivamIcon(VadivamIcons.search, size: 20),
+                          ),
                           suffixIcon: _isSearching
                               ? const Padding(
                                   padding: EdgeInsets.all(12),
@@ -1096,7 +1104,12 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                 controller: _rows[i].customController,
                 decoration: const InputDecoration(
                   hintText: 'Nome da transportadora',
-                  prefixIcon: VadivamIcon(VadivamIcons.pencil, size: 20),
+                  // Adendo (1.0.40+41): Center no prefixIcon — sem ele
+                  // o slot prende o glifo em 48dp (ver o campo de
+                  // busca acima).
+                  prefixIcon: Center(
+                    child: VadivamIcon(VadivamIcons.pencil, size: 20),
+                  ),
                 ),
               ),
             ],
@@ -1291,7 +1304,12 @@ class _ProtocolScreenState extends State<ProtocolScreen> {
                         textCapitalization: TextCapitalization.words,
                         decoration: const InputDecoration(
                           hintText: 'Ex: Ana Paula Souza',
-                          prefixIcon: VadivamIcon(VadivamIcons.truck, size: 20),
+                          // Adendo (1.0.40+41): Center no prefixIcon —
+                          // sem ele o slot prende o glifo em 48dp (ver
+                          // o campo de busca acima).
+                          prefixIcon: Center(
+                            child: VadivamIcon(VadivamIcons.truck, size: 20),
+                          ),
                         ),
                       ),
                     ],
