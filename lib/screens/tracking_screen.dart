@@ -13,6 +13,7 @@ import '../models/package.dart';
 import '../models/package_filters.dart';
 import '../models/package_status.dart';
 import '../utils/app_datetime.dart';
+import '../utils/old_pending.dart';
 import '../models/resident.dart';
 import '../widgets/package_card.dart';
 import '../widgets/skeleton_box.dart';
@@ -63,6 +64,13 @@ class _TrackingScreenState extends State<TrackingScreen> {
   /// servidor — por isso o chip não recarrega a lista, só o setState
   /// (diferente de _applyChipFilter). Combina com status e aviso.
   bool _contestadasOnly = false;
+
+  /// Filtro "7+ dias" (Task 7, 1.0.38+39): só no cliente, por cima
+  /// de status × aviso — mesmo padrão do chip Contestadas. Vem do
+  /// card Pendências da Home via `statusFilterRequest` com o valor
+  /// 'antigos' (não é um status: o servidor filtra 'recebido' e o
+  /// corte por data é [OldPending.isOld]). Qualquer chip de status
+  /// o limpa; o de aviso e o de contestadas não.
 
   /// R5: a lista falhou ao carregar (sem rede, por ex.) — mostra
   /// erro com retry em vez de lista vazia.
@@ -115,10 +123,17 @@ class _TrackingScreenState extends State<TrackingScreen> {
   /// Pendentes/Entregues) — aplica o status e recarrega. Null é
   /// ignorado (o MainScreen limpa antes de repetir o mesmo filtro,
   /// para o pedido valer de novo).
+  ///
+  /// Task 7 (1.0.38+39): 'antigos' não é um status — é o filtro
+  /// "7+ dias" do card Pendências: status 'recebido' no servidor
+  /// + corte por data no cliente ([OldPending.isOld]).
   void _onStatusFilterRequested() {
     final status = widget.statusFilterRequest?.value;
     if (status == null || !mounted) return;
-    setState(() => _statusFilter = status);
+    setState(() {
+      _oldPendingOnly = status == 'antigos';
+      _statusFilter = _oldPendingOnly ? 'recebido' : status;
+    });
     _loadPackages();
   }
 
@@ -612,6 +627,13 @@ class _TrackingScreenState extends State<TrackingScreen> {
   int get _contestadasCount =>
       _packages.where((p) => p.contestadaEm != null).length;
 
+  /// Contagem do chip "7+ dias" (Task 7, 1.0.38+39): sempre no
+  /// cliente, sobre a lista carregada — sem chave nova de RPC
+  /// (mesmo padrão do chip Contestadas). Com o filtro ativo a
+  /// lista já veio com status 'recebido', então a contagem é o
+  /// subconjunto antigo.
+  int get _oldPendingCount => _packages.where(OldPending.isOld).length;
+
   /// Muda um filtro de chip. Com o resumo (009), o filtro é
   /// server-side e precisa recarregar; sem ele, o filtro é
   /// client-side e o setState basta.
@@ -636,9 +658,16 @@ class _TrackingScreenState extends State<TrackingScreen> {
     // aplicado por cima de status × aviso, nos dois caminhos
     // (com e sem resumo 009 — a lista já veio filtrada do servidor
     // ou do filterPackages acima).
-    final displayedPackages = _contestadasOnly
+    final afterContestadas = _contestadasOnly
         ? filteredPackages.where((p) => p.contestadaEm != null).toList()
         : filteredPackages;
+    // Filtro "7+ dias" (Task 7, 1.0.38+39): só no cliente, por cima
+    // de status × aviso — o servidor já trouxe 'recebido' e o
+    // corte por data é [OldPending.isOld]. Com o resumo 009 a lista
+    // veio filtrada do servidor; sem ele, do filterPackages acima.
+    final displayedPackages = _oldPendingOnly
+        ? afterContestadas.where(OldPending.isOld).toList()
+        : afterContestadas;
 
     // Pendentes agrupadas por morador: um card por morador, com a
     // lista de encomendas e seleção na hora da retirada. Encomendas
@@ -817,24 +846,45 @@ size: 20
                   label: 'Todas (${_statusCount(null)})',
                   icon: VadivamIcons.inbox,
                   selected: _statusFilter == 'todos',
-                  onSelected: () =>
-                      _applyChipFilter(() => _statusFilter = 'todos'),
+                  onSelected: () => _applyChipFilter(() {
+                    _statusFilter = 'todos';
+                    _oldPendingOnly = false;
+                  }),
                 ),
                 const SizedBox(width: 8),
                 _StatusFilterChip(
                   label: 'Pendentes (${_statusCount(PackageStatus.recebido)})',
                   icon: VadivamIcons.clock,
                   selected: _statusFilter == 'recebido',
-                  onSelected: () =>
-                      _applyChipFilter(() => _statusFilter = 'recebido'),
+                  onSelected: () => _applyChipFilter(() {
+                    _statusFilter = 'recebido';
+                    _oldPendingOnly = false;
+                  }),
                 ),
+                // Filtro "7+ dias" (Task 7, 1.0.38+39): só aparece
+                // quando ativo (vem do card Pendências da Home) —
+                // o toque desliga e volta a mostrar todas as
+                // pendentes. Mesmo ícone do chip Pendentes: é um
+                // refinamento dele, não outro filtro. Filtro só no
+                // cliente: sem recarregar.
+                if (_oldPendingOnly) ...[
+                  const SizedBox(width: 8),
+                  _StatusFilterChip(
+                    label: '7+ dias ($_oldPendingCount)',
+                    icon: VadivamIcons.clock,
+                    selected: true,
+                    onSelected: () => setState(() => _oldPendingOnly = false),
+                  ),
+                ],
                 const SizedBox(width: 8),
                 _StatusFilterChip(
                   label: 'Entregues (${_statusCount(PackageStatus.entregue)})',
                   icon: VadivamIcons.circleCheck,
                   selected: _statusFilter == 'entregue',
-                  onSelected: () =>
-                      _applyChipFilter(() => _statusFilter = 'entregue'),
+                  onSelected: () => _applyChipFilter(() {
+                    _statusFilter = 'entregue';
+                    _oldPendingOnly = false;
+                  }),
                 ),
                 const SizedBox(width: 8),
                 // Item 3 (1.0.35+36): chip "Contestadas" — filtro só
@@ -954,7 +1004,8 @@ size: 20
                                 _hasActiveFilters ||
                                     _statusFilter != 'todos' ||
                                     _notifyFilter != 'todos' ||
-                                    _contestadasOnly
+                                    _contestadasOnly ||
+                                    _oldPendingOnly
                                     ? 'Tente ajustar os filtros'
                                     : 'Registre uma nova encomenda na aba Protocolo',
                                 textAlign: TextAlign.center,

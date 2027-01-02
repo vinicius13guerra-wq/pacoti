@@ -335,9 +335,12 @@ class _MainScreenState extends State<MainScreen>
   }
 
   /// Item 4 (1.0.30+31): abre o Rastreio com o filtro de status
-  /// pedido ('recebido' / 'entregue' / 'todos'). Se o mesmo filtro
-  /// já estava pedido, limpa antes para o pedido valer de novo (o
-  /// listener só dispara na mudança de valor).
+  /// pedido ('recebido' / 'entregue' / 'todos'). 'antigos'
+  /// (Task 7, 1.0.38+39) não é um status: abre o Rastreio com
+  /// 'recebido' + o filtro "7+ dias" (só as pendentes há 7+ dias).
+  /// Se o mesmo filtro já estava pedido, limpa antes para o
+  /// pedido valer de novo (o listener só dispara na mudança de
+  /// valor).
   void _navigateToTrackingWithFilter(String status) {
     if (_trackingStatusRequest.value == status) {
       _trackingStatusRequest.value = null;

@@ -9,6 +9,7 @@ import '../models/package.dart';
 import '../models/package_filters.dart';
 import '../models/package_status.dart';
 import '../models/user_profile.dart';
+import '../utils/old_pending.dart';
 import '../widgets/app_grid.dart';
 import '../widgets/load_error_state.dart';
 import '../widgets/package_card.dart';
@@ -50,7 +51,6 @@ class _HomeScreenState extends State<HomeScreen> {
   /// outra tela — encomendas aguardando retirada há 7+ dias e
   /// solicitações de senha aguardando aprovação do síndico.
   /// 0 = nada a mostrar (o card some).
-  static const int _oldPendingDays = 7;
   int _oldPendingCount = 0;
   int _passwordRequestCount = 0;
 
@@ -158,15 +158,15 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   /// Zeigarnik (item 16): encomendas com status 'recebido' cuja
-  /// data de recebimento é de 7+ dias atrás. O filtro de data é no
-  /// servidor (getPackages/dateTo); o limite de 500 é teto de
-  /// segurança — encomenda parada há 7+ dias é exceção, não regra.
+  /// data de recebimento é de 7+ dias atrás. A regra é
+  /// [OldPending]: o corte aqui é o mesmo que o Rastreio usa no
+  /// cliente ([OldPending.isOld]) — contar no servidor e filtrar
+  /// no cliente concordam. O limite de 500 é teto de segurança —
+  /// encomenda parada há 7+ dias é exceção, não regra.
   Future<int> _countOldPending() async {
     try {
-      final cutoff =
-          DateTime.now().subtract(const Duration(days: _oldPendingDays));
       final old = await SupabaseService().getPackages(
-        PackageFilters(dateTo: cutoff),
+        PackageFilters(dateTo: OldPending.cutoff()),
         status: PackageStatus.recebido,
         limit: 500,
       );
@@ -356,7 +356,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               oldPendingCount: _oldPendingCount,
                               passwordRequestCount: _passwordRequestCount,
                               onOldPendingTap: () =>
-                                  _openTrackingWithFilter('recebido'),
+                                  _openTrackingWithFilter('antigos'),
                               onPasswordRequestsTap: () {
                                 // AppRoutes.admin ('/admin'): rota nomeada
                                 // existente. Sem importar routes.dart aqui

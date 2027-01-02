@@ -36,7 +36,7 @@ class PackageFilters {
   /// primeiro dia incluído e [dateTo] o último dia incluído.
   ///
   /// [dateTo] também é o "recebido antes de" da Home:
-  /// `HomeScreen._countOldPending` conta pendentes antigas com
+  /// `OldPending.cutoff()` conta pendentes antigas com
   /// `dateTo: cutoff` — o alias é este campo, não um parâmetro
   /// separado.
   final DateTime? dateFrom;
