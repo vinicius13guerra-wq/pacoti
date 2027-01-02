@@ -262,7 +262,18 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
             child: TextField(
               decoration: InputDecoration(
                 hintText: 'Buscar morador...',
-                prefixIcon: const VadivamIcon(VadivamIcons.search, size: 20),
+                // Task 5 (1.0.39+40): lupa em tamanho real — 16, com
+                // o slot travado em 36×36 (o padrão do Flutter é
+                // 48×48). Cinto e suspensórios: no aparelho a lupa
+                // seguia gigante com size 20 no código, e a causa
+                // não foi provada (o VadivamIcon respeita o size e
+                // o tema não impõe constraints) — a prova é o print
+                // no telefone, não este código.
+                prefixIcon: const VadivamIcon(VadivamIcons.search, size: 16),
+                prefixIconConstraints: const BoxConstraints(
+                  minWidth: 36,
+                  minHeight: 36,
+                ),
                 suffixIcon: _searchQuery.isNotEmpty
                     ? IconButton(
                         onPressed: () {

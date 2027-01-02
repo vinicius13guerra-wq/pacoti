@@ -26,20 +26,35 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  // Task 1 (1.0.38+39): a lupa da busca é prefixIcon — 20, não o
-  // padrão 24 do Vadivam. O campo renderiza mesmo com a lista em
-  // erro, então o teste não depende do Supabase.
-  // Falha antes da task (size null) e passa depois (size 20).
-  testWidgets('residents search magnifier is size 20', (tester) async {
+  // Task 5 (1.0.39+40): a lupa da busca é prefixIcon — 16, com
+  // prefixIconConstraints explícito (36×36), não o padrão 48 do
+  // Flutter. O campo renderiza mesmo com a lista em erro, então o
+  // teste não depende do Supabase. Mede o tamanho RENDERIZADO
+  // (tester.getSize), não só a propriedade size: no aparelho a
+  // lupa seguia gigante com size 20 no código, e a causa não foi
+  // provada — o teste trava o tamanho real em 16.
+  // Falha antes da task (size 20, sem constraints) e passa depois.
+  testWidgets('residents search magnifier renders at size 16',
+      (tester) async {
     await tester.pumpWidget(const MaterialApp(home: ResidentsScreen()));
     await tester.pump();
 
-    final searchIcons = tester
-        .widgetList<VadivamIcon>(find.byType(VadivamIcon))
-        .where((w) => w.icon == VadivamIcons.search)
-        .toList();
-    expect(searchIcons, hasLength(1));
-    expect(searchIcons.single.size, 20);
+    final searchFinder = find.byWidgetPredicate(
+      (w) => w is VadivamIcon && w.icon == VadivamIcons.search,
+    );
+    expect(searchFinder, findsOneWidget);
+    expect(tester.widget<VadivamIcon>(searchFinder).size, 16);
+    expect(tester.getSize(searchFinder), const Size(16, 16));
+
+    final searchField = find.byWidgetPredicate(
+      (w) =>
+          w is TextField && w.decoration?.hintText == 'Buscar morador...',
+    );
+    expect(searchField, findsOneWidget);
+    expect(
+      tester.widget<TextField>(searchField).decoration?.prefixIconConstraints,
+      const BoxConstraints(minWidth: 36, minHeight: 36),
+    );
     // Dispose tree cleanly (a tela dispara _loadResidents no initState).
     await tester.pumpWidget(const SizedBox.shrink());
   });
