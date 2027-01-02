@@ -45,6 +45,10 @@ class DeliveryRetiranteForm extends StatelessWidget {
             ),
             _ChoiceChip(
               label: 'Outra pessoa',
+              // Task 4 (1.0.38+39, auditoria): fica `users` — aqui
+              // "outra pessoa" é explicitamente NÃO-morador (vs
+              // `user` do "Próprio morador"); `usersRound` é o
+              // ícone da seção Moradores e confundiria os dois.
               icon: VadivamIcons.users,
               selected: retiranteTipo == 'outro',
               onTap: () =>

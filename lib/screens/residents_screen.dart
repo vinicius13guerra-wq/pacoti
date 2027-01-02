@@ -292,7 +292,7 @@ class _ResidentsScreenState extends State<ResidentsScreen> {
                           padding: const EdgeInsets.all(32),
                           child: Column(
                             children: [
-                              VadivamIcon(VadivamIcons.users,
+                              VadivamIcon(VadivamIcons.usersRound,
                                   size: 64,
                                   color: Theme.of(context)
                                       .colorScheme

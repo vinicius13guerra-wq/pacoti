@@ -402,8 +402,8 @@ class _MainScreenState extends State<MainScreen>
               label: 'Início',
             ),
             NavigationDestination(
-              icon: VadivamIcon(VadivamIcons.packageOpen, size: 20),
-              selectedIcon: VadivamIcon(VadivamIcons.packageOpen, size: 20),
+              icon: VadivamIcon(VadivamIcons.clipboardList, size: 20),
+              selectedIcon: VadivamIcon(VadivamIcons.clipboardList, size: 20),
               label: 'Protocolo',
             ),
             NavigationDestination(

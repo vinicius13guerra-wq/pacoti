@@ -72,12 +72,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           // Seletor de tema: Claro, Automático (segue o aparelho) ou
           // Escuro. O valor reflete o modo salvo — inclusive system.
+          // O ícone do modo system é `contrast` (Task 4, 1.0.38+39):
+          // `sunMoon` lia como um sol; o mesmo vale para o ícone
+          // do meio do switch abaixo.
           ListTile(
             leading: VadivamIcon(
               switch (appTheme.themeMode) {
                 ThemeMode.dark => VadivamIcons.moon,
                 ThemeMode.light => VadivamIcons.sun,
-                ThemeMode.system => VadivamIcons.sunMoon,
+                ThemeMode.system => VadivamIcons.contrast,
               },
               size: 20
             ),
@@ -229,7 +232,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 },
               ),
               ListTile(
-                leading: const VadivamIcon(VadivamIcons.users, size: 20),
+                leading: const VadivamIcon(VadivamIcons.usersRound, size: 20),
                 title: const Text('Moradores'),
                 subtitle: const Text('Ver moradores do condomínio'),
                 trailing: const VadivamIcon(VadivamIcons.chevronRight, size: 20),
@@ -346,9 +349,15 @@ class _ThemeSwitch extends StatefulWidget {
 class _ThemeSwitchState extends State<_ThemeSwitch> {
   static const _modes = [ThemeMode.light, ThemeMode.system, ThemeMode.dark];
   static const _labels = ['Claro', 'Automático', 'Escuro'];
+  // Task 4 (1.0.38+39): o meio é `contrast`, não `sunMoon` (que
+  // lia como sol). Os três ícones têm tamanho 20 — a Task 1 os
+  // tinha reduzido para 13 (16 × 0,83), pequeno demais para o
+  // `contrast` se ler. "Automático" (10 caracteres) ainda cabe
+  // em 1/3 da largura: ícone 20 + gap 4 + texto ~68px ≈ 92px,
+  // contra ~109px por terço numa tela de 360px (~96px em 320px).
   static const _icons = [
     VadivamIcons.sun,
-    VadivamIcons.sunMoon,
+    VadivamIcons.contrast,
     VadivamIcons.moon,
   ];
 
@@ -424,7 +433,7 @@ class _ThemeSwitchState extends State<_ThemeSwitch> {
                             children: [
                               VadivamIcon(
                                 _icons[i],
-                                size: 13,
+                                size: 20,
                                 color: i == _index
                                     ? Colors.white
                                     : colorScheme.onSurface,

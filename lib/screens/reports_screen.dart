@@ -50,7 +50,7 @@ class ReportsScreen extends StatefulWidget {
 enum _ReportKind {
   operacoes('Operações', VadivamIcons.layoutDashboard),
   restricao('Operações com restrição', VadivamIcons.shield),
-  moradores('Moradores', VadivamIcons.users),
+  moradores('Moradores', VadivamIcons.usersRound),
   entregues('Entregas realizadas', VadivamIcons.circleCheck),
   pendentes('Entregas pendentes', VadivamIcons.hourglass),
   porteiros('Porteiros', VadivamIcons.badge),
@@ -502,12 +502,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildSectionTitle(scheme, VadivamIcons.users, 'Moradores'),
+            _buildSectionTitle(scheme, VadivamIcons.usersRound, 'Moradores'),
             _CountCard(
               scheme: scheme,
               label: 'Moradores',
               value: _residents.length,
-              icon: VadivamIcons.users,
+              icon: VadivamIcons.usersRound,
             ),
             const SizedBox(height: 16),
             _buildSectionTitle(
@@ -724,7 +724,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         scheme: scheme,
         label: 'Moradores',
         value: _residents.length,
-        icon: VadivamIcons.users,
+        icon: VadivamIcons.usersRound,
       ),
       _CountCard(
         scheme: scheme,

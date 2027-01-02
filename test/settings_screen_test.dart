@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icons_d2/vadivam.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -82,5 +83,31 @@ void main() {
     await pumpSettings(tester);
 
     expect(find.byType(Icon), findsNothing);
+  });
+
+  // Task 4 (1.0.38+39): o ícone do meio do tema é `contrast`
+  // (existe no set Vadivam) com tamanho 20 — `sunMoon` a 13px
+  // lia como um sol. O leading do ListTile de Tema reflete o
+  // modo atual, então com o modo system há dois `contrast` na
+  // tela (leading + meio do switch) e nenhum `sunMoon`.
+  // Falha antes da task (sunMoon presente, contrast ausente).
+  testWidgets('theme switch middle icon is contrast size 20',
+      (tester) async {
+    final appTheme = await pumpSettings(tester);
+    expect(appTheme.themeMode, ThemeMode.system);
+
+    final contrastIcons = tester
+        .widgetList<VadivamIcon>(find.byType(VadivamIcon))
+        .where((w) => w.icon == VadivamIcons.contrast)
+        .toList();
+    expect(contrastIcons, hasLength(2));
+    for (final icon in contrastIcons) {
+      expect(icon.size, 20);
+    }
+    final sunMoonIcons = tester
+        .widgetList<VadivamIcon>(find.byType(VadivamIcon))
+        .where((w) => w.icon == VadivamIcons.sunMoon)
+        .toList();
+    expect(sunMoonIcons, isEmpty);
   });
 }

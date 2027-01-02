@@ -330,7 +330,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   curve: Curves.easeOutCubic,
                                   child: _StatCard(
                                     icon: VadivamIcon(
-                                      VadivamIcons.users,
+                                      VadivamIcons.usersRound,
                                       size: 18,
                                       color: linkColor,
                                     ),

@@ -59,9 +59,12 @@ void main() {
   // Task 1 (1.0.38+39): os cards de estatística da home têm ícone
   // 18 (22 × 0,83), não 22. Com dados vazios o branch carregado
   // renderiza os 3 cards (Pendentes/Entregues/Moradores) e nenhum
-  // outro `package`/`badgeCheck`/`users` — o filtro abaixo pega
+  // outro `package`/`badgeCheck`/`usersRound` — o filtro abaixo pega
   // só os stat cards.
   // Falha antes da task (size 22) e passa depois (size 18).
+  // Task 4 (1.0.38+39): o card Moradores usa `usersRound`
+  // (escolha do painel), não `users` — o filtro inclui usersRound
+  // e o teste afirma o conjunto exato dos 3 ícones.
   testWidgets('stat card icons are size 18', (tester) async {
     await tester.pumpWidget(MaterialApp(home: HomeScreen()));
     // Espera o branch carregado: o botão do hero só existe nele
@@ -78,9 +81,17 @@ void main() {
         .where((w) =>
             w.icon == VadivamIcons.package ||
             w.icon == VadivamIcons.badgeCheck ||
-            w.icon == VadivamIcons.users)
+            w.icon == VadivamIcons.usersRound)
         .toList();
     expect(statIcons, hasLength(3));
+    expect(
+      statIcons.map((w) => w.icon).toSet(),
+      {
+        VadivamIcons.package,
+        VadivamIcons.badgeCheck,
+        VadivamIcons.usersRound,
+      },
+    );
     for (final icon in statIcons) {
       expect(icon.size, 18);
     }
